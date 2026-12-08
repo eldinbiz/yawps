@@ -54,6 +54,13 @@ class MockElement {
     this.onclick = null;
     this.scrollTop = 0;
     this.scrollHeight = 100;
+    this.attributes = {};
+  }
+  setAttribute(k, v) {
+    this.attributes[k] = String(v);
+  }
+  getAttribute(k) {
+    return Object.prototype.hasOwnProperty.call(this.attributes, k) ? this.attributes[k] : null;
   }
   set className(val) {
     this._className = String(val || '');
@@ -100,7 +107,7 @@ class MockElement {
   }
 }
 
-function createMockEnvironment() {
+function createMockEnvironment(options = {}) {
   const elements = new Map();
   const ids = [
     'active-version-name', 'active-status-dot', 'path-status-pill', 'path-status-text',
@@ -108,6 +115,7 @@ function createMockEnvironment() {
     'remote-list', 'extensions-list', 'ext-search-input', 'ext-version-select',
     'directives-version-select', 'progress-banner', 'progress-stage-text',
     'progress-percent-text', 'progress-fill', 'progress-sub-text', 'toast',
+    'btn-theme-toggle', 'theme-toggle-icon', 'theme-toggle-label',
     'modal-confirm', 'modal-confirm-title', 'modal-confirm-desc', 'modal-confirm-list',
     'btn-modal-confirm-ok', 'btn-modal-confirm-cancel',
     'env-os-name', 'env-os-badge', 'env-junction-path', 'env-target-path',
@@ -120,7 +128,9 @@ function createMockEnvironment() {
   elements.get('modal-confirm').classList.add('hidden');
   elements.get('toast').classList.add('hidden');
 
+  const documentElement = { dataset: {} };
   global.document = {
+    documentElement,
     getElementById: (id) => elements.get(id) || null,
     createElement: (tag) => new MockElement(tag),
     querySelector: () => new MockElement('button'),
@@ -131,6 +141,22 @@ function createMockEnvironment() {
   let confirmCalled = false;
   let removeCalls = [];
   let fixPathCalls = 0;
+  let prefersDark = Boolean(options.prefersDark);
+  const storage = Object.assign({}, options.initialStorage || {});
+  const mediaListeners = [];
+
+  const mockMediaQueryList = {
+    get matches() {
+      return prefersDark;
+    },
+    addEventListener: (type, fn) => {
+      if (type === 'change') mediaListeners.push(fn);
+    },
+    removeEventListener: (type, fn) => {
+      const idx = mediaListeners.indexOf(fn);
+      if (idx !== -1) mediaListeners.splice(idx, 1);
+    }
+  };
 
   global.window = {
     confirm: () => {
@@ -138,6 +164,12 @@ function createMockEnvironment() {
       return true;
     },
     open: () => {},
+    matchMedia: () => mockMediaQueryList,
+    localStorage: {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null),
+      setItem: (k, v) => { storage[k] = String(v); },
+      removeItem: (k) => { delete storage[k]; }
+    },
     api: {
       fixPath: async () => {
         fixPathCalls++;
@@ -154,13 +186,19 @@ function createMockEnvironment() {
 
   return {
     elements,
+    documentElement,
+    storage,
+    setSystemDark: (nextDark) => {
+      prefersDark = Boolean(nextDark);
+      mediaListeners.slice().forEach(fn => fn({ matches: prefersDark }));
+    },
     getConfirmCalled: () => confirmCalled,
     getRemoveCalls: () => removeCalls,
     getFixPathCalls: () => fixPathCalls
   };
 }
 
-test('static assets contain Neo-Raw Hybrid tokens, offline fonts, inline SVGs, and no emojis/CDNs', () => {
+test('static assets contain Neo-Raw Hybrid Light/Dark tokens, offline fonts, inline SVGs, and no emojis/CDNs', () => {
   const root = path.resolve(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'src/gui/renderer/index.html'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'src/gui/renderer/styles.css'), 'utf8');
@@ -171,9 +209,33 @@ test('static assets contain Neo-Raw Hybrid tokens, offline fonts, inline SVGs, a
   assert.equal(emojiRegex.test(appJs), false, 'app.js should contain zero emojis');
 
   assert.equal(/cdn\.tailwindcss\.com|fonts\.googleapis\.com/.test(html + css), false, 'zero external CDN references');
-  assert.match(css, /--bg-primary:\s*#FCF8FB/);
-  assert.match(css, /--accent-primary:\s*#FFE500/);
-  assert.match(css, /--ink:\s*#1C1B1D/);
+  assert.match(html, /id="btn-theme-toggle"/);
+  assert.match(html, /prefers-color-scheme:\s*dark/);
+
+  // Updated Stitch Light tokens
+  assert.match(css, /--bg-primary:\s*#f5f2eb/);
+  assert.match(css, /--bg-card:\s*#faf8f3/);
+  assert.match(css, /--ink:\s*#2a292b/);
+  assert.match(css, /--accent-primary:\s*#e6cc5c/);
+  assert.match(css, /--accent-secondary:\s*#6d56a6/);
+  assert.match(css, /--accent-green:\s*#3b8c6e/);
+  assert.match(css, /--accent-red:\s*#a63d3d/);
+
+  // Stitch Dark tokens
+  assert.match(css, /\[data-theme="dark"\]/);
+  assert.match(css, /--bg-primary:\s*#18171a/);
+  assert.match(css, /--bg-card:\s*#252328/);
+  assert.match(css, /--ink:\s*#e6e1d6/);
+  assert.match(css, /--accent-primary:\s*#c9b04a/);
+  assert.match(css, /--accent-secondary:\s*#7b63b5/);
+  assert.match(css, /--accent-green:\s*#4fa37f/);
+  assert.match(css, /--accent-red:\s*#c96a6a/);
+  assert.match(css, /--border-color:\s*#6e685d/);
+  assert.match(css, /--shadow-color:\s*#0a090b/);
+  assert.match(css, /\[data-theme="dark"\]\s+select[\s\S]*%23e6e1d6/);
+
+  // No stale vibrant hexes left behind
+  assert.equal(/#FCF8FB|#FFE500|rgba\(255,\s*229,\s*0/i.test(css), false, 'stale palette tokens must be removed');
   assert.equal(css.includes('* {\n  box-sizing: border-box;\n  margin: 0;\n  padding: 0;\n  font-family: var(--font-body);\n  user-select: none;'), false);
   assert.match(css, /\.console-output[\s\S]*user-select:\s*text;/);
 
@@ -334,3 +396,49 @@ test('showToast cancels overlapping timers and updatePathStatusUI clears sticky 
   assert.equal(pill.style.cursor, 'default');
   assert.equal(pill.className, 'path-status-pill success');
 });
+
+test('header 2-state theme switch initializes from OS prefers-color-scheme and persists manual toggles', () => {
+  const env = createMockEnvironment({ prefersDark: true });
+  const app = require('../src/gui/renderer/app.js');
+
+  const initial = app.initTheme();
+  assert.equal(initial, 'dark');
+  assert.equal(env.documentElement.dataset.theme, 'dark');
+  assert.equal(env.storage['yawps-theme'], undefined, 'first-run OS default should not overwrite localStorage');
+
+  const btn = env.elements.get('btn-theme-toggle');
+  const label = env.elements.get('theme-toggle-label');
+  const icon = env.elements.get('theme-toggle-icon');
+  assert.equal(btn.getAttribute('aria-checked'), 'true');
+  assert.equal(btn.getAttribute('title'), 'Switch to Light Mode');
+  assert.equal(label.textContent, 'Dark');
+  assert.match(icon.innerHTML, /<path d="M21 12\.79/);
+
+  // Before any manual toggle, live OS color-scheme changes update the theme
+  env.setSystemDark(false);
+  assert.equal(env.documentElement.dataset.theme, 'light');
+  assert.equal(btn.getAttribute('aria-checked'), 'false');
+  assert.equal(label.textContent, 'Light');
+  assert.match(icon.innerHTML, /<circle cx="12" cy="12" r="5"/);
+
+  // Clicking header switch flips Light -> Dark and persists preference
+  btn.onclick();
+  assert.equal(env.documentElement.dataset.theme, 'dark');
+  assert.equal(env.storage['yawps-theme'], 'dark');
+  assert.equal(btn.getAttribute('aria-checked'), 'true');
+  assert.equal(label.textContent, 'Dark');
+
+  // Once manually chosen, OS color-scheme changes do not override saved preference
+  env.setSystemDark(false);
+  assert.equal(env.documentElement.dataset.theme, 'dark');
+
+  // Re-initializing respects saved preference over OS setting
+  assert.equal(app.initTheme(), 'dark');
+
+  // Flipping back Dark -> Light persists 'light'
+  btn.onclick();
+  assert.equal(env.documentElement.dataset.theme, 'light');
+  assert.equal(env.storage['yawps-theme'], 'light');
+  assert.equal(btn.getAttribute('aria-checked'), 'false');
+});
+

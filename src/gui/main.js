@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, nativeTheme } = require('electron');
 const path = require('path');
 const { assertWindows10OrAbove, getWindowsVersionInfo } = require('../core/osCheck');
 
@@ -62,6 +62,10 @@ const { CURRENT_LINK, VERSIONS_DIR } = require('../core/paths');
 
 let mainWindow = null;
 
+function getSystemWindowBg() {
+  return nativeTheme.shouldUseDarkColors ? '#18171a' : '#f5f2eb';
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1100,
@@ -69,7 +73,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 640,
     title: 'Win PHP Switcher',
-    backgroundColor: '#FCF8FB',
+    backgroundColor: getSystemWindowBg(),
     autoHideMenuBar: true,
     show: false,
     webPreferences: {
@@ -96,6 +100,12 @@ function createWindow() {
 
 app.whenReady().then(() => {
   createWindow();
+
+  nativeTheme.on('updated', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.setBackgroundColor(getSystemWindowBg());
+    }
+  });
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

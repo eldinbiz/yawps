@@ -77,52 +77,79 @@
   src: url('./fonts/jetbrains-mono-latin-700-normal.woff2') format('woff2');
 }
 
-:root {
-  /* Surface & Ink Palette */
-  --bg-primary: #FCF8FB;
-  --bg-surface-low: #F6F2F5;
-  --bg-secondary: #F0EDF0;
-  --bg-surface-high: #EAE7EA;
-  --bg-surface-highest: #E5E1E4;
-  --bg-card: #FFFFFF;
-  --bg-card-hover: #F6F2F5;
+:root,
+[data-theme="light"] {
+  color-scheme: light;
 
-  --ink: #1C1B1D;
-  --text-main: #1C1B1D;
-  --text-muted: #4B4731;
-  --text-dim: #7D775F;
-  --outline-variant: #CEC7AA;
+  /* Surface & Ink Palette — Stitch Neo-Raw Hybrid (Light) */
+  --bg-primary: #f5f2eb;
+  --bg-surface-low: #efebe2;
+  --bg-secondary: #e8e3d9;
+  --bg-surface-high: #e1dcd0;
+  --bg-surface-highest: #dad4c7;
+  --bg-surface-dim: #d1cbbe;
+  --bg-card: #faf8f3;
+  --bg-card-hover: #efebe2;
 
-  /* Semantic Accents */
-  --accent-primary: #FFE500;
-  --accent-primary-hover: #FEE400;
-  --accent-primary-dim: #DEC800;
-  --accent-secondary: #8455EF;
-  --accent-secondary-deep: #6B38D4;
-  --accent-secondary-soft: #E9DDFF;
-  --accent-secondary-ink: #23005C;
+  --ink: #2a292b;
+  --text-main: #2a292b;
+  --text-muted: #57534a;
+  --text-dim: #787366;
+  --outline-variant: #c7c1b4;
 
-  --accent-cyan: #0EA5E9;
-  --accent-blue: #6B38D4;
-  --accent-green: #10B981;
-  --accent-green-soft: #D1FAE5;
-  --accent-amber: #F59E0B;
-  --accent-amber-soft: #FEF3C7;
-  --accent-red: #AE2F34;
-  --accent-red-bright: #BA1A1A;
-  --accent-red-soft: #FFDADA;
+  /* Semantic Accents — Stitch Neo-Raw Hybrid (Light) */
+  --accent-primary: #e6cc5c;
+  --accent-primary-fixed: #dcc048;
+  --accent-primary-hover: #c9ad36;
+  --accent-primary-dim: #c9ad36;
+  --accent-primary-ink: #5c501b;
+  --on-accent-primary: #3d3300;
+  --accent-primary-tint: rgba(230, 204, 92, 0.22);
+  --accent-primary-focus: rgba(230, 204, 92, 0.16);
+
+  --accent-secondary: #6d56a6;
+  --accent-secondary-deep: #6c55a3;
+  --accent-secondary-soft: #e2daef;
+  --accent-secondary-ink: #2d1e54;
+  --on-secondary: #ffffff;
+
+  --accent-cyan: #4d8ba6;
+  --accent-cyan-soft: #deedf3;
+  --accent-blue: #6d56a6;
+  --accent-green: #3b8c6e;
+  --accent-green-hover: #32795e;
+  --accent-green-soft: #dcf0e7;
+  --on-success: #ffffff;
+  --pulse-ring: rgba(59, 140, 110, 0.65);
+  --pulse-ring-end: rgba(59, 140, 110, 0);
+
+  --accent-amber: #c99642;
+  --accent-amber-soft: #f6ecd6;
+
+  --accent-red: #a63d3d;
+  --accent-red-bright: #a64d4d;
+  --accent-red-soft: #f2dada;
+  --on-danger: #ffffff;
+  --on-danger-soft: #a63d3d;
+
+  /* Console, Overlays & Stripes */
+  --console-bg: #2a292b;
+  --console-fg: #f0ede6;
+  --overlay-backdrop: rgba(42, 41, 43, 0.58);
+  --progress-stripe: rgba(42, 41, 43, 0.16);
 
   /* Borders & Zero-Blur Hard Cast Shadows */
   --border-thin: 2px;
   --border-width: 3px;
   --border-heavy: 4px;
-  --border-color: var(--ink);
+  --border-color: #2a292b;
+  --shadow-color: #2a292b;
 
-  --shadow-xs: 2px 2px 0px #1C1B1D;
-  --shadow-sm: 3px 3px 0px #1C1B1D;
-  --shadow-md: 4px 4px 0px #1C1B1D;
-  --shadow-lg: 6px 6px 0px #1C1B1D;
-  --shadow-xl: 8px 8px 0px #1C1B1D;
+  --shadow-xs: 2px 2px 0px var(--shadow-color);
+  --shadow-sm: 3px 3px 0px var(--shadow-color);
+  --shadow-md: 4px 4px 0px var(--shadow-color);
+  --shadow-lg: 6px 6px 0px var(--shadow-color);
+  --shadow-xl: 8px 8px 0px var(--shadow-color);
 
   /* Radii */
   --radius-sm: 4px;
@@ -134,6 +161,71 @@
   --font-display: 'Space Grotesk', 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
   --font-body: 'Public Sans', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', monospace;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surface & Ink Palette — Stitch Neo-Raw Hybrid (Dark) */
+  --bg-primary: #18171a;
+  --bg-surface-dim: #121114;
+  --bg-surface-low: #1f1e22;
+  --bg-secondary: #2b292f;
+  --bg-surface-high: #333038;
+  --bg-surface-highest: #3a3740;
+  --bg-card: #252328;
+  --bg-card-hover: #2b292f;
+
+  --ink: #e6e1d6;
+  --text-main: #e6e1d6;
+  --text-muted: #aba59a;
+  --text-dim: #6e685d;
+  --outline-variant: #45413b;
+
+  /* Semantic Accents — Stitch Neo-Raw Hybrid (Dark) */
+  --accent-primary: #c9b04a;
+  --accent-primary-fixed: #d6be5a;
+  --accent-primary-hover: #d6be5a;
+  --accent-primary-dim: #b39a39;
+  --accent-primary-ink: #d6be5a;
+  --on-accent-primary: #18171a;
+  --accent-primary-tint: rgba(201, 176, 74, 0.18);
+  --accent-primary-focus: rgba(201, 176, 74, 0.14);
+
+  --accent-secondary: #7b63b5;
+  --accent-secondary-deep: #6c55a3;
+  --accent-secondary-soft: #382e54;
+  --accent-secondary-ink: #e2daef;
+  --on-secondary: #ffffff;
+
+  --accent-cyan: #5e9eb8;
+  --accent-cyan-soft: #1b313b;
+  --accent-blue: #7b63b5;
+  --accent-green: #4fa37f;
+  --accent-green-hover: #5fb48f;
+  --accent-green-soft: #1d352b;
+  --on-success: #18171a;
+  --pulse-ring: rgba(79, 163, 127, 0.65);
+  --pulse-ring-end: rgba(79, 163, 127, 0);
+
+  --accent-amber: #d4a24e;
+  --accent-amber-soft: #382c17;
+
+  --accent-red: #c96a6a;
+  --accent-red-bright: #9e4949;
+  --accent-red-soft: #4a2c2e;
+  --on-danger: #18171a;
+  --on-danger-soft: #eed8d6;
+
+  /* Console, Overlays & Stripes */
+  --console-bg: #121114;
+  --console-fg: #e6e1d6;
+  --overlay-backdrop: rgba(10, 9, 11, 0.72);
+  --progress-stripe: rgba(230, 225, 214, 0.14);
+
+  /* Borders & Zero-Blur Hard Cast Shadows */
+  --border-color: #6e685d;
+  --shadow-color: #0a090b;
 }
 
 * {
@@ -238,7 +330,7 @@ pre,
   width: 250px;
   flex-shrink: 0;
   background-color: var(--bg-secondary);
-  border-right: var(--border-width) solid var(--ink);
+  border-right: var(--border-width) solid var(--border-color);
   display: flex;
   flex-direction: column;
   padding: 18px 14px;
@@ -251,7 +343,7 @@ pre,
   margin-bottom: 22px;
   padding: 10px;
   background: var(--bg-card);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
 }
@@ -261,8 +353,8 @@ pre,
   height: 40px;
   flex-shrink: 0;
   background: var(--accent-primary);
-  color: var(--ink);
-  border: var(--border-thin) solid var(--ink);
+  color: var(--on-accent-primary);
+  border: var(--border-thin) solid var(--border-color);
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-xs);
   display: flex;
@@ -303,7 +395,7 @@ pre,
   gap: 10px;
   padding: 10px 12px 10px 14px;
   background: var(--bg-surface-low);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
   border-radius: var(--radius-md);
   color: var(--text-muted);
   font-family: var(--font-display);
@@ -331,7 +423,7 @@ pre,
 .nav-item.active {
   background: var(--bg-card);
   color: var(--ink);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   box-shadow: var(--shadow-sm);
   font-weight: 700;
   padding-left: 18px;
@@ -346,7 +438,7 @@ pre,
   bottom: 0;
   width: 6px;
   background: var(--accent-primary);
-  border-right: 2px solid var(--ink);
+  border-right: 2px solid var(--border-color);
 }
 
 .nav-item .icon {
@@ -358,7 +450,7 @@ pre,
 .nav-item .badge {
   margin-left: auto;
   background: var(--bg-secondary);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
   padding: 1px 7px;
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
@@ -369,11 +461,12 @@ pre,
 
 .nav-item.active .badge {
   background: var(--accent-primary);
+  color: var(--on-accent-primary);
 }
 
 .sidebar-footer {
   padding-top: 14px;
-  border-top: var(--border-width) solid var(--ink);
+  border-top: var(--border-width) solid var(--border-color);
   font-size: 11px;
   color: var(--text-muted);
   display: flex;
@@ -392,7 +485,7 @@ pre,
 
 .btn-text {
   background: var(--bg-card);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-xs);
   color: var(--ink);
@@ -411,6 +504,7 @@ pre,
 
 .btn-text:hover {
   background: var(--accent-primary);
+  color: var(--on-accent-primary);
   transform: translate(-1px, -1px);
   box-shadow: var(--shadow-sm);
 }
@@ -435,7 +529,7 @@ pre,
   height: 68px;
   flex-shrink: 0;
   background: var(--bg-card);
-  border-bottom: var(--border-width) solid var(--ink);
+  border-bottom: var(--border-width) solid var(--border-color);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -455,7 +549,7 @@ pre,
   height: 12px;
   flex-shrink: 0;
   border-radius: var(--radius-pill);
-  border: 2px solid var(--ink);
+  border: 2px solid var(--border-color);
   background: var(--bg-surface-highest);
 }
 
@@ -465,9 +559,9 @@ pre,
 }
 
 @keyframes pulse {
-  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-  70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+  0% { box-shadow: 0 0 0 0 var(--pulse-ring); }
+  70% { box-shadow: 0 0 0 6px var(--pulse-ring-end); }
+  100% { box-shadow: 0 0 0 0 var(--pulse-ring-end); }
 }
 
 .active-status-info {
@@ -506,7 +600,7 @@ pre,
   gap: 6px;
   padding: 5px 10px;
   border-radius: var(--radius-md);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
   box-shadow: var(--shadow-xs);
   font-family: var(--font-mono);
   font-size: 11px;
@@ -518,12 +612,12 @@ pre,
 
 .path-status-pill.success {
   background: var(--accent-green);
-  color: var(--ink);
+  color: var(--on-success);
 }
 
 .path-status-pill.warning {
   background: var(--accent-primary);
-  color: var(--ink);
+  color: var(--on-accent-primary);
   cursor: pointer;
 }
 
@@ -537,7 +631,7 @@ pre,
   width: 7px;
   height: 7px;
   border-radius: var(--radius-pill);
-  border: 1.5px solid var(--ink);
+  border: 1.5px solid var(--border-color);
   background: var(--bg-card);
 }
 
@@ -557,12 +651,12 @@ select {
   appearance: none;
   -webkit-appearance: none;
   background-color: var(--bg-card);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231C1B1D' stroke-width='2.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%232a292b' stroke-width='2.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
   background-size: 15px 15px;
   color: var(--ink);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   padding: 6px 32px 6px 10px;
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-xs);
@@ -577,7 +671,7 @@ select {
 select:focus {
   background-color: var(--bg-card);
   transform: translate(1px, 1px);
-  box-shadow: 1px 1px 0px var(--ink);
+  box-shadow: 1px 1px 0px var(--shadow-color);
 }
 
 select option {
@@ -585,9 +679,47 @@ select option {
   color: var(--ink);
 }
 
+[data-theme="dark"] select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23e6e1d6' stroke-width='2.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+}
+
+.btn-theme-toggle {
+  height: 36px;
+  padding: 0 10px;
+  background: var(--bg-card);
+  border: var(--border-width) solid var(--border-color);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-theme-toggle:hover {
+  background: var(--accent-primary);
+  color: var(--on-accent-primary);
+  transform: translate(-1px, -1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-theme-toggle:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
 .btn-icon {
   background: var(--bg-card);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   color: var(--ink);
   width: 36px;
   height: 36px;
@@ -602,6 +734,7 @@ select option {
 
 .btn-icon:hover {
   background: var(--accent-primary);
+  color: var(--on-accent-primary);
   transform: translate(-1px, -1px);
   box-shadow: var(--shadow-sm);
 }
@@ -614,7 +747,7 @@ select option {
 /* PROGRESS BANNER — 22PX STRIPED MECHANICAL TRACK */
 .progress-banner {
   background: var(--accent-secondary-soft);
-  border-bottom: var(--border-width) solid var(--ink);
+  border-bottom: var(--border-width) solid var(--border-color);
   padding: 12px 24px;
 }
 
@@ -637,7 +770,7 @@ select option {
 .progress-track {
   height: 22px;
   background: var(--bg-card);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   border-radius: var(--radius-pill);
   box-shadow: var(--shadow-xs);
   overflow: hidden;
@@ -654,15 +787,15 @@ select option {
   background-color: var(--accent-primary);
   background-image: repeating-linear-gradient(
     45deg,
-    rgba(28, 27, 29, 0.16) 0,
-    rgba(28, 27, 29, 0.16) 10px,
+    var(--progress-stripe) 0,
+    var(--progress-stripe) 10px,
     transparent 10px,
     transparent 20px
   );
   background-size: 34px 34px;
   animation: progress-bar-stripes 1s linear infinite;
   border-radius: var(--radius-pill);
-  border: 1.5px solid var(--ink);
+  border: 1.5px solid var(--border-color);
   transition: width 0.2s ease;
 }
 
@@ -686,10 +819,10 @@ select option {
 }
 .content-scroll::-webkit-scrollbar-track {
   background: var(--bg-secondary);
-  border-left: 2px solid var(--ink);
+  border-left: 2px solid var(--border-color);
 }
 .content-scroll::-webkit-scrollbar-thumb {
-  background: var(--ink);
+  background: var(--border-color);
 }
 
 .tab-pane {
@@ -708,7 +841,7 @@ select option {
   gap: 14px;
   margin-bottom: 20px;
   padding-bottom: 14px;
-  border-bottom: var(--border-width) solid var(--ink);
+  border-bottom: var(--border-width) solid var(--border-color);
 }
 
 .pane-header h2 {
@@ -742,7 +875,7 @@ select option {
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   box-shadow: var(--shadow-md);
   display: inline-flex;
   align-items: center;
@@ -772,7 +905,7 @@ select option {
 
 .btn-primary {
   background: var(--accent-primary);
-  color: var(--ink);
+  color: var(--on-accent-primary);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -790,7 +923,7 @@ select option {
 
 .btn-violet {
   background: var(--accent-secondary);
-  color: #FFFFFF;
+  color: var(--on-secondary);
 }
 
 .btn-violet:hover:not(:disabled) {
@@ -799,16 +932,16 @@ select option {
 
 .btn-outline-green {
   background: var(--accent-green);
-  color: var(--ink);
+  color: var(--on-success);
 }
 
 .btn-outline-green:hover:not(:disabled) {
-  background: #0ea674;
+  background: var(--accent-green-hover);
 }
 
 .btn-danger {
   background: var(--accent-red);
-  color: #FFFFFF;
+  color: var(--on-danger);
 }
 
 .btn-danger:hover:not(:disabled) {
@@ -835,7 +968,7 @@ select option {
 /* ALERTS */
 .alert-box {
   background: var(--accent-primary);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   box-shadow: var(--shadow-md);
   padding: 12px 16px;
   border-radius: var(--radius-md);
@@ -843,11 +976,12 @@ select option {
   align-items: center;
   gap: 12px;
   margin-bottom: 18px;
-  color: var(--ink);
+  color: var(--on-accent-primary);
 }
 
 .alert-box.alert-box-warning {
   background: var(--accent-red-soft);
+  color: var(--on-danger-soft);
 }
 
 .alert-box.hidden {
@@ -862,7 +996,8 @@ select option {
   width: 30px;
   height: 30px;
   background: var(--bg-card);
-  border: var(--border-thin) solid var(--ink);
+  color: var(--ink);
+  border: var(--border-thin) solid var(--border-color);
   border-radius: var(--radius-sm);
 }
 
@@ -871,12 +1006,17 @@ select option {
   font-weight: 700;
   font-size: 14px;
   text-transform: uppercase;
-  color: var(--ink);
+  color: var(--on-accent-primary);
 }
 
 .alert-desc {
   font-size: 12.5px;
-  color: var(--ink);
+  color: var(--on-accent-primary);
+}
+
+.alert-box.alert-box-warning .alert-title,
+.alert-box.alert-box-warning .alert-desc {
+  color: var(--on-danger-soft);
 }
 
 /* CARDS GRID */
@@ -888,7 +1028,7 @@ select option {
 
 .php-card {
   background: var(--bg-card);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
   padding: 16px;
@@ -906,7 +1046,7 @@ select option {
 .php-card.active-version-card {
   border-width: var(--border-heavy);
   box-shadow: var(--shadow-lg);
-  background: linear-gradient(180deg, rgba(255, 229, 0, 0.18) 0%, #FFFFFF 48%);
+  background: linear-gradient(180deg, var(--accent-primary-tint) 0%, var(--bg-card) 48%);
 }
 
 .card-top {
@@ -934,7 +1074,7 @@ select option {
 .badge-tag {
   padding: 2px 7px;
   border-radius: var(--radius-sm);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 700;
@@ -960,7 +1100,7 @@ select option {
 
 .badge-active {
   background: var(--accent-green);
-  color: var(--ink);
+  color: var(--on-success);
   box-shadow: var(--shadow-xs);
 }
 
@@ -988,10 +1128,10 @@ select option {
   gap: 8px;
   padding: 8px 10px;
   background: var(--accent-primary);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
   border-radius: var(--radius-sm);
   font-size: 12px;
-  color: var(--ink);
+  color: var(--on-accent-primary);
 }
 
 .card-actions {
@@ -1001,7 +1141,7 @@ select option {
   gap: 8px;
   margin-top: auto;
   padding-top: 10px;
-  border-top: var(--border-thin) solid var(--ink);
+  border-top: var(--border-thin) solid var(--border-color);
 }
 
 .active-inline-label {
@@ -1014,7 +1154,7 @@ select option {
   text-transform: uppercase;
   color: var(--ink);
   background: var(--accent-green-soft);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
   padding: 4px 8px;
   border-radius: var(--radius-sm);
 }
@@ -1029,7 +1169,7 @@ select option {
 
 .chip {
   background: var(--bg-card);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
   box-shadow: var(--shadow-xs);
   color: var(--ink);
   padding: 5px 13px;
@@ -1055,7 +1195,7 @@ select option {
 
 .chip.active {
   background: var(--accent-primary);
-  color: var(--ink);
+  color: var(--on-accent-primary);
   border-width: var(--border-thin);
   box-shadow: var(--shadow-sm);
 }
@@ -1067,7 +1207,7 @@ select option {
   padding: 3px;
   gap: 4px;
   border-radius: var(--radius-md);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   box-shadow: var(--shadow-xs);
 }
 
@@ -1098,8 +1238,8 @@ select option {
 
 .toggle-btn.active {
   background: var(--accent-primary);
-  color: var(--ink);
-  border-color: var(--ink);
+  color: var(--on-accent-primary);
+  border-color: var(--border-color);
   box-shadow: var(--shadow-xs);
 }
 
@@ -1125,7 +1265,7 @@ select option {
   align-items: center;
   gap: 10px;
   background: var(--bg-card);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   box-shadow: var(--shadow-sm);
   padding: 8px 12px;
   border-radius: var(--radius-md);
@@ -1170,7 +1310,7 @@ select option {
 
 .ext-row-card {
   background: var(--bg-card);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
   padding: 12px 16px;
@@ -1210,7 +1350,7 @@ select option {
 
 .ext-category-badge {
   background: var(--bg-secondary);
-  border: 1.5px solid var(--ink);
+  border: 1.5px solid var(--border-color);
   padding: 1px 7px;
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
@@ -1255,7 +1395,7 @@ select option {
   cursor: pointer;
   inset: 0;
   background-color: var(--bg-surface-high);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   box-shadow: var(--shadow-xs);
   border-radius: var(--radius-pill);
   transition: background-color 0.18s ease;
@@ -1269,7 +1409,7 @@ select option {
   left: 2px;
   top: 2px;
   background-color: var(--bg-card);
-  border: 2px solid var(--ink);
+  border: 2px solid var(--border-color);
   border-radius: 50%;
   transition: transform 0.18s ease, background-color 0.18s ease;
 }
@@ -1280,7 +1420,8 @@ select option {
 
 .switch input:checked + .slider:before {
   transform: translateX(20px);
-  background-color: var(--ink);
+  background-color: var(--on-accent-primary);
+  border-color: var(--on-accent-primary);
 }
 
 /* BRUTALIST SQUARE CHECKBOXES (4px RADIUS) */
@@ -1290,7 +1431,7 @@ input[type="checkbox"]:not(.switch-input) {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   border-radius: var(--radius-sm);
   background: var(--bg-card);
   box-shadow: var(--shadow-xs);
@@ -1312,8 +1453,8 @@ input[type="checkbox"]:not(.switch-input):checked::after {
   content: '';
   width: 10px;
   height: 6px;
-  border-left: 3px solid var(--ink);
-  border-bottom: 3px solid var(--ink);
+  border-left: 3px solid var(--on-accent-primary);
+  border-bottom: 3px solid var(--on-accent-primary);
   transform: rotate(-45deg) translate(1px, -1px);
 }
 
@@ -1325,7 +1466,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   content: '';
   width: 10px;
   height: 3px;
-  background: var(--ink);
+  background: var(--on-accent-primary);
 }
 
 /* DIRECTIVES FORM */
@@ -1337,7 +1478,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 
 .form-card {
   background: var(--bg-card);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
   padding: 16px;
@@ -1356,7 +1497,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   justify-content: space-between;
   gap: 8px;
   padding-bottom: 8px;
-  border-bottom: var(--border-thin) solid var(--ink);
+  border-bottom: var(--border-thin) solid var(--border-color);
 }
 
 .form-card .card-header h3 {
@@ -1373,7 +1514,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   font-weight: 700;
   color: var(--accent-secondary-ink);
   background: var(--accent-secondary-soft);
-  border: 1.5px solid var(--ink);
+  border: 1.5px solid var(--border-color);
   padding: 2px 7px;
   border-radius: var(--radius-sm);
 }
@@ -1392,7 +1533,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 
 .input-with-presets input {
   background: var(--bg-card);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   box-shadow: var(--shadow-sm);
   color: var(--ink);
   padding: 8px 12px;
@@ -1404,7 +1545,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 }
 
 .input-with-presets input:focus {
-  background: rgba(255, 229, 0, 0.14);
+  background: var(--accent-primary-focus);
   transform: translate(1px, 1px);
   box-shadow: var(--shadow-xs);
 }
@@ -1417,7 +1558,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 
 .preset-buttons button {
   background: var(--bg-secondary);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
   box-shadow: var(--shadow-xs);
   color: var(--ink);
   font-family: var(--font-mono);
@@ -1430,6 +1571,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 
 .preset-buttons button:hover {
   background: var(--accent-primary);
+  color: var(--on-accent-primary);
 }
 
 .preset-buttons button:active {
@@ -1461,7 +1603,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 
 .info-card {
   background: var(--bg-card);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
   padding: 18px;
@@ -1493,7 +1635,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   flex-wrap: wrap;
   gap: 16px;
   background: var(--bg-surface-low);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
   padding: 12px 14px;
   border-radius: var(--radius-md);
   margin-top: 4px;
@@ -1532,7 +1674,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   gap: 6px;
   padding: 4px 10px;
   border-radius: var(--radius-sm);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
   box-shadow: var(--shadow-xs);
   font-family: var(--font-mono);
   font-weight: 700;
@@ -1542,12 +1684,12 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 
 .os-badge.supported {
   background: var(--accent-green);
-  color: var(--ink);
+  color: var(--on-success);
 }
 
 .os-badge.unsupported {
   background: var(--accent-red-soft);
-  color: var(--accent-red);
+  color: var(--on-danger-soft);
 }
 
 .paths-list {
@@ -1564,7 +1706,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   gap: 12px;
   padding: 9px 12px;
   background: var(--bg-surface-low);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
   border-radius: var(--radius-sm);
   font-size: 12.5px;
 }
@@ -1587,13 +1729,13 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   font-weight: 700;
   text-transform: uppercase;
   padding: 2px 7px;
-  border: 1.5px solid var(--ink);
+  border: 1.5px solid var(--border-color);
   border-radius: var(--radius-sm);
 }
 
 .path-origin-tag.ours {
   background: var(--accent-green);
-  color: var(--ink);
+  color: var(--on-success);
 }
 
 .path-origin-tag.external {
@@ -1615,15 +1757,15 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   gap: 14px;
   padding: 8px 12px;
   background: var(--bg-surface-low);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
   border-radius: var(--radius-sm);
   font-size: 12px;
 }
 
 .cli-row code {
-  color: var(--ink);
+  color: var(--on-accent-primary);
   background: var(--accent-primary);
-  border: 1.5px solid var(--ink);
+  border: 1.5px solid var(--border-color);
   padding: 2px 8px;
   border-radius: var(--radius-sm);
   font-weight: 700;
@@ -1640,7 +1782,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   text-align: center;
   padding: 40px 24px;
   background: var(--bg-card);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
   display: flex;
@@ -1658,12 +1800,12 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   height: 60px;
   border-radius: var(--radius-md);
   background: var(--accent-primary);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   box-shadow: var(--shadow-sm);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--ink);
+  color: var(--on-accent-primary);
 }
 
 .empty-state h3 {
@@ -1689,14 +1831,14 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   font-size: 13px;
   font-weight: 600;
   background: var(--bg-card);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
 }
 
 .loading-state.is-error {
   background: var(--accent-red-soft);
-  color: var(--accent-red);
+  color: var(--on-danger-soft);
 }
 
 /* TOAST — BRUTALIST NOTIFICATION CARD */
@@ -1706,7 +1848,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   right: 22px;
   max-width: 420px;
   background: var(--bg-card);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   border-left: 8px solid var(--accent-primary);
   color: var(--ink);
   padding: 12px 18px;
@@ -1722,7 +1864,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 .toast.toast-error {
   background: var(--accent-red-soft);
   border-left-color: var(--accent-red);
-  color: var(--ink);
+  color: var(--on-danger-soft);
 }
 
 .toast.toast-success {
@@ -1739,7 +1881,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(28, 27, 29, 0.58);
+  background: var(--overlay-backdrop);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1754,7 +1896,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 
 .modal-card {
   background: var(--bg-card);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   border-radius: var(--radius-md);
   width: 92%;
   max-width: 500px;
@@ -1774,13 +1916,13 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   gap: 12px;
   padding: 14px 20px;
   background: var(--accent-primary);
-  border-bottom: var(--border-width) solid var(--ink);
-  color: var(--ink);
+  border-bottom: var(--border-width) solid var(--border-color);
+  color: var(--on-accent-primary);
 }
 
 .modal-header.modal-header-danger {
   background: var(--accent-red-soft);
-  color: var(--ink);
+  color: var(--on-danger-soft);
 }
 
 .modal-icon {
@@ -1807,7 +1949,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   margin-top: 12px;
   padding: 10px 14px 10px 26px;
   background: var(--bg-surface-low);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
   font-size: 12px;
@@ -1822,7 +1964,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   padding: 12px;
   background: var(--bg-surface-low);
   border-radius: var(--radius-sm);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
 }
 
 .modal-checkbox-row label {
@@ -1841,7 +1983,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   gap: 10px;
   padding: 14px 20px;
   background: var(--bg-secondary);
-  border-top: var(--border-width) solid var(--ink);
+  border-top: var(--border-width) solid var(--border-color);
 }
 
 .modal-options-list {
@@ -1857,7 +1999,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   gap: 12px;
   padding: 10px 12px;
   background: var(--bg-surface-low);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
   border-radius: var(--radius-sm);
   cursor: pointer;
   transition: background-color 0.12s ease;
@@ -1897,7 +2039,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
    ========================================================================== */
 .composer-status-card {
   background: var(--bg-card);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
   padding: 20px;
@@ -1912,7 +2054,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   gap: 12px;
   margin-bottom: 18px;
   padding-bottom: 14px;
-  border-bottom: var(--border-width) solid var(--ink);
+  border-bottom: var(--border-width) solid var(--border-color);
 }
 
 .composer-logo-wrapper {
@@ -1930,7 +2072,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   justify-content: center;
   background: var(--accent-secondary-soft);
   color: var(--ink);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-xs);
 }
@@ -1959,7 +2101,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 .badge-status {
   padding: 3px 9px;
   border-radius: var(--radius-pill);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
   box-shadow: var(--shadow-xs);
   font-family: var(--font-mono);
   font-size: 11px;
@@ -1977,17 +2119,17 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 
 .badge-status.installed {
   background: var(--accent-green);
-  color: var(--ink);
+  color: var(--on-success);
 }
 
 .badge-status.not-installed {
   background: var(--accent-red-soft);
-  color: var(--accent-red);
+  color: var(--on-danger-soft);
 }
 
 .badge-status.update-available {
   background: var(--accent-primary);
-  color: var(--ink);
+  color: var(--on-accent-primary);
 }
 
 .composer-grid {
@@ -2027,7 +2169,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   background: var(--bg-surface-low);
   padding: 7px 10px;
   border-radius: var(--radius-sm);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
   color: var(--ink);
   word-break: break-all;
 }
@@ -2041,7 +2183,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   background: var(--bg-surface-low);
   padding: 10px 14px;
   border-radius: var(--radius-md);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
 }
 
 .path-integration-row .grid-label {
@@ -2054,7 +2196,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   font-weight: 700;
   padding: 2px 9px;
   border-radius: var(--radius-pill);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
   display: inline-block;
   background: var(--bg-card);
   color: var(--ink);
@@ -2062,12 +2204,12 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 
 .badge-pill.success {
   background: var(--accent-green);
-  color: var(--ink);
+  color: var(--on-success);
 }
 
 .badge-pill.warning {
   background: var(--accent-primary);
-  color: var(--ink);
+  color: var(--on-accent-primary);
 }
 
 /* PACKAGES SECTION */
@@ -2100,8 +2242,8 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 
 .count-badge {
   background: var(--accent-primary);
-  color: var(--ink);
-  border: var(--border-thin) solid var(--ink);
+  color: var(--on-accent-primary);
+  border: var(--border-thin) solid var(--border-color);
   box-shadow: var(--shadow-xs);
   padding: 2px 8px;
   border-radius: var(--radius-sm);
@@ -2113,7 +2255,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 /* REQUIRE PACKAGE CARD */
 .package-install-card {
   background: var(--bg-card);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
   padding: 18px;
@@ -2162,7 +2304,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 .pkg-version-input {
   flex: 1 1 130px;
   background: var(--bg-card);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   box-shadow: var(--shadow-sm);
   border-radius: var(--radius-md);
   padding: 8px 12px;
@@ -2174,7 +2316,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 
 .pkg-version-input:focus {
   outline: none;
-  background: rgba(255, 229, 0, 0.14);
+  background: var(--accent-primary-focus);
   transform: translate(1px, 1px);
   box-shadow: var(--shadow-xs);
 }
@@ -2196,7 +2338,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 
 .tool-chip {
   background: var(--bg-surface-low);
-  border: var(--border-thin) solid var(--ink);
+  border: var(--border-thin) solid var(--border-color);
   box-shadow: var(--shadow-xs);
   color: var(--ink);
   font-family: var(--font-mono);
@@ -2210,6 +2352,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 
 .tool-chip:hover {
   background: var(--accent-primary);
+  color: var(--on-accent-primary);
   transform: translate(-1px, -1px);
   box-shadow: var(--shadow-sm);
 }
@@ -2236,7 +2379,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   gap: 10px;
   padding: 9px 14px;
   background: var(--bg-secondary);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-xs);
   font-size: 12.5px;
@@ -2268,8 +2411,8 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   padding: 2px 8px;
   border-radius: var(--radius-sm);
   background: var(--accent-primary);
-  color: var(--ink);
-  border: var(--border-thin) solid var(--ink);
+  color: var(--on-accent-primary);
+  border: var(--border-thin) solid var(--border-color);
 }
 
 .list-header-actions {
@@ -2289,7 +2432,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 
 .composer-pkg-row {
   background: var(--bg-card);
-  border: var(--border-width) solid var(--ink);
+  border: var(--border-width) solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
   padding: 10px 14px;
@@ -2307,7 +2450,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
 }
 
 .composer-pkg-row.selected {
-  background: rgba(255, 229, 0, 0.22);
+  background: var(--accent-primary-tint);
   box-shadow: var(--shadow-md);
 }
 
@@ -2353,8 +2496,8 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   padding: 1px 7px;
   border-radius: var(--radius-sm);
   background: var(--accent-green);
-  color: var(--ink);
-  border: 1.5px solid var(--ink);
+  color: var(--on-success);
+  border: 1.5px solid var(--border-color);
   font-weight: 700;
 }
 
@@ -2365,7 +2508,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   border-radius: var(--radius-sm);
   background: var(--accent-secondary-soft);
   color: var(--accent-secondary-ink);
-  border: 1.5px solid var(--ink);
+  border: 1.5px solid var(--border-color);
   font-weight: 700;
 }
 
@@ -2373,18 +2516,18 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   background: var(--accent-primary);
   padding: 1px 6px;
   border-radius: var(--radius-sm);
-  color: var(--ink);
+  color: var(--on-accent-primary);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
-  border: 1.5px solid var(--ink);
+  border: 1.5px solid var(--border-color);
 }
 
 .pkg-license-tag {
   background: var(--bg-secondary);
   padding: 1px 6px;
   border-radius: var(--radius-sm);
-  border: 1.5px solid var(--ink);
+  border: 1.5px solid var(--border-color);
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 10.5px;
@@ -2407,10 +2550,10 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   flex-shrink: 0;
 }
 
-/* INVERTED BRUTALIST CONSOLE DRAWER (#1C1B1D + #FFE500) */
+/* BRUTALIST CONSOLE DRAWER (DEDICATED DARK SURFACE IN LIGHT & DARK MODES) */
 .console-drawer {
-  background: var(--ink);
-  border: var(--border-width) solid var(--ink);
+  background: var(--console-bg);
+  border: var(--border-width) solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
   margin-top: 18px;
@@ -2424,7 +2567,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   align-items: center;
   padding: 9px 14px;
   background: var(--accent-primary);
-  border-bottom: var(--border-width) solid var(--ink);
+  border-bottom: var(--border-width) solid var(--border-color);
 }
 
 .console-drawer-title {
@@ -2435,7 +2578,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
-  color: var(--ink);
+  color: var(--on-accent-primary);
 }
 
 .console-spinner {
@@ -2465,8 +2608,8 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.55;
-  color: #F3F0F2;
-  background: var(--ink);
+  color: var(--console-fg);
+  background: var(--console-bg);
   max-height: 240px;
   overflow-y: auto;
   white-space: pre-wrap;

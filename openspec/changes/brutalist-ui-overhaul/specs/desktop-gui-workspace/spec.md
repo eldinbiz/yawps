@@ -4,12 +4,12 @@
 
 ### Requirement: Desktop Window Chrome, Theme Tokens and External Links
 
-The desktop shell SHALL render a `1100x780` window (`minWidth: 900`, `minHeight: 640`, background `#FCF8FB`) hosting `src/gui/renderer/index.html` with Neo-Raw Hybrid CSS tokens (`--bg-primary: #FCF8FB`, `--bg-secondary: #F0EDF0`, `--bg-card: #FFFFFF`, `--ink: #1C1B1D`, `--accent-primary: #FFE500`, `--accent-secondary: #8455EF`, `--accent-green: #10B981`, `--accent-red: #AE2F34`), bundled SIL OFL 1.1 `.woff2` fonts, inline SVGs, and scoped `user-select`.
+The desktop shell SHALL render a `1100x780` window (`minWidth: 900`, `minHeight: 640`) hosting `src/gui/renderer/index.html` with dual-theme Neo-Raw Hybrid Light and Dark CSS tokens, bundled SIL OFL 1.1 `.woff2` fonts, inline SVGs, and scoped `user-select`.
 
 #### Scenario: Offline Assets Render Without External CDN Requests
 
 - **WHEN** the desktop window launches on a Windows 10/11 host with no internet connectivity
-- **THEN** all Neo-Raw Hybrid CSS tokens, bundled `.woff2` font faces (`Space Grotesk`, `Public Sans`, `JetBrains Mono` with embedded `LICENSES.txt`), and inline SVG icons load from embedded local assets without external network requests
+- **THEN** all Light (`#f5f2eb`, `#e8e3d9`, `#faf8f3`, `#2a292b`, `#e6cc5c`, `#5c501b`, `#6d56a6`, `#3b8c6e`, `#c99642`, `#4d8ba6`, `#a63d3d`) and Dark (`#18171a`, `#2b292f`, `#252328`, `#e6e1d6`, `#6e685d`, `#0a090b`, `#c9b04a`, `#d6be5a`, `#7b63b5`, `#4fa37f`, `#c96a6a`) CSS tokens, bundled `.woff2` font faces (`Space Grotesk`, `Public Sans`, `JetBrains Mono` with embedded `LICENSES.txt`), and inline SVG icons load from embedded local assets without external network requests
 
 #### Scenario: Copyable Code, Paths and Console Logs
 
@@ -24,22 +24,37 @@ The desktop shell SHALL render a `1100x780` window (`minWidth: 900`, `minHeight:
 #### Scenario: Window Initializes State and Loads Remote Catalog
 
 - **WHEN** `DOMContentLoaded` fires in the desktop renderer
-- **THEN** the SPA binds navigation, UI listeners, and progress/log streams, awaits `window.api.getState()`, and asynchronously invokes `fetchRemoteReleases()` followed by `checkUpdates()`
+- **THEN** the SPA initializes theme state, binds navigation, UI listeners, and progress/log streams, awaits `window.api.getState()`, and asynchronously invokes `fetchRemoteReleases()` followed by `checkUpdates()`
 
 #### Scenario: Runtime Parity — Window Title, Asset Embedding and Wails External Links
 
 - **WHEN** comparing Go/Wails (`main.go`, `wails.json`) and Electron (`src/gui/main.js`) window shells
-- **THEN** both shells initialize `#FCF8FB` window backgrounds, while Go/Wails sets title `"YAWPS - Yet Another Windows PHP Switcher"`, embeds `src/gui/renderer` (`WebviewIsTransparent: false`), and lacks an external browser `window.open` interceptor
-- **AND** Electron sets window title `'Win PHP Switcher'` (despite `<title>` in `index.html`), sets `autoHideMenuBar: true`, defers `show()` until `ready-to-show`, and configures `nodeIntegration: false` + `contextIsolation: true`
+- **THEN** Go/Wails initializes `#f5f2eb` `BackgroundColour` with `Windows.Theme: windows.SystemDefault`, sets title `"YAWPS - Yet Another Windows PHP Switcher"`, embeds `src/gui/renderer` (`WebviewIsTransparent: false`), and lacks an external browser `window.open` interceptor
+- **AND** Electron initializes `backgroundColor` from `nativeTheme.shouldUseDarkColors` (`'#18171a'` dark or `'#f5f2eb'` light), sets window title `'Win PHP Switcher'` (despite `<title>` in `index.html`), sets `autoHideMenuBar: true`, defers `show()` until `ready-to-show`, and configures `nodeIntegration: false` + `contextIsolation: true`
 
 ### Requirement: Sidebar Navigation, Persistent Status Header, Progress Banner and Toasts
 
-The workspace SHALL render a `250px` 6-tab Split Vertical Rail (`#FFE500` active left bar, `3px` `#1C1B1D` ink strokes, hard offset shadows), a `68px` top status bar, a striped animated `#progress-banner` auto-hiding `2500ms` after completion, and a bottom-right `#toast` card cancelling prior `3200ms` hide timers.
+The workspace SHALL render a `250px` 6-tab Split Vertical Rail (`var(--accent-primary)` active left bar, `3px` `var(--border-color)` strokes, hard offset shadows via `var(--shadow-color)`), a `68px` top status bar including `#btn-theme-toggle` (a 2-state Light/Dark switch initialized from OS `prefers-color-scheme`), a striped animated `#progress-banner` auto-hiding `2500ms` after completion, and a bottom-right `#toast` card cancelling prior `3200ms` hide timers.
+
+#### Scenario: First-Run Theme Defaults to OS System Setting
+
+- **WHEN** the desktop renderer initializes with no prior `'yawps-theme'` entry in `localStorage`
+- **THEN** the UI evaluates `window.matchMedia('(prefers-color-scheme: dark)').matches` before paint to set `document.documentElement.dataset.theme` to `'dark'` or `'light'` and renders `#btn-theme-toggle` matching the active mode
+
+#### Scenario: Header 2-State Theme Toggle Flips Light and Dark Modes
+
+- **WHEN** the user clicks `#btn-theme-toggle` in `.top-bar-controls`
+- **THEN** the UI flips between `'light'` (`Neo-Raw Hybrid`) and `'dark'` (`Neo-Raw Hybrid (Dark)`), updates `document.documentElement.dataset.theme`, saves `'light'` or `'dark'` to `localStorage` (`yawps-theme`), updates the toggle icon, label, `aria-pressed` state, `<select>` dropdown chevron stroke, and applies matching surface, ink, border, hard-shadow, and console tokens immediately without reload
+
+#### Scenario: Unset Preference Tracks Live OS Theme Changes
+
+- **WHEN** no manual theme choice has been saved in `localStorage` (`yawps-theme`) and `window.matchMedia('(prefers-color-scheme: dark)')` emits a `change` event
+- **THEN** the renderer updates `document.documentElement.dataset.theme` and `#btn-theme-toggle` to match the new OS color scheme without overwriting `'yawps-theme'` in `localStorage`
 
 #### Scenario: Clickable PATH Warning Pill Fixes User PATH
 
 - **WHEN** `appState.pathStatus.isInUserPath` is `false` and the user clicks `#path-status-pill` (`Not in PATH (Click to Fix)`)
-- **THEN** the UI calls `window.api.fixPath()`, refreshes app state, updates the pill to the Mint `#10B981` `In User PATH` state, clears `onclick` and `cursor: pointer`, and shows a confirmation toast
+- **THEN** the UI calls `window.api.fixPath()`, refreshes app state, updates the pill to the Sage success (`#3b8c6e` light / `#4fa37f` dark) `In User PATH` state, clears `onclick` and `cursor: pointer`, and shows a confirmation toast
 
 #### Scenario: Rapid Consecutive Toasts Respect Latest Timer
 
@@ -53,13 +68,13 @@ The workspace SHALL render a `250px` 6-tab Split Vertical Rail (`#FFE500` active
 
 #### Scenario: Shell Controls and Runtime UI Quirks
 
-- **WHEN** interacting with the sidebar and top bar (`tab-installed` with `#installed-count-badge`, `tab-download`, `tab-extensions`, `tab-directives`, `tab-composer` with hidden `#composer-nav-badge`, `tab-env`, `v0.1 (Windows x64)`, active dot, quick-switch `<select>`, Refresh button)
+- **WHEN** interacting with the sidebar and top bar (`tab-installed` with `#installed-count-badge`, `tab-download`, `tab-extensions`, `tab-directives`, `tab-composer` with hidden `#composer-nav-badge`, `tab-env`, `v0.1 (Windows x64)`, active dot, quick-switch `<select>`, `#btn-theme-toggle`, Refresh button)
 - **THEN** clicking `Open YAWPS Folder` invokes `window.api.openFolder()` with no path argument (opening `<baseDir>/versions` instead of `<baseDir>`)
 - **AND** transitioning `isInUserPath` to `true` clears prior `onclick`/`cursor: pointer`, and rapid `showToast()` calls cancel prior `3200ms` timers
 
 ### Requirement: Installed Versions and Download & Install Tabs
 
-The `Installed` tab SHALL display Neo-Raw Hybrid PHP cards (`3px` `#1C1B1D` borders, zero-blur offset shadows, inline SVG actions, `escapeHtml()` sanitization) with active highlights and update banners, while the `Download` tab SHALL filter remote releases by `NTS`/`TS` segmented toggle, branch chips (`All`, `8.5`..`7.4`), and `arch === 'x64'`.
+The `Installed` tab SHALL display Neo-Raw Hybrid PHP cards (`3px` `var(--border-color)` borders, zero-blur offset shadows, inline SVG actions, `escapeHtml()` sanitization) with active highlights and update banners, while the `Download` tab SHALL filter remote releases by `NTS`/`TS` segmented toggle, branch chips (`All`, `8.5`..`7.4`), and `arch === 'x64'`.
 
 #### Scenario: One-Click Install Transitions to Installed Versions Tab
 
@@ -69,7 +84,7 @@ The `Installed` tab SHALL display Neo-Raw Hybrid PHP cards (`3px` `#1C1B1D` bord
 #### Scenario: Uninstall Confirmation Modal Flow
 
 - **WHEN** the user clicks `Uninstall` on an installed card
-- **THEN** `#modal-uninstall` opens with Brutalist `3px` borders, `#FFDADA` danger header, and `#modal-uninstall-active-warning` if `item.isActive` is true, and confirming invokes `window.api.uninstallVersion({ versionId, cleanCache })`, refreshes state/lists, and shows the uninstall toast
+- **THEN** `#modal-uninstall` opens with Brutalist `3px` borders, terracotta danger header (`var(--accent-red-soft)` — `#f2dada`/`#eed8d6` light, `#4a2c2e` dark), and `#modal-uninstall-active-warning` if `item.isActive` is true, and confirming invokes `window.api.uninstallVersion({ versionId, cleanCache })`, refreshes state/lists, and shows the uninstall toast
 
 #### Scenario: Non-Composer Cards Escape Dynamic Strings
 
@@ -80,7 +95,7 @@ The `Installed` tab SHALL display Neo-Raw Hybrid PHP cards (`3px` `#1C1B1D` bord
 
 - **WHEN** `handleUpdateVersion` (`app.js`) runs or non-Composer cards render
 - **THEN** `handleUpdateVersion` still checks `if (res.updated)` and reads `res.newVersion` (matching Node `performUpdate` while Wails returns `*core.InstallResult`, preserving backend RPC parity out of scope)
-- **AND** non-Composer templates (`renderInstalledList`, `renderRemoteList`, `renderExtensionsList`, `renderEnvironmentTab`) now sanitize interpolated values with `escapeHtml()`
+- **AND** non-Composer templates (`renderInstalledList`, `renderRemoteList`, `renderExtensionsList`, `renderEnvironmentTab`) sanitize interpolated values with `escapeHtml()`
 
 ### Requirement: Extensions Manager and PHP Settings Tabs
 
@@ -109,7 +124,7 @@ The `Extensions` tab SHALL render Brutalist extension rows with `48x28px` pill t
 
 ### Requirement: Composer Tab, Multi-Select Toolbar, Console Drawer and Removal Modal
 
-The `Composer` tab SHALL render a Brutalist health card, Global Bin PATH toggle, `Require New Global Package` form with 8 Popular CLI chips, search, tri-state `Select All` square checkbox toolbar, escaped package rows, inverted `#1C1B1D` `#composer-console-drawer`, 5-checkbox `#modal-composer-uninstall`, and a Brutalist `#modal-confirm` dialog replacing native `window.confirm()`.
+The `Composer` tab SHALL render a Brutalist health card, Global Bin PATH toggle, `Require New Global Package` form with 8 Popular CLI chips, search, tri-state `Select All` square checkbox toolbar, escaped package rows, dedicated dark `#composer-console-drawer` (`var(--console-bg)` `#2a292b` light / `#121114` dark with `var(--console-fg)` text and `var(--accent-primary)` header), 5-checkbox `#modal-composer-uninstall`, and a Brutalist `#modal-confirm` dialog replacing native `window.confirm()`.
 
 #### Scenario: Brutalist Modal Replaces Native Confirm for Package Removal
 
@@ -119,7 +134,7 @@ The `Composer` tab SHALL render a Brutalist health card, Global Bin PATH toggle,
 #### Scenario: Bulk Package Selection and Streaming Console Removal
 
 - **WHEN** a user selects 2 global packages, clicks `Remove Selected (2)`, and confirms in `#modal-confirm`
-- **THEN** the inverted `#1C1B1D` `#composer-console-drawer` clears, opens with spinner visible, logs `> composer global remove ... --no-interaction`, streams `composer-log` output lines, hides the spinner on completion, and refreshes the Composer tab
+- **THEN** `#composer-console-drawer` clears, opens with spinner visible, logs `> composer global remove ... --no-interaction`, streams `composer-log` output lines in high-contrast `var(--console-fg)` on `var(--console-bg)`, hides the spinner on completion, and refreshes the Composer tab
 
 #### Scenario: Clean Composer Removal Modal Submits Five Flags
 
@@ -138,4 +153,4 @@ The `Environment & PATH` tab SHALL render Brutalist info cards for Windows OS co
 #### Scenario: Windows Unsupported OS Badge State
 
 - **WHEN** `appState.osInfo.isSupported` is `false`
-- **THEN** `#env-os-badge` renders with Crimson danger badge styling (`#FFDADA` / `#AE2F34` with `2px` `#1C1B1D` ink border) indicating an unsupported Windows version
+- **THEN** `#env-os-badge` renders with terracotta danger badge styling (`var(--accent-red-soft)` / `var(--accent-red)` — `#eed8d6`/`#a63d3d` light, `#4a2c2e`/`#eed8d6` dark — with `2px` `var(--border-color)` border) indicating an unsupported Windows version
