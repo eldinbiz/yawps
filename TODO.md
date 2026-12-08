@@ -57,9 +57,9 @@ Every `TODO-*` item maps to one or more of the 9 canonical capabilities:
 | `TODO-018` | Legacy `win-php` error strings, duplicate `bin/win-php.js`, `yawps gui` `isGui: false`, uncaught `launchGui` & unused imports | `P3 Low` | CLI Hygiene & Packaging | Go/Node Core, Node CLI | `cli-interface`, `platform-runtime-and-storage` | `pkg/core/environment.go:151`, `src/core/environment.js:92`, `src/core/uninstaller.js:158,178-180`, `bin/yawps.js:8`, `bin/win-php.js:1-18`, `package.json:8`, `src/cli/index.js:14,28-29,731-743` |
 | `TODO-019` | Electron post-OS-check startup leak, window title/icon mismatch, permissive `setWindowOpenHandler` & Wails external URL gap | `P1 High` | Desktop Shell & Security | Go/Wails, Node/Electron | `platform-runtime-and-storage`, `desktop-gui-workspace` | `src/gui/main.js:6-8,66-94`, `src/core/osCheck.js:118-127`, `main.go:74-93` |
 | `TODO-020` | Broken Packagist `%2F` URLs, stale Extensions/Directives dropdown state sync & custom `date.timezone` wiped to `""` | `P1 High` | GUI State & Navigation | Shared UI | `desktop-gui-workspace`, `php-ini-and-extension-management`, `composer-lifecycle-and-packages` | `src/gui/renderer/app.js:698-701,878-911,915,1016,1036,1053,1444-1445`, `src/gui/renderer/index.html:340-353` |
-| `TODO-021` | Unescaped `innerHTML` XSS vectors in non-Composer views & `bridge.js` synchronous `window.runtime.EventsOn` init race | `P1 High` | Security & IPC Bridge | Shared UI, Wails Bridge | `desktop-gui-workspace`, `platform-runtime-and-storage` | `src/gui/renderer/app.js:653-688,797,825-847,926,955-972,1102-1127`, `src/gui/renderer/bridge.js:9-21,51-74` |
+| `TODO-021` | `bridge.js` synchronous `window.runtime.EventsOn` init race *(Renderer non-Composer `innerHTML` XSS vectors fixed in `brutalist-ui-overhaul`)* | `P1 High` | Security & IPC Bridge | Shared UI, Wails Bridge | `desktop-gui-workspace`, `platform-runtime-and-storage` | `src/gui/renderer/bridge.js:9-21,51-74` |
 | `TODO-022` | `"Open YAWPS Folder"` opens `versions/`, Download hides `x86` & uses static chips, missing 7 ext categories & `v0.1` label | `P2 Medium` | GUI Parity & Gaps | Go/Wails, Node/Electron, Shared UI | `desktop-gui-workspace`, `platform-runtime-and-storage` | `app.go:204-211`, `src/gui/main.js:202-206`, `src/gui/renderer/index.html:56-57,153-162,191-200`, `src/gui/renderer/app.js:104-106,807` |
-| `TODO-023` | Shared UI/UX/CSS/A11y defects (`user-select: none`, sticky PATH pill, timers, `confirm()`, Composer UX, `.btn-sm`, `.hidden`, ARIA, CSP) | `P2 Medium` | GUI UX, CSS & A11y | Node/Electron, Shared UI | `desktop-gui-workspace` | `src/gui/renderer/styles.css:29,32,49-56,163-168,389-431,1008-1047`, `src/gui/renderer/app.js:54-62,320,564-566,616-632,1255-1610`, `src/gui/renderer/index.html:133,387,437,460,648-735`, `src/gui/main.js:196-199` |
+| `TODO-023` | Remaining UI/UX/A11y gaps (progress timer, Composer search/Enter/badge/busy locks, `main.js` `fix-path` error, CSP/row keyboard A11y — *`user-select`, PATH pill handler, `showToast` timer, `#modal-confirm`, `.btn-sm`/`.btn:disabled`, `min-width: 0`/`flex-shrink: 0`, dialog ARIA & inline `onclick` resolved in `brutalist-ui-overhaul`*) | `P2 Medium` | GUI UX, CSS & A11y | Node/Electron, Shared UI | `desktop-gui-workspace` | `src/gui/renderer/styles.css`, `src/gui/renderer/app.js`, `src/gui/renderer/index.html`, `src/gui/main.js:196-199` |
 | `TODO-024` | Unused `config.json` path/helpers, unexposed backend IPC APIs (`fullCleanup`, `cleanCachedArchives`) & unused `models.ts` fields | `P3 Low` | Dead Code & API Surface | Go/Wails, Node/Electron | `platform-runtime-and-storage`, `desktop-gui-workspace`, `composer-lifecycle-and-packages` | `pkg/core/paths.go:14,51,74-76`, `src/core/paths.js:20,43-65,73-76`, `app.go:219`, `src/gui/main.js:25,42,220`, `src/gui/renderer/wailsjs/go/models.ts:28-29` |
 | `TODO-025` | Node double-backslash `\\` User `PATH` corruption & PowerShell string/here-string injection | `P0 Critical` | Windows Registry & Injection | Node/Electron | `php-version-switching-and-path`, `platform-runtime-and-storage`, `php-release-catalog-and-installer` | `src/core/environment.js:158,161,169,203,224`, `src/core/osCheck.js:77`, `src/core/installer.js:81` |
 | `TODO-026` | Go Registry `Path` wipe on `GetStringValue` error, `REG_SZ` over `REG_EXPAND_SZ`, stale `os.Getenv("PATH")` & prefix boundary bug | `P0 Critical` | Windows Registry & Data Loss | Go/Wails | `php-version-switching-and-path` | `pkg/core/environment.go:230,237,261,322,335,355,366`, `pkg/cli/cli.go:299`, `src/core/environment.js:170`, `src/gui/renderer/app.js:1099` |
@@ -630,14 +630,8 @@ Every `TODO-*` item maps to one or more of the 9 canonical capabilities:
   - `src/gui/renderer/app.js:653-688,797,825-847,926,955-972,1102-1127`
   - `src/gui/renderer/bridge.js:9-21,51-74`
 - **Current Behavior per Runtime / UI**:
-  - **Unescaped `innerHTML` (XSS / HTML injection)**: `escapeHtml()` (`app.js:1119-1127`) is used ONLY inside `renderComposerPackages()` (`lines 1387-1417`). Raw unescaped `innerHTML` interpolation appears in:
-    - `renderInstalledList()` (`app.js:653-688`): `item.version`, `item.type`, `item.arch`, `item.id`, `item.phpIni`, `item.path`, `updateInfo.latestVersion`
-    - `loadRemoteReleases()` (`app.js:797`): `err.message`
-    - `renderRemoteList()` (`app.js:825-847`): remote `rel.version`, `rel.type`, `rel.arch`, `rel.compiler`, `rel.size`, `rel.zipName`, `rel.id`
-    - `loadExtensions()` (`app.js:926`): `err.message`
-    - `renderExtensionsList()` (`app.js:955-972`): `ext.name`, `ext.category`, `ext.dll`, `ext.description`, `ext.id`
-    - `renderEnvironmentTab()` (`app.js:1102-1110`): `loc` from Windows `PATH`
-  - **`bridge.js` synchronous `window.runtime` race (`bridge.js:51-74`)**: While `callGo` (`lines 9-21`) polls up to 1000ms (20 × 50ms) for `window.go.main.App`, the 4 event subscription helpers (`onInstallProgress`, `onUpdateProgress`, `onComposerProgress`, `onComposerLog`) check `window.runtime && window.runtime.EventsOn` **synchronously once** during `DOMContentLoaded` (`app.js:47`). If Wails injects `window.runtime` slightly later, all 4 return no-op `() => {}` and the progress banner / Composer console drawer never receive events.
+  - **Unescaped `innerHTML` (XSS / HTML injection) — RESOLVED in `brutalist-ui-overhaul`**: All non-Composer interpolations in `renderInstalledList()`, `loadRemoteReleases()`, `renderRemoteList()`, `loadExtensions()`, `renderExtensionsList()`, and `renderEnvironmentTab()` (`activePhpLocations`) now pass dynamic strings through `escapeHtml()` (verified in `test/renderer.test.js`).
+  - **`bridge.js` synchronous `window.runtime` race (`bridge.js:51-74`) — STILL OPEN**: While `callGo` (`lines 9-21`) polls up to 1000ms (20 × 50ms) for `window.go.main.App`, the 4 event subscription helpers (`onInstallProgress`, `onUpdateProgress`, `onComposerProgress`, `onComposerLog`) check `window.runtime && window.runtime.EventsOn` **synchronously once** during `DOMContentLoaded`. If Wails injects `window.runtime` slightly later, all 4 return no-op `() => {}` and the progress banner / Composer console drawer never receive events.
 - **Root Cause & User Impact**:
   - Malicious or unusual folder names (`<>` in `PATH`/DLL/error text) or compromised remote release metadata can inject arbitrary HTML/DOM attributes into the Electron/Wails renderer; late Wails runtime injection silently drops all live progress/log streams.
 - **Suggested Remediation Options**:
@@ -690,22 +684,16 @@ Every `TODO-*` item maps to one or more of the 9 canonical capabilities:
   - `src/gui/renderer/index.html:46,133,387,437,460,648-735`
   - `src/gui/main.js:196-199`
 - **Current Behavior per Runtime / UI**:
-  - `* { user-select: none; }` (`styles.css:29`) prevents users from highlighting/copying paths, CLI commands, `php.ini` paths, or Composer logs.
-  - **Sticky `pathStatusPillEl.onclick` & missing `try/catch`** (`app.js:616-632`): When `isInUserPath` becomes `true`, `updatePathStatusUI()` changes class/text only and leaves `onclick` active and `cursor: 'pointer'`; clicking the pill has no `try/catch`, and in Electron `src/gui/main.js:196-199` ignores `addToUserPath()` failure while `app.js:208,629` shows success toast.
-  - **Uncancelled timers**: `showToast` (`app.js:54-62`) and `showProgress` (`app.js:564-566`) schedule uncancelled `setTimeout` calls—rapid notifications or back-to-back installs hide early.
-  - **Blocking `window.confirm()`** (`app.js:1536`) is used for Composer package removal instead of a themed HTML modal like `#modal-uninstall`.
-  - **Composer UX & State Sync quirks**:
-    - `loadComposerTab()` (`app.js:1272`) calls `renderComposerPackages()` with `filter = ''`, resetting filtered results while text remains in `#input-pkg-search`.
-    - Pressing `Enter` in `#input-pkg-version` (`index.html:460`) does not submit (only `#input-pkg-name` binds `keydown`).
-    - `#composer-nav-badge` (`index.html:46`, `app.js:1255`) remains hidden/0 until the Composer tab is visited.
-    - `#modal-composer-uninstall` (`app.js:333-336`) does not reset checkboxes to defaults on reopen.
-    - Missing double-click busy locks on `Update` (`app.js:674`), `Require`, `Install Composer`, `Update Composer`, and `Update All`.
-    - `res.error` logged as `undefined` (`app.js:320,1517,1559,1610`) under Node/Electron (`composer.js:312-315,532-535`).
-  - **CSS & Accessibility/Security gaps**:
-    - Missing CSS classes `.btn-sm` (used at `index.html:387,437`) and `.btn:disabled` (disabled buttons retain hover/pointer affordance).
-    - `.main-content` (`styles.css:163-168`) lacks `min-width: 0` and `.sidebar` (`styles.css:49-56`) lacks `flex-shrink: 0`.
-    - `.hidden { display: none !important; }` (`styles.css:32`) suppresses CSS opacity/transform transitions on `.toast` and `.modal-overlay`.
-    - Modals (`index.html:648-735`) lack `role="dialog"`, `aria-modal="true"`, `Escape` key closing, and focus management; clickable `<div>` elements (`#path-status-pill`, `.composer-pkg-row`) lack keyboard semantics; `index.html:133` uses inline `onclick`, and `index.html` lacks a Content Security Policy `<meta>` tag.
+  - **Resolved in `brutalist-ui-overhaul`**:
+    - Removed global `* { user-select: none; }`; scoped `user-select: text` to `code`, `pre`, `.card-meta`, `.grid-code`, `.cli-row`, `.path-item-row`, and `.console-output`.
+    - `updatePathStatusUI()` now resets `pathStatusPillEl.onclick = null` and `cursor = 'default'` when `isInUserPath` becomes `true`, and wraps `fixPath()` in `try/catch`.
+    - `showToast()` now cancels overlapping `3200ms` hide timers via a tracked timer reference.
+    - Replaced native `window.confirm()` on Composer package removal with Brutalist `#modal-confirm` (`showConfirmModal()`).
+    - Defined `.btn-sm` and `.btn:disabled`, added `min-width: 0` on `.main-content` and `flex-shrink: 0` on `.sidebar`, added `role="dialog"`, `aria-modal="true"`, and `Escape` key closing on all 3 modals, and removed inline `onclick` from `#installed-empty` browse button.
+  - **Still Open**:
+    - `showProgress()` `2500ms` hide timeout is uncancelled; `src/gui/main.js:196-199` still ignores `addToUserPath()` failure.
+    - Composer UX sync: `loadComposerTab()` resets search filter; `Enter` in `#input-pkg-version` does not submit; `#composer-nav-badge` stays hidden until tab visit; `#modal-composer-uninstall` checkboxes do not reset on reopen; double-click busy locks missing; Node `res.error` can print `undefined`.
+    - `.hidden { display: none !important; }` still suppresses CSS transitions on `.toast`/`.modal-overlay`; clickable `<div>`s (`#path-status-pill`, `.composer-pkg-row`) lack keyboard handlers; `index.html` lacks a CSP `<meta>` tag.
 - **Root Cause & User Impact**:
   - Accumulated rough edges degrade usability (cannot copy Composer output/paths), allow concurrent double-click operations, break keyboard navigation, and show misleading `"undefined"` errors or early-hiding progress banners.
 - **Suggested Remediation Options**:
