@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>YAWPS - Yet Another Windows PHP Switcher</title>
+  <title>YAWPS - YAWPS Ain't a Windows PHP-only Switcher</title>
   <script>
     (function () {
       try {
@@ -31,87 +31,47 @@
         </div>
         <div class="brand-text">
           <h1>YAWPS</h1>
-          <span>PHP Switcher</span>
+          <span>Portable Stack</span>
         </div>
       </div>
 
-      <nav class="nav-menu" aria-label="Primary Navigation">
-        <button class="nav-item active" data-tab="tab-installed" type="button">
-          <span class="icon" aria-hidden="true">
-            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
-              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-              <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-              <line x1="12" y1="22.08" x2="12" y2="12"></line>
-            </svg>
-          </span>
-          <span>Installed Versions</span>
-          <span class="badge" id="installed-count-badge">0</span>
-        </button>
+      <nav class="nav-menu" aria-label="Workspace Navigation">
+        <div class="nav-section-group">
+          <div class="nav-section-label">ENGINES</div>
+          <div id="sidebar-engines-list" class="nav-section-list">
+            <button class="nav-item active" data-view="engine:php" type="button">
+              <span class="icon" aria-hidden="true">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                  <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                  <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                </svg>
+              </span>
+              <span class="nav-item-label">PHP</span>
+              <span class="badge" id="sidebar-engine-php-badge">0</span>
+            </button>
+          </div>
+        </div>
 
-        <button class="nav-item" data-tab="tab-download" type="button">
-          <span class="icon" aria-hidden="true">
-            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="7 10 12 15 17 10"></polyline>
-              <line x1="12" y1="15" x2="12" y2="3"></line>
-            </svg>
-          </span>
-          <span>Download &amp; Install</span>
-        </button>
-
-        <button class="nav-item" data-tab="tab-extensions" type="button">
-          <span class="icon" aria-hidden="true">
-            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
-              <rect x="3" y="3" width="7" height="7"></rect>
-              <rect x="14" y="3" width="7" height="7"></rect>
-              <rect x="14" y="14" width="7" height="7"></rect>
-              <rect x="3" y="14" width="7" height="7"></rect>
-            </svg>
-          </span>
-          <span>Extensions</span>
-        </button>
-
-        <button class="nav-item" data-tab="tab-directives" type="button">
-          <span class="icon" aria-hidden="true">
-            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
-              <line x1="4" y1="21" x2="4" y2="14"></line>
-              <line x1="4" y1="10" x2="4" y2="3"></line>
-              <line x1="12" y1="21" x2="12" y2="12"></line>
-              <line x1="12" y1="8" x2="12" y2="3"></line>
-              <line x1="20" y1="21" x2="20" y2="16"></line>
-              <line x1="20" y1="12" x2="20" y2="3"></line>
-              <line x1="1" y1="14" x2="7" y2="14"></line>
-              <line x1="9" y1="8" x2="15" y2="8"></line>
-              <line x1="17" y1="16" x2="23" y2="16"></line>
-            </svg>
-          </span>
-          <span>PHP Settings</span>
-        </button>
-
-        <button class="nav-item" data-tab="tab-composer" type="button">
-          <span class="icon" aria-hidden="true">
-            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
-              <polyline points="16 18 22 12 16 6"></polyline>
-              <polyline points="8 6 2 12 8 18"></polyline>
-            </svg>
-          </span>
-          <span>Composer</span>
-          <span class="badge hidden" id="composer-nav-badge">0</span>
-        </button>
-
-        <button class="nav-item" data-tab="tab-env" type="button">
-          <span class="icon" aria-hidden="true">
-            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
-              <polyline points="4 17 10 11 4 5"></polyline>
-              <line x1="12" y1="19" x2="20" y2="19"></line>
-            </svg>
-          </span>
-          <span>Environment &amp; PATH</span>
-        </button>
+        <div class="nav-section-group">
+          <div class="nav-section-label">TOOLS</div>
+          <div id="sidebar-tools-list" class="nav-section-list">
+            <button class="nav-item" data-view="tool:composer" type="button">
+              <span class="icon" aria-hidden="true">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+                  <polyline points="16 18 22 12 16 6"></polyline>
+                  <polyline points="8 6 2 12 8 18"></polyline>
+                </svg>
+              </span>
+              <span class="nav-item-label">Composer</span>
+              <span class="badge hidden" id="composer-nav-badge">0</span>
+            </button>
+          </div>
+        </div>
       </nav>
 
       <div class="sidebar-footer">
-        <div class="version-label">v0.1 (Windows x64)</div>
+        <div class="version-label">v0.2 (Windows x64)</div>
         <button id="btn-open-root-folder" class="btn-text" type="button">
           <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
             <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
@@ -123,29 +83,17 @@
 
     <!-- MAIN CONTENT -->
     <main class="main-content">
-      <!-- TOP STATUS BAR -->
+      <!-- GLOBAL TOP STATUS BAR (Strictly Engine-Agnostic) -->
       <header class="top-bar">
-        <div class="active-status-card">
-          <div class="status-indicator-dot" id="active-status-dot"></div>
+        <div class="active-status-card workspace-health-card">
+          <div class="status-indicator-dot" id="workspace-health-dot"></div>
           <div class="active-status-info">
-            <div class="label">ACTIVE PHP VERSION</div>
-            <div class="value" id="active-version-name">None Selected</div>
+            <div class="label">WORKSPACE HEALTH</div>
+            <div class="value" id="workspace-health-text">Checking workspace...</div>
           </div>
         </div>
 
         <div class="top-bar-controls">
-          <div class="path-status-pill" id="path-status-pill">
-            <span class="dot"></span>
-            <span id="path-status-text">Checking PATH...</span>
-          </div>
-
-          <div class="quick-switcher">
-            <label for="quick-switch-select">Switch:</label>
-            <select id="quick-switch-select">
-              <option value="">(Select Version)</option>
-            </select>
-          </div>
-
           <button
             id="btn-theme-toggle"
             class="btn-theme-toggle"
@@ -181,6 +129,25 @@
         </div>
       </header>
 
+      <!-- LEGACY MIGRATION BLOCKED BANNER -->
+      <div id="migration-alert-banner" class="migration-banner hidden" role="alert">
+        <div class="alert-icon" aria-hidden="true">
+          <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+        </div>
+        <div class="migration-banner-body">
+          <div class="alert-title">Legacy Workspace Migration Blocked</div>
+          <div class="migration-banner-detail">
+            <span id="migration-alert-message">Close active processes holding legacy directories and retry migration.</span>
+            <code id="migration-alert-path" class="hidden"></code>
+          </div>
+        </div>
+        <button id="btn-retry-migration" class="btn btn-sm btn-primary" type="button">Retry Migration</button>
+      </div>
+
       <!-- PROGRESS BANNER -->
       <div id="progress-banner" class="progress-banner hidden">
         <div class="progress-header">
@@ -193,301 +160,525 @@
         <div id="progress-sub-text" class="progress-sub-text">Starting...</div>
       </div>
 
-      <!-- TAB CONTENTS -->
+      <!-- WORKSPACE CONTENT SCROLL -->
       <div class="content-scroll">
-        <!-- 1. INSTALLED VERSIONS TAB -->
-        <section id="tab-installed" class="tab-pane active">
-          <div class="pane-header">
-            <div>
-              <h2>Installed PHP Versions</h2>
-              <p class="subtitle">Switch versions instantly or manage installed instances.</p>
+        <!-- ENGINE VIEW: PHP -->
+        <section id="view-engine-php" class="workspace-view active">
+          <!-- PHP ENGINE HEADER -->
+          <div class="engine-header-card">
+            <div class="active-status-card">
+              <div class="status-indicator-dot" id="php-active-status-dot"></div>
+              <div class="active-status-info">
+                <div class="label">PHP ENGINE</div>
+                <div class="value" id="php-active-version-name">None Selected</div>
+              </div>
             </div>
-            <div class="pane-actions">
-              <button id="btn-check-updates-main" class="btn btn-secondary" type="button">
-                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
-                  <circle cx="11" cy="11" r="8"></circle>
-                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                </svg>
-                <span>Check for Updates</span>
-              </button>
-              <button id="btn-go-download" class="btn btn-primary" type="button">
-                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
-                  <line x1="12" y1="5" x2="12" y2="19"></line>
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-                <span>Install New Version</span>
-              </button>
-            </div>
-          </div>
 
-          <div id="updates-alert-box" class="alert-box hidden">
-            <div class="alert-icon" aria-hidden="true">
-              <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter">
-                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-              </svg>
-            </div>
-            <div class="alert-content">
-              <div class="alert-title">Updates Available</div>
-              <div class="alert-desc" id="updates-alert-desc">Newer PHP versions are available for your installed branches.</div>
-            </div>
-          </div>
+            <div class="engine-header-controls">
+              <div class="quick-switcher">
+                <label for="php-quick-switch-select">Switch:</label>
+                <select id="php-quick-switch-select">
+                  <option value="">(Select Version)</option>
+                </select>
+              </div>
 
-          <div id="installed-list" class="cards-grid">
-            <!-- Populated dynamically -->
-          </div>
+              <div class="path-status-pill" id="php-path-status-pill">
+                <span class="dot"></span>
+                <span id="php-path-status-text">Checking PATH...</span>
+              </div>
 
-          <div id="installed-empty" class="empty-state hidden">
-            <div class="empty-icon" aria-hidden="true">
-              <svg class="svg-icon svg-icon-xl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
-                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-              </svg>
-            </div>
-            <h3>No PHP Versions Installed</h3>
-            <p>You haven't installed any PHP versions yet. Head over to the Download tab to get started with 1 click!</p>
-            <button id="btn-empty-browse-releases" class="btn btn-primary" type="button">Browse Official PHP Releases</button>
-          </div>
-        </section>
-
-        <!-- 2. DOWNLOAD & INSTALL TAB -->
-        <section id="tab-download" class="tab-pane">
-          <div class="pane-header">
-            <div>
-              <h2>Download Official PHP Releases</h2>
-              <p class="subtitle">Official Windows precompiled builds directly from windows.php.net.</p>
-            </div>
-            <div class="pane-filters">
-              <div class="flavor-toggle">
-                <span class="label">Flavor:</span>
-                <button class="toggle-btn active" id="btn-flavor-nts" type="button">NTS (Recommended)</button>
-                <button class="toggle-btn" id="btn-flavor-ts" type="button">TS (Thread-Safe)</button>
+              <div class="engine-enable-control">
+                <span class="engine-enable-label" id="php-enable-label">Enabled</span>
+                <label class="switch" title="Enable or disable PHP on workstation PATH and junction without deleting installed versions">
+                  <input type="checkbox" class="switch-input" id="php-enable-toggle" checked aria-label="Enable PHP Engine on Workstation">
+                  <span class="slider"></span>
+                </label>
               </div>
             </div>
           </div>
 
-          <div class="filter-chips" id="branch-chips">
-            <button class="chip active" data-branch="all" type="button">All</button>
-            <button class="chip" data-branch="8.5" type="button">8.5</button>
-            <button class="chip" data-branch="8.4" type="button">8.4</button>
-            <button class="chip" data-branch="8.3" type="button">8.3</button>
-            <button class="chip" data-branch="8.2" type="button">8.2</button>
-            <button class="chip" data-branch="8.1" type="button">8.1</button>
-            <button class="chip" data-branch="8.0" type="button">8.0</button>
-            <button class="chip" data-branch="7.4" type="button">7.4</button>
+          <!-- PHP 5 HORIZONTAL SUB-TABS -->
+          <div class="sub-tabs-bar" role="tablist" aria-label="PHP Engine Sections">
+            <button class="sub-tab-btn active" data-subtab="tab-installed" role="tab" aria-selected="true" type="button">
+              <span>Installed</span>
+              <span class="badge" id="installed-count-badge">0</span>
+            </button>
+            <button class="sub-tab-btn" data-subtab="tab-download" role="tab" aria-selected="false" type="button">
+              <span>Download</span>
+            </button>
+            <button class="sub-tab-btn" data-subtab="tab-extensions" role="tab" aria-selected="false" type="button">
+              <span>Extensions</span>
+            </button>
+            <button class="sub-tab-btn" data-subtab="tab-directives" role="tab" aria-selected="false" type="button">
+              <span>PHP Settings</span>
+            </button>
+            <button class="sub-tab-btn" data-subtab="tab-env" role="tab" aria-selected="false" type="button">
+              <span>Environment &amp; PATH</span>
+            </button>
           </div>
 
-          <div id="remote-list" class="cards-grid">
-            <div class="loading-state">Loading official releases from windows.php.net...</div>
-          </div>
-        </section>
-
-        <!-- 3. EXTENSIONS TAB -->
-        <section id="tab-extensions" class="tab-pane">
-          <div class="pane-header">
-            <div>
-              <h2>PHP Extensions Manager</h2>
-              <p class="subtitle">Enable or disable extensions visually. Changes apply immediately to <code>php.ini</code>.</p>
-            </div>
-            <div class="pane-actions">
-              <div class="version-select-group">
-                <label for="ext-version-select">Target Version:</label>
-                <select id="ext-version-select"></select>
+          <!-- 1. INSTALLED VERSIONS SUB-TAB -->
+          <section id="tab-installed" class="sub-tab-pane active" role="tabpanel">
+            <div class="pane-header">
+              <div>
+                <h2>Installed PHP Versions</h2>
+                <p class="subtitle">Switch versions instantly or manage installed instances under <code>engines/php</code>.</p>
               </div>
-              <button id="btn-enable-common-exts" class="btn btn-primary" type="button">
-                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+              <div class="pane-actions">
+                <button id="btn-check-updates-main" class="btn btn-secondary" type="button">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                  <span>Check for Updates</span>
+                </button>
+                <button id="btn-go-download" class="btn btn-primary" type="button">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  <span>Install New Version</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="updates-alert-box" class="alert-box hidden">
+              <div class="alert-icon" aria-hidden="true">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter">
                   <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
                 </svg>
-                <span>Enable Standard Web Stack</span>
-              </button>
+              </div>
+              <div class="alert-content">
+                <div class="alert-title">Updates Available</div>
+                <div class="alert-desc" id="updates-alert-desc">Newer PHP versions are available for your installed branches.</div>
+              </div>
             </div>
-          </div>
 
-          <div class="search-and-filter">
-            <div class="search-box">
-              <span class="search-icon" aria-hidden="true">
-                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
-                  <circle cx="11" cy="11" r="8"></circle>
-                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            <div id="installed-list" class="cards-grid">
+              <!-- Populated dynamically -->
+            </div>
+
+            <div id="installed-empty" class="empty-state hidden">
+              <div class="empty-icon" aria-hidden="true">
+                <svg class="svg-icon svg-icon-xl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
                 </svg>
-              </span>
-              <input type="text" id="ext-search-input" placeholder="Search extension (e.g. curl, mbstring, pdo_mysql, gd)...">
+              </div>
+              <h3>No PHP Versions Installed</h3>
+              <p>You haven't installed any PHP versions yet. Head over to the Download sub-tab to get started with 1 click!</p>
+              <button id="btn-empty-browse-releases" class="btn btn-primary" type="button">Browse Official PHP Releases</button>
+            </div>
+          </section>
+
+          <!-- 2. DOWNLOAD & INSTALL SUB-TAB -->
+          <section id="tab-download" class="sub-tab-pane" role="tabpanel">
+            <div class="pane-header">
+              <div>
+                <h2>Download Official PHP Releases</h2>
+                <p class="subtitle">Official Windows precompiled builds directly from windows.php.net.</p>
+              </div>
+              <div class="pane-filters">
+                <div class="flavor-toggle">
+                  <span class="label">Flavor:</span>
+                  <button class="toggle-btn active" id="btn-flavor-nts" type="button">NTS (Recommended)</button>
+                  <button class="toggle-btn" id="btn-flavor-ts" type="button">TS (Thread-Safe)</button>
+                </div>
+                <div class="flavor-toggle arch-toggle">
+                  <span class="label">Arch:</span>
+                  <button class="toggle-btn active" id="btn-arch-x64" type="button">x64</button>
+                  <button class="toggle-btn" id="btn-arch-x86" type="button">x86</button>
+                </div>
+              </div>
             </div>
 
-            <div class="category-chips" id="ext-category-chips">
-              <button class="chip active" data-cat="all" type="button">All</button>
-              <button class="chip" data-cat="Database" type="button">Database</button>
-              <button class="chip" data-cat="Network" type="button">Network</button>
-              <button class="chip" data-cat="Security" type="button">Security</button>
-              <button class="chip" data-cat="Media" type="button">Media</button>
-              <button class="chip" data-cat="Compression" type="button">Compression</button>
-              <button class="chip" data-cat="String" type="button">String</button>
-              <button class="chip" data-cat="Performance" type="button">Performance</button>
+            <div class="filter-chips" id="branch-chips">
+              <button class="chip active" data-branch="all" type="button">All</button>
+              <button class="chip" data-branch="8.5" type="button">8.5</button>
+              <button class="chip" data-branch="8.4" type="button">8.4</button>
+              <button class="chip" data-branch="8.3" type="button">8.3</button>
+              <button class="chip" data-branch="8.2" type="button">8.2</button>
+              <button class="chip" data-branch="8.1" type="button">8.1</button>
+              <button class="chip" data-branch="8.0" type="button">8.0</button>
+              <button class="chip" data-branch="7.4" type="button">7.4</button>
             </div>
-          </div>
 
-          <div id="extensions-list" class="extensions-table-container">
-            <!-- Populated dynamically with visual switches -->
-          </div>
+            <div id="remote-list" class="cards-grid">
+              <div class="loading-state">Loading official releases from windows.php.net...</div>
+            </div>
+          </section>
+
+          <!-- 3. EXTENSIONS SUB-TAB -->
+          <section id="tab-extensions" class="sub-tab-pane" role="tabpanel">
+            <div class="pane-header">
+              <div>
+                <h2>PHP Extensions Manager</h2>
+                <p class="subtitle">Enable or disable extensions visually. Changes apply immediately to <code>php.ini</code>.</p>
+              </div>
+              <div class="pane-actions">
+                <div class="version-select-group">
+                  <label for="ext-version-select">Target Version:</label>
+                  <select id="ext-version-select"></select>
+                </div>
+                <button id="btn-enable-common-exts" class="btn btn-primary" type="button">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                  </svg>
+                  <span>Enable Standard Web Stack</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="search-and-filter">
+              <div class="search-box">
+                <span class="search-icon" aria-hidden="true">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                </span>
+                <input type="text" id="ext-search-input" placeholder="Search extension (e.g. curl, mbstring, pdo_mysql, gd)...">
+              </div>
+
+              <div class="category-chips" id="ext-category-chips">
+                <button class="chip active" data-cat="all" type="button">All</button>
+                <button class="chip" data-cat="Database" type="button">Database</button>
+                <button class="chip" data-cat="Network" type="button">Network</button>
+                <button class="chip" data-cat="Security" type="button">Security</button>
+                <button class="chip" data-cat="Media" type="button">Media</button>
+                <button class="chip" data-cat="Compression" type="button">Compression</button>
+                <button class="chip" data-cat="String" type="button">String</button>
+                <button class="chip" data-cat="Performance" type="button">Performance</button>
+              </div>
+            </div>
+
+            <div id="extensions-list" class="extensions-table-container">
+              <!-- Populated dynamically with visual switches -->
+            </div>
+          </section>
+
+          <!-- 4. PHP DIRECTIVES / SETTINGS SUB-TAB -->
+          <section id="tab-directives" class="sub-tab-pane" role="tabpanel">
+            <div class="pane-header">
+              <div>
+                <h2>PHP Directives &amp; Configuration</h2>
+                <p class="subtitle">Graphically tune memory limits, upload caps, execution limits, and error reporting.</p>
+              </div>
+              <div class="pane-actions">
+                <div class="version-select-group">
+                  <label for="directives-version-select">Target Version:</label>
+                  <select id="directives-version-select"></select>
+                </div>
+                <button id="btn-save-directives" class="btn btn-primary" type="button">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                    <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                    <polyline points="7 3 7 8 15 8"></polyline>
+                  </svg>
+                  <span>Save Settings</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="directives-form-grid">
+              <!-- MEMORY LIMIT -->
+              <div class="form-card">
+                <div class="card-header">
+                  <h3>Memory Limit</h3>
+                  <span class="directive-code">memory_limit</span>
+                </div>
+                <p class="card-desc">Maximum amount of memory a script may consume.</p>
+                <div class="input-with-presets">
+                  <input type="text" id="input-memory-limit" placeholder="e.g. 512M">
+                  <div class="preset-buttons" data-target="input-memory-limit">
+                    <button type="button" data-val="128M">128M</button>
+                    <button type="button" data-val="256M">256M</button>
+                    <button type="button" data-val="512M">512M</button>
+                    <button type="button" data-val="1G">1G</button>
+                    <button type="button" data-val="-1">Unlimited (-1)</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- UPLOAD MAX FILESIZE -->
+              <div class="form-card">
+                <div class="card-header">
+                  <h3>Upload Max Filesize</h3>
+                  <span class="directive-code">upload_max_filesize</span>
+                </div>
+                <p class="card-desc">Maximum allowed size for uploaded files.</p>
+                <div class="input-with-presets">
+                  <input type="text" id="input-upload-max-filesize" placeholder="e.g. 64M">
+                  <div class="preset-buttons" data-target="input-upload-max-filesize">
+                    <button type="button" data-val="8M">8M</button>
+                    <button type="button" data-val="32M">32M</button>
+                    <button type="button" data-val="64M">64M</button>
+                    <button type="button" data-val="128M">128M</button>
+                    <button type="button" data-val="512M">512M</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- POST MAX SIZE -->
+              <div class="form-card">
+                <div class="card-header">
+                  <h3>Post Max Size</h3>
+                  <span class="directive-code">post_max_size</span>
+                </div>
+                <p class="card-desc">Max size of POST data accepted (should be &ge; upload_max_filesize).</p>
+                <div class="input-with-presets">
+                  <input type="text" id="input-post-max-size" placeholder="e.g. 64M">
+                  <div class="preset-buttons" data-target="input-post-max-size">
+                    <button type="button" data-val="8M">8M</button>
+                    <button type="button" data-val="32M">32M</button>
+                    <button type="button" data-val="64M">64M</button>
+                    <button type="button" data-val="128M">128M</button>
+                    <button type="button" data-val="512M">512M</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- MAX EXECUTION TIME -->
+              <div class="form-card">
+                <div class="card-header">
+                  <h3>Max Execution Time</h3>
+                  <span class="directive-code">max_execution_time</span>
+                </div>
+                <p class="card-desc">Maximum execution time of each script, in seconds.</p>
+                <div class="input-with-presets">
+                  <input type="text" id="input-max-execution-time" placeholder="e.g. 120">
+                  <div class="preset-buttons" data-target="input-max-execution-time">
+                    <button type="button" data-val="30">30s</button>
+                    <button type="button" data-val="60">60s</button>
+                    <button type="button" data-val="120">120s</button>
+                    <button type="button" data-val="300">300s</button>
+                    <button type="button" data-val="0">Unlimited (0)</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- DISPLAY ERRORS (SWITCH) -->
+              <div class="form-card">
+                <div class="card-header">
+                  <h3>Display Errors</h3>
+                  <span class="directive-code">display_errors</span>
+                </div>
+                <p class="card-desc">Show errors on screen during script execution (helpful for local debugging).</p>
+                <div class="switch-row">
+                  <label class="switch">
+                    <input type="checkbox" class="switch-input" id="switch-display-errors">
+                    <span class="slider"></span>
+                  </label>
+                  <span class="switch-label" id="display-errors-label">Off</span>
+                </div>
+              </div>
+
+              <!-- OPCACHE ENABLE (SWITCH) -->
+              <div class="form-card">
+                <div class="card-header">
+                  <h3>Zend OPcache</h3>
+                  <span class="directive-code">opcache.enable</span>
+                </div>
+                <p class="card-desc">Enables the opcode cache in shared memory for lightning-fast execution.</p>
+                <div class="switch-row">
+                  <label class="switch">
+                    <input type="checkbox" class="switch-input" id="switch-opcache-enable">
+                    <span class="slider"></span>
+                  </label>
+                  <span class="switch-label" id="opcache-enable-label">Off</span>
+                </div>
+              </div>
+
+              <!-- TIMEZONE -->
+              <div class="form-card full-width">
+                <div class="card-header">
+                  <h3>Default Timezone</h3>
+                  <span class="directive-code">date.timezone</span>
+                </div>
+                <p class="card-desc">The default timezone used by all date/time functions.</p>
+                <select id="select-timezone">
+                  <option value="UTC">UTC</option>
+                  <option value="America/New_York">America/New_York (EST/EDT)</option>
+                  <option value="America/Chicago">America/Chicago (CST/CDT)</option>
+                  <option value="America/Los_Angeles">America/Los_Angeles (PST/PDT)</option>
+                  <option value="Europe/London">Europe/London (GMT/BST)</option>
+                  <option value="Europe/Paris">Europe/Paris (CET/CEST)</option>
+                  <option value="Europe/Berlin">Europe/Berlin (CET/CEST)</option>
+                  <option value="Asia/Tokyo">Asia/Tokyo (JST)</option>
+                  <option value="Asia/Shanghai">Asia/Shanghai (CST)</option>
+                  <option value="Asia/Jakarta">Asia/Jakarta (WIB)</option>
+                  <option value="Asia/Singapore">Asia/Singapore (SGT)</option>
+                  <option value="Australia/Sydney">Australia/Sydney (AEST/AEDT)</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          <!-- 5. ENVIRONMENT & PATH SUB-TAB -->
+          <section id="tab-env" class="sub-tab-pane" role="tabpanel">
+            <div class="pane-header">
+              <div>
+                <h2>Windows Environment &amp; PATH</h2>
+                <p class="subtitle">Automatic Windows PATH linking and junction management for PHP.</p>
+              </div>
+              <div class="pane-actions">
+                <button id="btn-fix-path" class="btn btn-primary" type="button">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                  </svg>
+                  <span>Configure User PATH</span>
+                </button>
+                <button id="btn-remove-path" class="btn btn-secondary" type="button">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
+                  <span>Remove from User PATH</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="env-cards-stack">
+              <!-- SYSTEM COMPATIBILITY CARD -->
+              <div class="info-card">
+                <h3>
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                    <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                    <line x1="8" y1="21" x2="16" y2="21"></line>
+                    <line x1="12" y1="17" x2="12" y2="21"></line>
+                  </svg>
+                  <span>Windows System &amp; Platform Status</span>
+                </h3>
+                <div class="junction-status-row">
+                  <div class="junction-item">
+                    <span class="junction-label">Operating System:</span>
+                    <code id="env-os-name">Detecting...</code>
+                  </div>
+                  <div class="junction-item">
+                    <span class="junction-label">Platform Compatibility:</span>
+                    <span id="env-os-badge" class="os-badge supported">Windows 10+ Compatible</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- HOW IT WORKS CARD -->
+              <div class="info-card">
+                <h3>
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                  </svg>
+                  <span>How Environment Switching Works Seamlessly</span>
+                </h3>
+                <p>
+                  YAWPS uses an NTFS Directory Junction at <code>%USERPROFILE%\.yawps\engines\php\current</code>.
+                  When this directory is added to your User PATH, you can switch PHP versions instantaneously without restarting your IDEs or terminals!
+                </p>
+                <div class="junction-status-row">
+                  <div class="junction-item">
+                    <span class="junction-label">Junction Point:</span>
+                    <code id="env-junction-path">C:\Users\username\.yawps\engines\php\current</code>
+                  </div>
+                  <div class="junction-arrow" aria-hidden="true">
+                    <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter">
+                      <line x1="5" y1="12" x2="19" y2="12"></line>
+                      <polyline points="12 5 19 12 12 19"></polyline>
+                    </svg>
+                  </div>
+                  <div class="junction-item">
+                    <span class="junction-label">Points to Target:</span>
+                    <code id="env-target-path">None</code>
+                  </div>
+                </div>
+              </div>
+
+              <!-- DETECTED PHP PATHS -->
+              <div class="info-card">
+                <h3>
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                  <span>Detected PHP Executables in System</span>
+                </h3>
+                <p>The order below represents which <code>php.exe</code> Windows executes first when you run <code>php</code> in PowerShell/CMD:</p>
+                <div id="detected-paths-list" class="paths-list">
+                  <!-- Dynamically populated -->
+                </div>
+              </div>
+
+              <!-- STRICT MULTI-ENGINE CLI USAGE GUIDE -->
+              <div class="info-card">
+                <h3>
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                    <polyline points="4 17 10 11 4 5"></polyline>
+                    <line x1="12" y1="19" x2="20" y2="19"></line>
+                  </svg>
+                  <span>CLI Commands Cheat Sheet</span>
+                </h3>
+                <div class="cli-cheat-sheet">
+                  <div class="cli-row">
+                    <code>yawps status</code>
+                    <span>Show status across all engines &amp; tools</span>
+                  </div>
+                  <div class="cli-row">
+                    <code>yawps php list</code>
+                    <span>List installed PHP versions and active version</span>
+                  </div>
+                  <div class="cli-row">
+                    <code>yawps php install 8.3</code>
+                    <span>Download and install PHP 8.3 (NTS x64)</span>
+                  </div>
+                  <div class="cli-row">
+                    <code>yawps php use 8.3</code>
+                    <span>Switch active version to PHP 8.3</span>
+                  </div>
+                  <div class="cli-row">
+                    <code>yawps php update</code>
+                    <span>Check or install latest branch patch updates</span>
+                  </div>
+                  <div class="cli-row">
+                    <code>yawps php enable</code>
+                    <span>Restore PHP workstation PATH &amp; junction</span>
+                  </div>
+                  <div class="cli-row">
+                    <code>yawps php disable</code>
+                    <span>Disable PHP on workstation without deleting versions</span>
+                  </div>
+                  <div class="cli-row">
+                    <code>yawps php ext list</code>
+                    <span>List extensions and active status</span>
+                  </div>
+                  <div class="cli-row">
+                    <code>yawps php ext enable curl</code>
+                    <span>Enable extension in active php.ini</span>
+                  </div>
+                  <div class="cli-row">
+                    <code>yawps php env fix</code>
+                    <span>Configure User PATH for active PHP junction</span>
+                  </div>
+                  <div class="cli-row">
+                    <code>yawps php env remove</code>
+                    <span>Remove PHP from User PATH and unlink junction</span>
+                  </div>
+                  <div class="cli-row">
+                    <code>yawps composer status</code>
+                    <span>Inspect Composer installation and PHP dependency</span>
+                  </div>
+                  <div class="cli-row">
+                    <code>yawps cleanup</code>
+                    <span>Decouple PATH/junctions (or --purge all data)</span>
+                  </div>
+                  <div class="cli-row">
+                    <code>yawps gui</code>
+                    <span>Launch this Desktop Window</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
         </section>
 
-        <!-- 4. PHP DIRECTIVES / SETTINGS TAB -->
-        <section id="tab-directives" class="tab-pane">
-          <div class="pane-header">
-            <div>
-              <h2>PHP Directives &amp; Configuration</h2>
-              <p class="subtitle">Graphically tune memory limits, upload caps, execution limits, and error reporting.</p>
-            </div>
-            <div class="pane-actions">
-              <div class="version-select-group">
-                <label for="directives-version-select">Target Version:</label>
-                <select id="directives-version-select"></select>
-              </div>
-              <button id="btn-save-directives" class="btn btn-primary" type="button">
-                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
-                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
-                  <polyline points="17 21 17 13 7 13 7 21"></polyline>
-                  <polyline points="7 3 7 8 15 8"></polyline>
-                </svg>
-                <span>Save Settings</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="directives-form-grid">
-            <!-- MEMORY LIMIT -->
-            <div class="form-card">
-              <div class="card-header">
-                <h3>Memory Limit</h3>
-                <span class="directive-code">memory_limit</span>
-              </div>
-              <p class="card-desc">Maximum amount of memory a script may consume.</p>
-              <div class="input-with-presets">
-                <input type="text" id="input-memory-limit" placeholder="e.g. 512M">
-                <div class="preset-buttons" data-target="input-memory-limit">
-                  <button type="button" data-val="128M">128M</button>
-                  <button type="button" data-val="256M">256M</button>
-                  <button type="button" data-val="512M">512M</button>
-                  <button type="button" data-val="1G">1G</button>
-                  <button type="button" data-val="-1">Unlimited (-1)</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- UPLOAD MAX FILESIZE -->
-            <div class="form-card">
-              <div class="card-header">
-                <h3>Upload Max Filesize</h3>
-                <span class="directive-code">upload_max_filesize</span>
-              </div>
-              <p class="card-desc">Maximum allowed size for uploaded files.</p>
-              <div class="input-with-presets">
-                <input type="text" id="input-upload-max-filesize" placeholder="e.g. 64M">
-                <div class="preset-buttons" data-target="input-upload-max-filesize">
-                  <button type="button" data-val="8M">8M</button>
-                  <button type="button" data-val="32M">32M</button>
-                  <button type="button" data-val="64M">64M</button>
-                  <button type="button" data-val="128M">128M</button>
-                  <button type="button" data-val="512M">512M</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- POST MAX SIZE -->
-            <div class="form-card">
-              <div class="card-header">
-                <h3>Post Max Size</h3>
-                <span class="directive-code">post_max_size</span>
-              </div>
-              <p class="card-desc">Max size of POST data accepted (should be &ge; upload_max_filesize).</p>
-              <div class="input-with-presets">
-                <input type="text" id="input-post-max-size" placeholder="e.g. 64M">
-                <div class="preset-buttons" data-target="input-post-max-size">
-                  <button type="button" data-val="8M">8M</button>
-                  <button type="button" data-val="32M">32M</button>
-                  <button type="button" data-val="64M">64M</button>
-                  <button type="button" data-val="128M">128M</button>
-                  <button type="button" data-val="512M">512M</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- MAX EXECUTION TIME -->
-            <div class="form-card">
-              <div class="card-header">
-                <h3>Max Execution Time</h3>
-                <span class="directive-code">max_execution_time</span>
-              </div>
-              <p class="card-desc">Maximum execution time of each script, in seconds.</p>
-              <div class="input-with-presets">
-                <input type="text" id="input-max-execution-time" placeholder="e.g. 120">
-                <div class="preset-buttons" data-target="input-max-execution-time">
-                  <button type="button" data-val="30">30s</button>
-                  <button type="button" data-val="60">60s</button>
-                  <button type="button" data-val="120">120s</button>
-                  <button type="button" data-val="300">300s</button>
-                  <button type="button" data-val="0">Unlimited (0)</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- DISPLAY ERRORS (SWITCH) -->
-            <div class="form-card">
-              <div class="card-header">
-                <h3>Display Errors</h3>
-                <span class="directive-code">display_errors</span>
-              </div>
-              <p class="card-desc">Show errors on screen during script execution (helpful for local debugging).</p>
-              <div class="switch-row">
-                <label class="switch">
-                  <input type="checkbox" class="switch-input" id="switch-display-errors">
-                  <span class="slider"></span>
-                </label>
-                <span class="switch-label" id="display-errors-label">Off</span>
-              </div>
-            </div>
-
-            <!-- OPCACHE ENABLE (SWITCH) -->
-            <div class="form-card">
-              <div class="card-header">
-                <h3>Zend OPcache</h3>
-                <span class="directive-code">opcache.enable</span>
-              </div>
-              <p class="card-desc">Enables the opcode cache in shared memory for lightning-fast execution.</p>
-              <div class="switch-row">
-                <label class="switch">
-                  <input type="checkbox" class="switch-input" id="switch-opcache-enable">
-                  <span class="slider"></span>
-                </label>
-                <span class="switch-label" id="opcache-enable-label">Off</span>
-              </div>
-            </div>
-
-            <!-- TIMEZONE -->
-            <div class="form-card full-width">
-              <div class="card-header">
-                <h3>Default Timezone</h3>
-                <span class="directive-code">date.timezone</span>
-              </div>
-              <p class="card-desc">The default timezone used by all date/time functions.</p>
-              <select id="select-timezone">
-                <option value="UTC">UTC</option>
-                <option value="America/New_York">America/New_York (EST/EDT)</option>
-                <option value="America/Chicago">America/Chicago (CST/CDT)</option>
-                <option value="America/Los_Angeles">America/Los_Angeles (PST/PDT)</option>
-                <option value="Europe/London">Europe/London (GMT/BST)</option>
-                <option value="Europe/Paris">Europe/Paris (CET/CEST)</option>
-                <option value="Europe/Berlin">Europe/Berlin (CET/CEST)</option>
-                <option value="Asia/Tokyo">Asia/Tokyo (JST)</option>
-                <option value="Asia/Shanghai">Asia/Shanghai (CST)</option>
-                <option value="Asia/Jakarta">Asia/Jakarta (WIB)</option>
-                <option value="Asia/Singapore">Asia/Singapore (SGT)</option>
-                <option value="Australia/Sydney">Australia/Sydney (AEST/AEDT)</option>
-              </select>
-            </div>
-          </div>
-        </section>
-
-        <!-- 5. COMPOSER TAB -->
-        <section id="tab-composer" class="tab-pane">
+        <!-- TOOL VIEW: COMPOSER -->
+        <section id="view-tool-composer" class="workspace-view">
           <div class="pane-header">
             <div>
               <h2>Composer Dependency Manager</h2>
@@ -518,6 +709,21 @@
                 </svg>
                 <span>Remove Composer</span>
               </button>
+            </div>
+          </div>
+
+          <!-- ACTIVE PHP ENGINE DEPENDENCY ALERT -->
+          <div id="composer-php-dependency-alert" class="alert-box alert-box-warning hidden" role="alert">
+            <div class="alert-icon" aria-hidden="true">
+              <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+            </div>
+            <div class="alert-content">
+              <div class="alert-title">Active PHP Engine Required</div>
+              <div class="alert-desc" id="composer-php-dependency-desc">Composer requires an active enabled PHP engine. Enable PHP and select an installed version to run Composer actions.</div>
             </div>
           </div>
 
@@ -722,153 +928,6 @@
               </div>
             </div>
             <pre id="composer-console-output" class="console-output"></pre>
-          </div>
-        </section>
-
-        <!-- 6. ENVIRONMENT & PATH TAB -->
-        <section id="tab-env" class="tab-pane">
-          <div class="pane-header">
-            <div>
-              <h2>Windows Environment &amp; PATH</h2>
-              <p class="subtitle">Automatic Windows PATH linking and junction management.</p>
-            </div>
-            <div class="pane-actions">
-              <button id="btn-fix-path" class="btn btn-primary" type="button">
-                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
-                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                </svg>
-                <span>Configure User PATH</span>
-              </button>
-              <button id="btn-remove-path" class="btn btn-secondary" type="button">
-                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-                <span>Remove from User PATH</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="env-cards-stack">
-            <!-- SYSTEM COMPATIBILITY CARD -->
-            <div class="info-card">
-              <h3>
-                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
-                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
-                  <line x1="8" y1="21" x2="16" y2="21"></line>
-                  <line x1="12" y1="17" x2="12" y2="21"></line>
-                </svg>
-                <span>Windows System &amp; Platform Status</span>
-              </h3>
-              <div class="junction-status-row">
-                <div class="junction-item">
-                  <span class="junction-label">Operating System:</span>
-                  <code id="env-os-name">Detecting...</code>
-                </div>
-                <div class="junction-item">
-                  <span class="junction-label">Platform Compatibility:</span>
-                  <span id="env-os-badge" class="os-badge supported">Windows 10+ Compatible</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- HOW IT WORKS CARD -->
-            <div class="info-card">
-              <h3>
-                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
-                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                </svg>
-                <span>How Environment Switching Works Seamlessly</span>
-              </h3>
-              <p>
-                YAWPS uses an NTFS Directory Junction at <code>%USERPROFILE%\.yawps\current</code>.
-                When this directory is added to your User PATH, you can switch PHP versions instantaneously without restarting your IDEs or terminals!
-              </p>
-              <div class="junction-status-row">
-                <div class="junction-item">
-                  <span class="junction-label">Junction Point:</span>
-                  <code id="env-junction-path">C:\Users\username\.yawps\current</code>
-                </div>
-                <div class="junction-arrow" aria-hidden="true">
-                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter">
-                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                    <polyline points="12 5 19 12 12 19"></polyline>
-                  </svg>
-                </div>
-                <div class="junction-item">
-                  <span class="junction-label">Points to Target:</span>
-                  <code id="env-target-path">None</code>
-                </div>
-              </div>
-            </div>
-
-            <!-- DETECTED PHP PATHS -->
-            <div class="info-card">
-              <h3>
-                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
-                  <circle cx="11" cy="11" r="8"></circle>
-                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                </svg>
-                <span>Detected PHP Executables in System</span>
-              </h3>
-              <p>The order below represents which <code>php.exe</code> Windows executes first when you run <code>php</code> in PowerShell/CMD:</p>
-              <div id="detected-paths-list" class="paths-list">
-                <!-- Dynamically populated -->
-              </div>
-            </div>
-
-            <!-- QUICK CLI USAGE GUIDE -->
-            <div class="info-card">
-              <h3>
-                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
-                  <polyline points="4 17 10 11 4 5"></polyline>
-                  <line x1="12" y1="19" x2="20" y2="19"></line>
-                </svg>
-                <span>CLI Commands Cheat Sheet</span>
-              </h3>
-              <div class="cli-cheat-sheet">
-                <div class="cli-row">
-                  <code>yawps list</code>
-                  <span>List installed versions and active version</span>
-                </div>
-                <div class="cli-row">
-                  <code>yawps install 8.3</code>
-                  <span>Download and install PHP 8.3 (NTS x64)</span>
-                </div>
-                <div class="cli-row">
-                  <code>yawps use 8.3</code>
-                  <span>Switch active version to PHP 8.3</span>
-                </div>
-                <div class="cli-row">
-                  <code>yawps update</code>
-                  <span>Check and install latest patch updates</span>
-                </div>
-                <div class="cli-row">
-                  <code>yawps ext list</code>
-                  <span>List extensions and active status</span>
-                </div>
-                <div class="cli-row">
-                  <code>yawps ext enable curl</code>
-                  <span>Enable extension in active php.ini</span>
-                </div>
-                <div class="cli-row">
-                  <code>yawps uninstall 8.3</code>
-                  <span>Uninstall PHP version and unlink junction</span>
-                </div>
-                <div class="cli-row">
-                  <code>yawps env remove</code>
-                  <span>Remove YAWPS from Windows User PATH</span>
-                </div>
-                <div class="cli-row">
-                  <code>yawps cleanup</code>
-                  <span>Full cleanup: unlink PATH and wipe data</span>
-                </div>
-                <div class="cli-row">
-                  <code>yawps gui</code>
-                  <span>Launch this Desktop Window</span>
-                </div>
-              </div>
-            </div>
           </div>
         </section>
       </div>

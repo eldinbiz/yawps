@@ -49,7 +49,7 @@ if exist "%~dp0.tools\go\bin\go.exe" (
 if "%GO_BIN%"=="" (
     echo [-] ERROR: Portable Go was not found in .tools\go\ !
     echo     Please download the official 64-bit Windows Go zip from:
-    echo     https://go.dev/dl/ (e.g. go1.22.x.windows-amd64.zip)
+    echo     https://go.dev/dl/ (e.g. go1.27.0.windows-amd64.zip)
     echo     and extract it into the '.tools\go' folder.
     exit /b 1
 )
@@ -71,6 +71,7 @@ if exist "%~dp0.tools\wails\bin\wails.exe" (
 if "%WAILS_BIN%"=="" (
     echo [!] Portable Wails CLI not found in .tools\wails.
     echo [*] Compiling Wails CLI locally using portable Go (zero UAC)...
+    set "GOBIN="
     set "GOPATH=%~dp0.tools\wails"
     "%GO_BIN%" install github.com/wailsapp/wails/v2/cmd/wails@v2.17.0
     if exist "%~dp0.tools\wails\bin\wails.exe" (
