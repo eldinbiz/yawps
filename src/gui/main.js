@@ -69,7 +69,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 640,
     title: 'Win PHP Switcher',
-    backgroundColor: '#0f172a',
+    backgroundColor: '#FCF8FB',
     autoHideMenuBar: true,
     show: false,
     webPreferences: {

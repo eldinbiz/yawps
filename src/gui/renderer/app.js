@@ -17,48 +17,174 @@ let currentFlavor = 'nts'; // default NTS
 let selectedBranch = 'all';
 let selectedCategory = 'all';
 let pendingUninstallItem = null;
+let toastTimer = null;
+let activeConfirmResolver = null;
 const selectedComposerPackages = new Set();
 
-// DOM Elements
-const activeVersionNameEl = document.getElementById('active-version-name');
-const activeStatusDotEl = document.getElementById('active-status-dot');
-const pathStatusPillEl = document.getElementById('path-status-pill');
-const pathStatusTextEl = document.getElementById('path-status-text');
-const quickSwitchSelectEl = document.getElementById('quick-switch-select');
-const installedCountBadgeEl = document.getElementById('installed-count-badge');
+// DOM Element references (resolved lazily on DOMContentLoaded / test init)
+let activeVersionNameEl = null;
+let activeStatusDotEl = null;
+let pathStatusPillEl = null;
+let pathStatusTextEl = null;
+let quickSwitchSelectEl = null;
+let installedCountBadgeEl = null;
 
-const installedListEl = document.getElementById('installed-list');
-const installedEmptyEl = document.getElementById('installed-empty');
-const remoteListEl = document.getElementById('remote-list');
-const extensionsListEl = document.getElementById('extensions-list');
+let installedListEl = null;
+let installedEmptyEl = null;
+let remoteListEl = null;
+let extensionsListEl = null;
 
-const progressBannerEl = document.getElementById('progress-banner');
-const progressStageTextEl = document.getElementById('progress-stage-text');
-const progressPercentTextEl = document.getElementById('progress-percent-text');
-const progressFillEl = document.getElementById('progress-fill');
-const progressSubTextEl = document.getElementById('progress-sub-text');
+let progressBannerEl = null;
+let progressStageTextEl = null;
+let progressPercentTextEl = null;
+let progressFillEl = null;
+let progressSubTextEl = null;
 
-const toastEl = document.getElementById('toast');
+let toastEl = null;
+
+function initDomRefs() {
+  if (typeof document === 'undefined') return;
+  activeVersionNameEl = document.getElementById('active-version-name');
+  activeStatusDotEl = document.getElementById('active-status-dot');
+  pathStatusPillEl = document.getElementById('path-status-pill');
+  pathStatusTextEl = document.getElementById('path-status-text');
+  quickSwitchSelectEl = document.getElementById('quick-switch-select');
+  installedCountBadgeEl = document.getElementById('installed-count-badge');
+
+  installedListEl = document.getElementById('installed-list');
+  installedEmptyEl = document.getElementById('installed-empty');
+  remoteListEl = document.getElementById('remote-list');
+  extensionsListEl = document.getElementById('extensions-list');
+
+  progressBannerEl = document.getElementById('progress-banner');
+  progressStageTextEl = document.getElementById('progress-stage-text');
+  progressPercentTextEl = document.getElementById('progress-percent-text');
+  progressFillEl = document.getElementById('progress-fill');
+  progressSubTextEl = document.getElementById('progress-sub-text');
+
+  toastEl = document.getElementById('toast');
+}
+
+// Inline SVG Icon Helper (zero external CDN / zero emoji dependencies)
+function svgIcon(name, className = 'svg-icon') {
+  const attrs = `class="${escapeHtml(className)}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"`;
+  switch (name) {
+    case 'bolt':
+      return `<svg ${attrs}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>`;
+    case 'star':
+      return `<svg ${attrs}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`;
+    case 'check':
+      return `<svg ${attrs}><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+    case 'puzzle':
+      return `<svg ${attrs}><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>`;
+    case 'folder':
+      return `<svg ${attrs}><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>`;
+    case 'trash':
+      return `<svg ${attrs}><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
+    case 'download':
+      return `<svg ${attrs}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>`;
+    case 'globe':
+      return `<svg ${attrs}><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>`;
+    case 'refresh':
+      return `<svg ${attrs}><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>`;
+    case 'terminal':
+      return `<svg ${attrs}><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>`;
+    default:
+      return '';
+  }
+}
+
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 // INIT
-document.addEventListener('DOMContentLoaded', async () => {
-  setupNavigation();
-  setupEventListeners();
-  setupProgressListeners();
+if (typeof document !== 'undefined') {
+  document.addEventListener('DOMContentLoaded', async () => {
+    initDomRefs();
+    setupNavigation();
+    setupEventListeners();
+    setupProgressListeners();
 
-  await refreshAppState();
-  loadRemoteReleases();
-});
+    await refreshAppState();
+    loadRemoteReleases();
+  });
+}
 
-// Toast notification helper
+// Toast notification helper (cancels overlapping timers)
 function showToast(message, isError = false) {
-  toastEl.textContent = message;
-  toastEl.style.borderColor = isError ? 'var(--accent-red)' : 'var(--accent-cyan)';
-  toastEl.classList.remove('hidden');
+  if (!toastEl && typeof document !== 'undefined') {
+    toastEl = document.getElementById('toast');
+  }
+  if (!toastEl) return;
 
-  setTimeout(() => {
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+
+  toastEl.textContent = message;
+  toastEl.classList.remove('hidden', 'toast-error', 'toast-success');
+  toastEl.classList.add(isError ? 'toast-error' : 'toast-success');
+
+  toastTimer = setTimeout(() => {
     toastEl.classList.add('hidden');
+    toastTimer = null;
   }, 3200);
+}
+
+// Brutalist Async Confirmation Modal Helper (replaces native window.confirm)
+function showConfirmModal({ title = 'Confirm Action', message = 'Are you sure?', items = [], confirmLabel = 'Confirm' } = {}) {
+  const modal = document.getElementById('modal-confirm');
+  const titleEl = document.getElementById('modal-confirm-title');
+  const descEl = document.getElementById('modal-confirm-desc');
+  const listEl = document.getElementById('modal-confirm-list');
+  const btnOk = document.getElementById('btn-modal-confirm-ok');
+
+  if (!modal || !titleEl || !descEl || !btnOk) {
+    return Promise.resolve(false);
+  }
+
+  if (activeConfirmResolver) {
+    activeConfirmResolver(false);
+    activeConfirmResolver = null;
+  }
+
+  titleEl.textContent = title;
+  descEl.textContent = message;
+  btnOk.textContent = confirmLabel;
+
+  if (listEl) {
+    if (Array.isArray(items) && items.length > 0) {
+      listEl.innerHTML = items.map(item => `<li>${escapeHtml(item)}</li>`).join('');
+      listEl.classList.remove('hidden');
+    } else {
+      listEl.innerHTML = '';
+      listEl.classList.add('hidden');
+    }
+  }
+
+  modal.classList.remove('hidden');
+
+  return new Promise((resolve) => {
+    activeConfirmResolver = resolve;
+  });
+}
+
+function resolveConfirmModal(accepted) {
+  const modal = document.getElementById('modal-confirm');
+  if (modal) modal.classList.add('hidden');
+  if (activeConfirmResolver) {
+    const resolve = activeConfirmResolver;
+    activeConfirmResolver = null;
+    resolve(Boolean(accepted));
+  }
 }
 
 // NAVIGATION
@@ -118,6 +244,13 @@ function setupEventListeners() {
   document.getElementById('btn-go-download').addEventListener('click', () => {
     document.querySelector('[data-tab="tab-download"]').click();
   });
+
+  const btnEmptyBrowse = document.getElementById('btn-empty-browse-releases');
+  if (btnEmptyBrowse) {
+    btnEmptyBrowse.addEventListener('click', () => {
+      document.querySelector('[data-tab="tab-download"]').click();
+    });
+  }
 
   // Flavor toggle
   const btnNts = document.getElementById('btn-flavor-nts');
@@ -205,7 +338,7 @@ function setupEventListeners() {
       appState.pathStatus = newStatus;
       updatePathStatusUI();
       renderEnvironmentTab();
-      showToast('✔ Added YAWPS current directory to User PATH!');
+      showToast('Added YAWPS current directory to User PATH!');
     } catch (err) {
       showToast(`Error: ${err.message}`, true);
     }
@@ -220,7 +353,7 @@ function setupEventListeners() {
         appState.pathStatus = newStatus;
         updatePathStatusUI();
         renderEnvironmentTab();
-        showToast('✔ Removed YAWPS from User PATH and unlinked junction.');
+        showToast('Removed YAWPS from User PATH and unlinked junction.');
       } catch (err) {
         showToast(`Error: ${err.message}`, true);
       }
@@ -267,13 +400,32 @@ function setupEventListeners() {
         renderRemoteList();
 
         const ver = (res && res.target && res.target.version) || targetItem.version || targetItem.id;
-        let msg = `✔ Uninstalled PHP ${ver}`;
+        let msg = `Uninstalled PHP ${ver}`;
         if (res && res.switchedTo && res.switchedTo.version) {
           msg += ` (Switched active to ${res.switchedTo.version})`;
         }
         showToast(msg);
       } catch (err) {
         showToast(`Uninstall failed: ${err.message}`, true);
+      }
+    });
+  }
+
+  // Generic confirmation modal events
+  const modalConfirm = document.getElementById('modal-confirm');
+  const btnModalConfirmCancel = document.getElementById('btn-modal-confirm-cancel');
+  const btnModalConfirmOk = document.getElementById('btn-modal-confirm-ok');
+
+  if (btnModalConfirmCancel) {
+    btnModalConfirmCancel.addEventListener('click', () => resolveConfirmModal(false));
+  }
+  if (btnModalConfirmOk) {
+    btnModalConfirmOk.addEventListener('click', () => resolveConfirmModal(true));
+  }
+  if (modalConfirm) {
+    modalConfirm.addEventListener('click', (e) => {
+      if (e.target === modalConfirm) {
+        resolveConfirmModal(false);
       }
     });
   }
@@ -296,7 +448,7 @@ function setupEventListeners() {
         showToast('Downloading and installing official Composer...');
         const res = await window.api.installComposer();
         if (res && res.success) {
-          showToast('✔ Composer installed successfully!');
+          showToast('Composer installed successfully!');
           await loadComposerTab(true);
         } else {
           showToast(`Installation error: ${res ? res.error : 'Unknown'}`, true);
@@ -314,7 +466,7 @@ function setupEventListeners() {
         showToast('Updating Composer...');
         const res = await window.api.updateComposer();
         if (res && res.success) {
-          showToast('✔ Composer updated successfully!');
+          showToast('Composer updated successfully!');
           await loadComposerTab(true);
         } else {
           showToast(`Update error: ${res ? res.error : 'Unknown'}`, true);
@@ -350,6 +502,19 @@ function setupEventListeners() {
     });
   }
 
+  // Close open modals on Escape
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (modalConfirm && !modalConfirm.classList.contains('hidden')) {
+      resolveConfirmModal(false);
+    } else if (modalUninstall && !modalUninstall.classList.contains('hidden')) {
+      modalUninstall.classList.add('hidden');
+      pendingUninstallItem = null;
+    } else if (modalComposerUninstall && !modalComposerUninstall.classList.contains('hidden')) {
+      modalComposerUninstall.classList.add('hidden');
+    }
+  });
+
   if (btnModalComposerConfirm && modalComposerUninstall) {
     btnModalComposerConfirm.addEventListener('click', async () => {
       const removeBin = document.getElementById('chk-composer-rem-bin').checked;
@@ -369,7 +534,7 @@ function setupEventListeners() {
           purgePackages,
           removeGlobalBinFromPath
         });
-        showToast(res && res.message ? res.message : '✔ Composer removed cleanly!');
+        showToast(res && res.message ? res.message : 'Composer removed cleanly!');
         await loadComposerTab(true);
       } catch (err) {
         showToast(`Uninstall failed: ${err.message}`, true);
@@ -394,7 +559,7 @@ function setupEventListeners() {
       try {
         const isCurrentlyIn = appState.composer && appState.composer.status && appState.composer.status.isGlobalBinInPath;
         await window.api.toggleComposerGlobalBinPath({ enable: !isCurrentlyIn });
-        showToast(!isCurrentlyIn ? '✔ Added Composer Global Bin to User PATH!' : '✔ Removed Global Bin from User PATH');
+        showToast(!isCurrentlyIn ? 'Added Composer Global Bin to User PATH!' : 'Removed Global Bin from User PATH');
         await loadComposerTab(true);
       } catch (err) {
         showToast(`Error: ${err.message}`, true);
@@ -607,40 +772,47 @@ function updateTopBarUI() {
   installed.forEach(item => {
     const opt = document.createElement('option');
     opt.value = item.id;
-    opt.textContent = `${item.version} (${item.type.toUpperCase()})${item.isActive ? ' ★ Active' : ''}`;
+    opt.textContent = `${item.version} (${(item.type || '').toUpperCase()})${item.isActive ? ' [Active]' : ''}`;
     if (item.isActive) opt.selected = true;
     quickSwitchSelectEl.appendChild(opt);
   });
 }
 
 function updatePathStatusUI() {
-  if (!appState.pathStatus) return;
+  if (!appState.pathStatus || !pathStatusPillEl || !pathStatusTextEl) return;
 
   if (appState.pathStatus.isInUserPath) {
     pathStatusPillEl.className = 'path-status-pill success';
-    pathStatusTextEl.textContent = '✔ In User PATH';
+    pathStatusTextEl.textContent = 'In User PATH';
+    pathStatusPillEl.style.cursor = 'default';
+    pathStatusPillEl.onclick = null;
   } else {
     pathStatusPillEl.className = 'path-status-pill warning';
-    pathStatusTextEl.textContent = '⚠ Not in PATH (Click to Fix)';
+    pathStatusTextEl.textContent = 'Not in PATH (Click to Fix)';
     pathStatusPillEl.style.cursor = 'pointer';
     pathStatusPillEl.onclick = async () => {
-      await window.api.fixPath();
-      await refreshAppState();
-      showToast('Added to User PATH!');
+      try {
+        await window.api.fixPath();
+        await refreshAppState();
+        showToast('Added to User PATH!');
+      } catch (err) {
+        showToast(`Failed to update PATH: ${err.message}`, true);
+      }
     };
   }
 }
 
 // RENDER INSTALLED LIST
 function renderInstalledList() {
+  if (!installedListEl) return;
   installedListEl.innerHTML = '';
 
   const installed = Array.isArray(appState.installed) ? appState.installed : [];
   if (installed.length === 0) {
-    installedEmptyEl.classList.remove('hidden');
+    if (installedEmptyEl) installedEmptyEl.classList.remove('hidden');
     return;
   }
-  installedEmptyEl.classList.add('hidden');
+  if (installedEmptyEl) installedEmptyEl.classList.add('hidden');
 
   const updatesList = Array.isArray(appState.updates) ? appState.updates : [];
 
@@ -649,41 +821,47 @@ function renderInstalledList() {
     card.className = `php-card ${item.isActive ? 'active-version-card' : ''}`;
 
     const updateInfo = updatesList.find(u => u && (u.installedId === item.id || u.currentVersion === item.id));
+    const safeId = escapeHtml(item.id);
+    const safeVer = escapeHtml(item.version);
+    const safeType = escapeHtml(item.type);
+    const safeArch = escapeHtml(item.arch);
+    const safeIni = escapeHtml(item.phpIni);
+    const safePath = escapeHtml(item.path);
 
     card.innerHTML = `
       <div class="card-top">
         <div class="card-title-group">
-          <h3>PHP ${item.version}</h3>
-          <span class="badge-tag ${item.type === 'nts' ? 'badge-nts' : 'badge-ts'}">${item.type}</span>
-          <span class="badge-tag badge-nts">${item.arch}</span>
+          <h3>PHP ${safeVer}</h3>
+          <span class="badge-tag ${item.type === 'nts' ? 'badge-nts' : 'badge-ts'}">${safeType}</span>
+          <span class="badge-tag badge-nts">${safeArch}</span>
           ${item.isActive ? '<span class="badge-tag badge-active">Active</span>' : ''}
         </div>
       </div>
 
       <div class="card-meta">
-        <div>Folder: <code>${item.id}</code></div>
-        <div>Config: <code>${item.phpIni}</code></div>
+        <div>Folder: <code>${safeId}</code></div>
+        <div>Config: <code>${safeIni}</code></div>
       </div>
 
       ${updateInfo ? `
-        <div class="alert-box" style="margin: 0; padding: 8px 12px;">
-          <div class="alert-icon" style="font-size: 16px;">⚡</div>
-          <div style="flex: 1; font-size: 12px;">
-            Update available: <strong>PHP ${updateInfo.latestVersion}</strong>
+        <div class="card-update-strip">
+          ${svgIcon('bolt', 'svg-icon svg-icon-sm')}
+          <div style="flex: 1;">
+            Update available: <strong>PHP ${escapeHtml(updateInfo.latestVersion)}</strong>
           </div>
-          <button class="btn btn-outline-green btn-update" data-id="${item.id}" style="padding: 4px 10px; font-size: 11px;">Update</button>
+          <button class="btn btn-xs btn-outline-green btn-update" data-id="${safeId}" type="button">Update</button>
         </div>
       ` : ''}
 
       <div class="card-actions">
         ${!item.isActive ? `
-          <button class="btn btn-outline-green btn-switch" data-id="${item.id}">★ Set as Active</button>
+          <button class="btn btn-sm btn-outline-green btn-switch" data-id="${safeId}" type="button">${svgIcon('star', 'svg-icon svg-icon-sm')}<span>Set as Active</span></button>
         ` : `
-          <span style="font-size: 12px; color: var(--accent-green); font-weight: 600;">✔ Currently Active</span>
+          <span class="active-inline-label">${svgIcon('check', 'svg-icon svg-icon-sm')}<span>Active</span></span>
         `}
-        <button class="btn btn-secondary btn-exts" data-id="${item.id}">🧩 Extensions</button>
-        <button class="btn btn-secondary btn-folder" data-path="${item.path}">📁 Folder</button>
-        <button class="btn btn-danger btn-uninstall" data-id="${item.id}" title="Uninstall this version">🗑 Uninstall</button>
+        <button class="btn btn-sm btn-secondary btn-exts" data-id="${safeId}" type="button">${svgIcon('puzzle', 'svg-icon svg-icon-sm')}<span>Extensions</span></button>
+        <button class="btn btn-sm btn-secondary btn-folder" data-path="${safePath}" type="button">${svgIcon('folder', 'svg-icon svg-icon-sm')}<span>Folder</span></button>
+        <button class="btn btn-sm btn-danger btn-uninstall" data-id="${safeId}" title="Uninstall this version" type="button">${svgIcon('trash', 'svg-icon svg-icon-sm')}<span>Uninstall</span></button>
       </div>
     `;
 
@@ -737,7 +915,7 @@ function renderInstalledList() {
 // SWITCH VERSION
 async function handleSwitchVersion(versionId) {
   try {
-    const result = await window.api.switchVersion(versionId);
+    await window.api.switchVersion(versionId);
     await refreshAppState();
     showToast(`Switched active PHP to ${versionId}!`);
   } catch (err) {
@@ -756,7 +934,7 @@ async function checkForUpdates(notifyIfClean = false) {
 
     if (appState.updates.length > 0) {
       alertBox.classList.remove('hidden');
-      alertDesc.textContent = `${appState.updates.length} update(s) available: ${appState.updates.map(u => `${u.currentVersion} ➜ ${u.latestVersion}`).join(', ')}`;
+      alertDesc.textContent = `${appState.updates.length} update(s) available: ${appState.updates.map(u => `${u.currentVersion} -> ${u.latestVersion}`).join(', ')}`;
       renderInstalledList();
       showToast(`${appState.updates.length} PHP update(s) available!`);
     } else {
@@ -794,12 +972,15 @@ async function loadRemoteReleases() {
     renderRemoteList();
     await checkForUpdates();
   } catch (err) {
-    remoteListEl.innerHTML = `<div class="loading-state" style="color: var(--accent-red)">Failed to load releases: ${err.message}</div>`;
+    if (remoteListEl) {
+      remoteListEl.innerHTML = `<div class="loading-state is-error">Failed to load releases: ${escapeHtml(err.message)}</div>`;
+    }
   }
 }
 
 // RENDER REMOTE RELEASES
 function renderRemoteList() {
+  if (!remoteListEl) return;
   remoteListEl.innerHTML = '';
 
   const filtered = appState.remoteReleases.filter(r => {
@@ -820,28 +1001,35 @@ function renderRemoteList() {
     const card = document.createElement('div');
     card.className = 'php-card';
 
-    const isInstalled = installedMap.has(rel.id.toLowerCase());
+    const isInstalled = installedMap.has((rel.id || '').toLowerCase());
+    const safeId = escapeHtml(rel.id);
+    const safeVer = escapeHtml(rel.version);
+    const safeType = escapeHtml(rel.type);
+    const safeArch = escapeHtml(rel.arch);
+    const safeCompiler = escapeHtml(rel.compiler);
+    const safeSize = escapeHtml(rel.size);
+    const safeZip = escapeHtml(rel.zipName);
 
     card.innerHTML = `
       <div class="card-top">
         <div class="card-title-group">
-          <h3>PHP ${rel.version}</h3>
-          <span class="badge-tag ${rel.type === 'nts' ? 'badge-nts' : 'badge-ts'}">${rel.type}</span>
-          <span class="badge-tag badge-nts">${rel.arch}</span>
-          <span class="badge-tag" style="background: rgba(255,255,255,0.06);">${rel.compiler}</span>
+          <h3>PHP ${safeVer}</h3>
+          <span class="badge-tag ${rel.type === 'nts' ? 'badge-nts' : 'badge-ts'}">${safeType}</span>
+          <span class="badge-tag badge-nts">${safeArch}</span>
+          <span class="badge-tag badge-compiler">${safeCompiler}</span>
         </div>
       </div>
 
       <div class="card-meta">
-        <div>Release Size: <strong>${rel.size}</strong></div>
-        <div>Archive: <code>${rel.zipName}</code></div>
+        <div>Release Size: <strong>${safeSize}</strong></div>
+        <div>Archive: <code>${safeZip}</code></div>
       </div>
 
       <div class="card-actions">
         ${isInstalled ? `
-          <button class="btn btn-secondary" disabled>✔ Installed</button>
+          <button class="btn btn-sm btn-secondary" disabled type="button">${svgIcon('check', 'svg-icon svg-icon-sm')}<span>Installed</span></button>
         ` : `
-          <button class="btn btn-primary btn-install" data-id="${rel.id}">⬇ Download & Install</button>
+          <button class="btn btn-sm btn-primary btn-install" data-id="${safeId}" type="button">${svgIcon('download', 'svg-icon svg-icon-sm')}<span>Download &amp; Install</span></button>
         `}
       </div>
     `;
@@ -865,7 +1053,7 @@ function renderRemoteList() {
         } catch (err) {
           showToast(`Install failed: ${err.message}`, true);
           btnInstall.disabled = false;
-          btnInstall.textContent = '⬇ Download & Install';
+          btnInstall.innerHTML = `${svgIcon('download', 'svg-icon svg-icon-sm')}<span>Download &amp; Install</span>`;
         }
       });
     }
@@ -878,6 +1066,7 @@ function renderRemoteList() {
 function populateVersionDropdowns() {
   const extSelect = document.getElementById('ext-version-select');
   const dirSelect = document.getElementById('directives-version-select');
+  if (!extSelect || !dirSelect) return;
 
   extSelect.innerHTML = '';
   dirSelect.innerHTML = '';
@@ -894,7 +1083,7 @@ function populateVersionDropdowns() {
   appState.installed.forEach(item => {
     const opt = document.createElement('option');
     opt.value = item.id;
-    opt.textContent = `${item.version} (${item.type.toUpperCase()})${item.isActive ? ' ★ Active' : ''}`;
+    opt.textContent = `${item.version} (${(item.type || '').toUpperCase()})${item.isActive ? ' [Active]' : ''}`;
     if (item.isActive && !appState.selectedExtVersion) {
       opt.selected = true;
       appState.selectedExtVersion = item.id;
@@ -914,7 +1103,7 @@ function populateVersionDropdowns() {
 async function loadExtensions() {
   const versionId = appState.selectedExtVersion || (appState.current ? appState.current.id : null);
   if (!versionId) {
-    extensionsListEl.innerHTML = '<div class="loading-state">No PHP version available.</div>';
+    if (extensionsListEl) extensionsListEl.innerHTML = '<div class="loading-state">No PHP version available.</div>';
     return;
   }
 
@@ -923,22 +1112,26 @@ async function loadExtensions() {
     appState.extensions = exts;
     renderExtensionsList();
   } catch (err) {
-    extensionsListEl.innerHTML = `<div class="loading-state" style="color: var(--accent-red)">Failed to load extensions: ${err.message}</div>`;
+    if (extensionsListEl) {
+      extensionsListEl.innerHTML = `<div class="loading-state is-error">Failed to load extensions: ${escapeHtml(err.message)}</div>`;
+    }
   }
 }
 
 function renderExtensionsList() {
+  if (!extensionsListEl) return;
   extensionsListEl.innerHTML = '';
 
-  const searchQuery = document.getElementById('ext-search-input').value.toLowerCase().trim();
+  const searchInput = document.getElementById('ext-search-input');
+  const searchQuery = searchInput ? searchInput.value.toLowerCase().trim() : '';
 
   const filtered = appState.extensions.filter(ext => {
-    const matchCat = selectedCategory === 'all' || ext.category.toLowerCase() === selectedCategory.toLowerCase();
+    const matchCat = selectedCategory === 'all' || (ext.category || '').toLowerCase() === selectedCategory.toLowerCase();
     const matchSearch = !searchQuery ||
-      ext.name.toLowerCase().includes(searchQuery) ||
-      ext.id.toLowerCase().includes(searchQuery) ||
-      ext.description.toLowerCase().includes(searchQuery) ||
-      ext.dll.toLowerCase().includes(searchQuery);
+      (ext.name || '').toLowerCase().includes(searchQuery) ||
+      (ext.id || '').toLowerCase().includes(searchQuery) ||
+      (ext.description || '').toLowerCase().includes(searchQuery) ||
+      (ext.dll || '').toLowerCase().includes(searchQuery);
 
     return matchCat && matchSearch;
   });
@@ -955,17 +1148,17 @@ function renderExtensionsList() {
     card.innerHTML = `
       <div class="ext-info">
         <div class="ext-title-line">
-          <h4>${ext.name}</h4>
-          <span class="ext-category-badge">${ext.category}</span>
-          ${ext.isZend ? '<span class="ext-category-badge" style="color: var(--accent-amber);">Zend</span>' : ''}
-          <span class="ext-dll-code">(${ext.dll})</span>
+          <h4>${escapeHtml(ext.name)}</h4>
+          <span class="ext-category-badge">${escapeHtml(ext.category)}</span>
+          ${ext.isZend ? '<span class="ext-category-badge ext-zend-badge">Zend</span>' : ''}
+          <span class="ext-dll-code">(${escapeHtml(ext.dll)})</span>
         </div>
-        <div class="ext-desc">${ext.description}</div>
+        <div class="ext-desc">${escapeHtml(ext.description)}</div>
       </div>
 
       <div class="ext-switch-box">
         <label class="switch">
-          <input type="checkbox" ${ext.enabled ? 'checked' : ''} data-id="${ext.id}">
+          <input type="checkbox" class="switch-input" ${ext.enabled ? 'checked' : ''} data-id="${escapeHtml(ext.id)}">
           <span class="slider"></span>
         </label>
       </div>
@@ -1004,7 +1197,7 @@ async function enableCommonWebExtensions() {
     for (const extId of stack) {
       await window.api.setExtensionStatus({ versionId, extensionId: extId, enabled: true });
     }
-    showToast('✔ Standard Web Stack extensions enabled!');
+    showToast('Standard Web Stack extensions enabled!');
     await loadExtensions();
   } catch (err) {
     showToast(`Error: ${err.message}`, true);
@@ -1055,7 +1248,7 @@ async function saveDirectives() {
 
   try {
     await window.api.updateDirectives({ versionId, updates });
-    showToast('✔ PHP settings saved to php.ini!');
+    showToast('PHP settings saved to php.ini!');
   } catch (err) {
     showToast(`Failed to save settings: ${err.message}`, true);
   }
@@ -1071,41 +1264,42 @@ function renderEnvironmentTab() {
     if (osNameEl) osNameEl.textContent = `${appState.osInfo.osName} (NT ${appState.osInfo.kernel})`;
     if (osBadgeEl) {
       if (appState.osInfo.isSupported) {
-        osBadgeEl.style.background = 'rgba(16, 185, 129, 0.15)';
-        osBadgeEl.style.color = 'var(--accent-green)';
-        osBadgeEl.style.borderColor = 'rgba(16, 185, 129, 0.3)';
-        osBadgeEl.textContent = '✔ Windows 10+ Compatible';
+        osBadgeEl.className = 'os-badge supported';
+        osBadgeEl.textContent = 'Windows 10+ Compatible';
       } else {
-        osBadgeEl.style.background = 'rgba(239, 68, 68, 0.15)';
-        osBadgeEl.style.color = 'var(--accent-red)';
-        osBadgeEl.style.borderColor = 'rgba(239, 68, 68, 0.3)';
-        osBadgeEl.textContent = '✖ Unsupported Windows Version';
+        osBadgeEl.className = 'os-badge unsupported';
+        osBadgeEl.textContent = 'Unsupported Windows Version';
       }
     }
   }
 
-  document.getElementById('env-junction-path').textContent = appState.pathStatus.currentLink;
-  document.getElementById('env-target-path').textContent = appState.current ? appState.current.path : 'None (No active version)';
+  const junctionEl = document.getElementById('env-junction-path');
+  const targetEl = document.getElementById('env-target-path');
+  if (junctionEl) junctionEl.textContent = appState.pathStatus.currentLink;
+  if (targetEl) targetEl.textContent = appState.current ? appState.current.path : 'None (No active version)';
 
   const detectedListEl = document.getElementById('detected-paths-list');
+  if (!detectedListEl) return;
   detectedListEl.innerHTML = '';
 
-  if (appState.pathStatus.activePhpLocations.length === 0) {
-    detectedListEl.innerHTML = '<div style="color: var(--text-dim); font-size: 13px;">No php.exe detected in system PATH yet.</div>';
+  const locations = Array.isArray(appState.pathStatus.activePhpLocations) ? appState.pathStatus.activePhpLocations : [];
+  if (locations.length === 0) {
+    detectedListEl.innerHTML = '<div style="color: var(--text-muted); font-size: 13px;">No php.exe detected in system PATH yet.</div>';
     return;
   }
 
-  appState.pathStatus.activePhpLocations.forEach((loc, idx) => {
-    const isOurs = loc.toLowerCase().startsWith(appState.pathStatus.currentLink.toLowerCase());
+  const currentLinkLower = (appState.pathStatus.currentLink || '').toLowerCase();
+  locations.forEach((loc, idx) => {
+    const isOurs = currentLinkLower && loc.toLowerCase().startsWith(currentLinkLower);
     const row = document.createElement('div');
     row.className = `path-item-row ${isOurs ? 'is-ours' : ''}`;
     row.innerHTML = `
       <div>
-        <strong style="margin-right: 8px;">#${idx + 1}</strong>
-        <code>${loc}</code>
+        <strong class="path-rank">#${idx + 1}</strong>
+        <code>${escapeHtml(loc)}</code>
       </div>
       <div>
-        ${isOurs ? '<span style="color: var(--accent-green); font-weight: 600;">Managed by YAWPS</span>' : '<span style="color: var(--accent-amber);">External PHP</span>'}
+        ${isOurs ? '<span class="path-origin-tag ours">Managed by YAWPS</span>' : '<span class="path-origin-tag external">External PHP</span>'}
       </div>
     `;
     detectedListEl.appendChild(row);
@@ -1115,16 +1309,6 @@ function renderEnvironmentTab() {
 // ==========================================
 // COMPOSER MODULE IMPLEMENTATION
 // ==========================================
-
-function escapeHtml(str) {
-  if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 async function loadComposerTab(force = false) {
   const statusBadgeEl = document.getElementById('composer-status-badge');
@@ -1158,20 +1342,20 @@ async function loadComposerTab(force = false) {
       if (status.installed) {
         if (status.isUpToDate) {
           statusBadgeEl.className = 'badge-status installed';
-          statusBadgeEl.textContent = `✔ Installed (v${status.version})`;
+          statusBadgeEl.textContent = `Installed (v${status.version})`;
           statusSubEl.textContent = `Composer v${status.version} is installed and up to date with official stable release.`;
           if (btnUpdate) btnUpdate.classList.add('hidden');
         } else if (status.latestVersion) {
           statusBadgeEl.className = 'badge-status update-available';
-          statusBadgeEl.textContent = `▲ Update Available (v${status.latestVersion})`;
+          statusBadgeEl.textContent = `Update Available (v${status.latestVersion})`;
           statusSubEl.textContent = `Composer v${status.version} is installed. Newer release v${status.latestVersion} is available!`;
           if (btnUpdate) {
             btnUpdate.classList.remove('hidden');
-            btnUpdate.textContent = `⚡ Update to v${status.latestVersion}`;
+            btnUpdate.textContent = `Update to v${status.latestVersion}`;
           }
         } else {
           statusBadgeEl.className = 'badge-status installed';
-          statusBadgeEl.textContent = `✔ Installed (v${status.version})`;
+          statusBadgeEl.textContent = `Installed (v${status.version})`;
           statusSubEl.textContent = `Composer v${status.version} is installed.`;
           if (btnUpdate) btnUpdate.classList.add('hidden');
         }
@@ -1184,7 +1368,7 @@ async function loadComposerTab(force = false) {
         if (btnUpdateAll) btnUpdateAll.classList.remove('hidden');
       } else {
         statusBadgeEl.className = 'badge-status not-installed';
-        statusBadgeEl.textContent = '❌ Not Installed';
+        statusBadgeEl.textContent = 'Not Installed';
         statusSubEl.textContent = status.latestVersion
           ? `Composer is not installed on this system. Click the "Install Composer" button above to download and set up official Composer v${status.latestVersion}.`
           : 'Composer is not installed on this system.';
@@ -1206,14 +1390,14 @@ async function loadComposerTab(force = false) {
     if (elLatest) {
       elLatest.textContent = status.latestVersion
         ? `v${status.latestVersion} (stable)`
-        : (status.installed ? 'Unavailable (offline)' : '—');
+        : (status.installed ? 'Unavailable (offline)' : '--');
     }
 
     const elPhp = document.getElementById('comp-val-php');
     if (elPhp) elPhp.textContent = status.activePhp || 'None (Select a PHP version)';
 
     const elType = document.getElementById('comp-val-type');
-    if (elType) elType.textContent = status.installed ? (status.isYawpsManaged ? '⚡ YAWPS Native Integration' : '🌐 System / External Binary') : 'Not Installed';
+    if (elType) elType.textContent = status.installed ? (status.isYawpsManaged ? 'YAWPS Native Integration' : 'System / External Binary') : 'Not Installed';
 
     const elLoc = document.getElementById('comp-val-location');
     if (elLoc) elLoc.textContent = status.installed ? (status.location || status.pharPath || 'Detected on PATH') : 'None';
@@ -1232,15 +1416,15 @@ async function loadComposerTab(force = false) {
         btnToggleBin.classList.add('hidden');
       } else if (status.isGlobalBinInPath) {
         binBadge.className = 'badge-pill success';
-        binBadge.textContent = '✔ Added to User PATH';
+        binBadge.textContent = 'Added to User PATH';
         btnToggleBin.textContent = 'Remove from PATH';
         btnToggleBin.className = 'btn btn-xs btn-secondary';
         btnToggleBin.disabled = false;
         btnToggleBin.classList.remove('hidden');
       } else {
         binBadge.className = 'badge-pill warning';
-        binBadge.textContent = '⚠️ Not in User PATH';
-        btnToggleBin.textContent = '⚡ Add to PATH';
+        binBadge.textContent = 'Not in User PATH';
+        btnToggleBin.textContent = 'Add to PATH';
         btnToggleBin.className = 'btn btn-xs btn-primary';
         btnToggleBin.disabled = false;
         btnToggleBin.classList.remove('hidden');
@@ -1384,7 +1568,7 @@ function renderComposerPackages(filter = '') {
     row.className = `composer-pkg-row${isSelected ? ' selected' : ''}`;
 
     const binTagsHtml = (pkg.binaries && pkg.binaries.length > 0)
-      ? `<span class="pkg-bin-tag" title="CLI command available in terminal">⚡ ${escapeHtml(pkg.binaries.join(', '))}</span>`
+      ? `<span class="pkg-bin-tag" title="CLI command available in terminal">${svgIcon('terminal', 'svg-icon svg-icon-sm')} ${escapeHtml(pkg.binaries.join(', '))}</span>`
       : '';
 
     const licenseHtml = (pkg.license && pkg.license.length > 0)
@@ -1412,9 +1596,9 @@ function renderComposerPackages(filter = '') {
         <div class="pkg-row-desc" title="${escapeHtml(pkg.description || '')}">${escapeHtml(pkg.description || 'No description provided.')}</div>
       </div>
       <div class="pkg-row-actions">
-        <button class="btn btn-xs btn-secondary btn-pkg-packagist" title="View on Packagist.org">🌐 Packagist</button>
-        <button class="btn btn-xs btn-secondary btn-pkg-update" title="Update ${escapeHtml(pkg.name)}">🔄 Update</button>
-        <button class="btn btn-xs btn-danger btn-pkg-remove" title="Remove ${escapeHtml(pkg.name)}">🗑️ Remove</button>
+        <button class="btn btn-xs btn-secondary btn-pkg-packagist" title="View on Packagist.org" type="button">${svgIcon('globe', 'svg-icon svg-icon-sm')}<span>Packagist</span></button>
+        <button class="btn btn-xs btn-secondary btn-pkg-update" title="Update ${escapeHtml(pkg.name)}" type="button">${svgIcon('refresh', 'svg-icon svg-icon-sm')}<span>Update</span></button>
+        <button class="btn btn-xs btn-danger btn-pkg-remove" title="Remove ${escapeHtml(pkg.name)}" type="button">${svgIcon('trash', 'svg-icon svg-icon-sm')}<span>Remove</span></button>
       </div>
     `;
 
@@ -1506,21 +1690,21 @@ async function handleInstallComposerPackage(name, version = '') {
     if (spinner) spinner.classList.add('hidden');
 
     if (res && res.success) {
-      appendConsoleLog('\n✔ Package installed successfully!');
-      showToast(`✔ Successfully installed ${name}!`);
+      appendConsoleLog('\n[OK] Package installed successfully!');
+      showToast(`Successfully installed ${name}!`);
       const inputName = document.getElementById('input-pkg-name');
       const inputVer = document.getElementById('input-pkg-version');
       if (inputName) inputName.value = '';
       if (inputVer) inputVer.value = '';
       await loadComposerTab(true);
     } else {
-      appendConsoleLog(`\n❌ Installation failed: ${res ? res.error : 'Unknown error'}`);
+      appendConsoleLog(`\n[ERROR] Installation failed: ${res ? res.error : 'Unknown error'}`);
       showToast(`Failed to install ${name}`, true);
     }
   } catch (err) {
     const spinner = document.getElementById('composer-console-spinner');
     if (spinner) spinner.classList.add('hidden');
-    appendConsoleLog(`\n❌ Error: ${err.message}`);
+    appendConsoleLog(`\n[ERROR] ${err.message}`);
     showToast(`Error: ${err.message}`, true);
   }
 }
@@ -1529,11 +1713,16 @@ async function handleRemoveComposerPackages(names) {
   if (!names || names.length === 0) return;
 
   const count = names.length;
-  const confirmMsg = count === 1
-    ? `Are you sure you want to remove global package "${names[0]}"?`
-    : `Are you sure you want to remove ${count} global packages:\n• ${names.join('\n• ')}?`;
+  const confirmed = await showConfirmModal({
+    title: count === 1 ? 'Remove Global Package?' : `Remove ${count} Global Packages?`,
+    message: count === 1
+      ? `Are you sure you want to remove global package "${names[0]}"?`
+      : `Are you sure you want to remove these ${count} global packages?`,
+    items: count > 1 ? names : [],
+    confirmLabel: count === 1 ? 'Confirm Removal' : `Remove (${count})`
+  });
 
-  if (!confirm(confirmMsg)) {
+  if (!confirmed) {
     return;
   }
 
@@ -1551,18 +1740,18 @@ async function handleRemoveComposerPackages(names) {
     if (spinner) spinner.classList.add('hidden');
 
     if (res && res.success) {
-      appendConsoleLog('\n✔ Package(s) removed successfully!');
-      showToast(count === 1 ? `✔ Successfully removed ${names[0]}!` : `✔ Successfully removed ${count} packages!`);
+      appendConsoleLog('\n[OK] Package(s) removed successfully!');
+      showToast(count === 1 ? `Successfully removed ${names[0]}!` : `Successfully removed ${count} packages!`);
       names.forEach(n => selectedComposerPackages.delete(n));
       await loadComposerTab(true);
     } else {
-      appendConsoleLog(`\n❌ Removal failed: ${res ? res.error : 'Unknown error'}`);
+      appendConsoleLog(`\n[ERROR] Removal failed: ${res ? res.error : 'Unknown error'}`);
       showToast(count === 1 ? `Failed to remove ${names[0]}` : 'Failed to remove selected packages', true);
     }
   } catch (err) {
     const spinner = document.getElementById('composer-console-spinner');
     if (spinner) spinner.classList.add('hidden');
-    appendConsoleLog(`\n❌ Error: ${err.message}`);
+    appendConsoleLog(`\n[ERROR] ${err.message}`);
     showToast(`Error: ${err.message}`, true);
   }
 }
@@ -1597,27 +1786,45 @@ async function handleUpdateComposerPackages(names = []) {
     if (spinner) spinner.classList.add('hidden');
 
     if (res && res.success) {
-      appendConsoleLog('\n✔ Update completed successfully!');
+      appendConsoleLog('\n[OK] Update completed successfully!');
       if (count === 1) {
-        showToast(`✔ Successfully updated ${names[0]}!`);
+        showToast(`Successfully updated ${names[0]}!`);
       } else if (count > 1) {
-        showToast(`✔ Successfully updated ${count} packages!`);
+        showToast(`Successfully updated ${count} packages!`);
       } else {
-        showToast('✔ All packages updated!');
+        showToast('All packages updated!');
       }
       await loadComposerTab(true);
     } else {
-      appendConsoleLog(`\n❌ Update failed: ${res ? res.error : 'Unknown error'}`);
+      appendConsoleLog(`\n[ERROR] Update failed: ${res ? res.error : 'Unknown error'}`);
       showToast('Update failed', true);
     }
   } catch (err) {
     const spinner = document.getElementById('composer-console-spinner');
     if (spinner) spinner.classList.add('hidden');
-    appendConsoleLog(`\n❌ Error: ${err.message}`);
+    appendConsoleLog(`\n[ERROR] ${err.message}`);
     showToast(`Error: ${err.message}`, true);
   }
 }
 
 async function handleUpdateComposerPackage(name = '') {
   return handleUpdateComposerPackages(name ? [name] : []);
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    appState,
+    initDomRefs,
+    svgIcon,
+    escapeHtml,
+    showToast,
+    showConfirmModal,
+    resolveConfirmModal,
+    updatePathStatusUI,
+    renderInstalledList,
+    renderRemoteList,
+    renderExtensionsList,
+    renderEnvironmentTab,
+    handleRemoveComposerPackages
+  };
 }
