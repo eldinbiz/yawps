@@ -4,6 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>YAWPS - Yet Another Windows PHP Switcher</title>
+  <script>
+    (function () {
+      try {
+        var saved = window.localStorage && window.localStorage.getItem('yawps-theme');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.dataset.theme = saved;
+          return;
+        }
+      } catch (_) {}
+      var prefersDark = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.dataset.theme = prefersDark ? 'dark' : 'light';
+    })();
+  </script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -11,50 +24,100 @@
     <!-- SIDEBAR -->
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-icon">⚡</div>
+        <div class="brand-icon" aria-hidden="true">
+          <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+        </div>
         <div class="brand-text">
           <h1>YAWPS</h1>
           <span>PHP Switcher</span>
         </div>
       </div>
 
-      <nav class="nav-menu">
-        <button class="nav-item active" data-tab="tab-installed">
-          <span class="icon">📦</span>
+      <nav class="nav-menu" aria-label="Primary Navigation">
+        <button class="nav-item active" data-tab="tab-installed" type="button">
+          <span class="icon" aria-hidden="true">
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+              <line x1="12" y1="22.08" x2="12" y2="12"></line>
+            </svg>
+          </span>
           <span>Installed Versions</span>
           <span class="badge" id="installed-count-badge">0</span>
         </button>
 
-        <button class="nav-item" data-tab="tab-download">
-          <span class="icon">📥</span>
-          <span>Download & Install</span>
+        <button class="nav-item" data-tab="tab-download" type="button">
+          <span class="icon" aria-hidden="true">
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+          </span>
+          <span>Download &amp; Install</span>
         </button>
 
-        <button class="nav-item" data-tab="tab-extensions">
-          <span class="icon">🧩</span>
+        <button class="nav-item" data-tab="tab-extensions" type="button">
+          <span class="icon" aria-hidden="true">
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+              <rect x="3" y="3" width="7" height="7"></rect>
+              <rect x="14" y="3" width="7" height="7"></rect>
+              <rect x="14" y="14" width="7" height="7"></rect>
+              <rect x="3" y="14" width="7" height="7"></rect>
+            </svg>
+          </span>
           <span>Extensions</span>
         </button>
 
-        <button class="nav-item" data-tab="tab-directives">
-          <span class="icon">⚙️</span>
+        <button class="nav-item" data-tab="tab-directives" type="button">
+          <span class="icon" aria-hidden="true">
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+              <line x1="4" y1="21" x2="4" y2="14"></line>
+              <line x1="4" y1="10" x2="4" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12" y2="3"></line>
+              <line x1="20" y1="21" x2="20" y2="16"></line>
+              <line x1="20" y1="12" x2="20" y2="3"></line>
+              <line x1="1" y1="14" x2="7" y2="14"></line>
+              <line x1="9" y1="8" x2="15" y2="8"></line>
+              <line x1="17" y1="16" x2="23" y2="16"></line>
+            </svg>
+          </span>
           <span>PHP Settings</span>
         </button>
 
-        <button class="nav-item" data-tab="tab-composer">
-          <span class="icon">🎼</span>
+        <button class="nav-item" data-tab="tab-composer" type="button">
+          <span class="icon" aria-hidden="true">
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+              <polyline points="16 18 22 12 16 6"></polyline>
+              <polyline points="8 6 2 12 8 18"></polyline>
+            </svg>
+          </span>
           <span>Composer</span>
           <span class="badge hidden" id="composer-nav-badge">0</span>
         </button>
 
-        <button class="nav-item" data-tab="tab-env">
-          <span class="icon">🌐</span>
-          <span>Environment & PATH</span>
+        <button class="nav-item" data-tab="tab-env" type="button">
+          <span class="icon" aria-hidden="true">
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+              <polyline points="4 17 10 11 4 5"></polyline>
+              <line x1="12" y1="19" x2="20" y2="19"></line>
+            </svg>
+          </span>
+          <span>Environment &amp; PATH</span>
         </button>
       </nav>
 
       <div class="sidebar-footer">
         <div class="version-label">v0.1 (Windows x64)</div>
-        <button id="btn-open-root-folder" class="btn-text">📁 Open YAWPS Folder</button>
+        <button id="btn-open-root-folder" class="btn-text" type="button">
+          <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+          </svg>
+          <span>Open YAWPS Folder</span>
+        </button>
       </div>
     </aside>
 
@@ -83,7 +146,38 @@
             </select>
           </div>
 
-          <button id="btn-refresh" class="btn-icon" title="Refresh">🔄</button>
+          <button
+            id="btn-theme-toggle"
+            class="btn-theme-toggle"
+            type="button"
+            role="switch"
+            aria-checked="false"
+            aria-label="Toggle color theme"
+            title="Switch to Dark Mode"
+          >
+            <span id="theme-toggle-icon" class="theme-toggle-icon" aria-hidden="true">
+              <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+                <circle cx="12" cy="12" r="5"></circle>
+                <line x1="12" y1="1" x2="12" y2="3"></line>
+                <line x1="12" y1="21" x2="12" y2="23"></line>
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                <line x1="1" y1="12" x2="3" y2="12"></line>
+                <line x1="21" y1="12" x2="23" y2="12"></line>
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+              </svg>
+            </span>
+            <span id="theme-toggle-label">Light</span>
+          </button>
+
+          <button id="btn-refresh" class="btn-icon" title="Refresh" aria-label="Refresh" type="button">
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+          </button>
         </div>
       </header>
 
@@ -109,13 +203,29 @@
               <p class="subtitle">Switch versions instantly or manage installed instances.</p>
             </div>
             <div class="pane-actions">
-              <button id="btn-check-updates-main" class="btn btn-secondary">🔍 Check for Updates</button>
-              <button id="btn-go-download" class="btn btn-primary">+ Install New Version</button>
+              <button id="btn-check-updates-main" class="btn btn-secondary" type="button">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <span>Check for Updates</span>
+              </button>
+              <button id="btn-go-download" class="btn btn-primary" type="button">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                <span>Install New Version</span>
+              </button>
             </div>
           </div>
 
           <div id="updates-alert-box" class="alert-box hidden">
-            <div class="alert-icon">⚡</div>
+            <div class="alert-icon" aria-hidden="true">
+              <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+              </svg>
+            </div>
             <div class="alert-content">
               <div class="alert-title">Updates Available</div>
               <div class="alert-desc" id="updates-alert-desc">Newer PHP versions are available for your installed branches.</div>
@@ -127,10 +237,14 @@
           </div>
 
           <div id="installed-empty" class="empty-state hidden">
-            <div class="empty-icon">📂</div>
+            <div class="empty-icon" aria-hidden="true">
+              <svg class="svg-icon svg-icon-xl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+              </svg>
+            </div>
             <h3>No PHP Versions Installed</h3>
             <p>You haven't installed any PHP versions yet. Head over to the Download tab to get started with 1 click!</p>
-            <button class="btn btn-primary" onclick="document.querySelector('[data-tab=\'tab-download\']').click()">Browse Official PHP Releases</button>
+            <button id="btn-empty-browse-releases" class="btn btn-primary" type="button">Browse Official PHP Releases</button>
           </div>
         </section>
 
@@ -144,21 +258,21 @@
             <div class="pane-filters">
               <div class="flavor-toggle">
                 <span class="label">Flavor:</span>
-                <button class="toggle-btn active" id="btn-flavor-nts">NTS (Recommended)</button>
-                <button class="toggle-btn" id="btn-flavor-ts">TS (Thread-Safe)</button>
+                <button class="toggle-btn active" id="btn-flavor-nts" type="button">NTS (Recommended)</button>
+                <button class="toggle-btn" id="btn-flavor-ts" type="button">TS (Thread-Safe)</button>
               </div>
             </div>
           </div>
 
           <div class="filter-chips" id="branch-chips">
-            <button class="chip active" data-branch="all">All</button>
-            <button class="chip" data-branch="8.5">8.5</button>
-            <button class="chip" data-branch="8.4">8.4</button>
-            <button class="chip" data-branch="8.3">8.3</button>
-            <button class="chip" data-branch="8.2">8.2</button>
-            <button class="chip" data-branch="8.1">8.1</button>
-            <button class="chip" data-branch="8.0">8.0</button>
-            <button class="chip" data-branch="7.4">7.4</button>
+            <button class="chip active" data-branch="all" type="button">All</button>
+            <button class="chip" data-branch="8.5" type="button">8.5</button>
+            <button class="chip" data-branch="8.4" type="button">8.4</button>
+            <button class="chip" data-branch="8.3" type="button">8.3</button>
+            <button class="chip" data-branch="8.2" type="button">8.2</button>
+            <button class="chip" data-branch="8.1" type="button">8.1</button>
+            <button class="chip" data-branch="8.0" type="button">8.0</button>
+            <button class="chip" data-branch="7.4" type="button">7.4</button>
           </div>
 
           <div id="remote-list" class="cards-grid">
@@ -178,25 +292,35 @@
                 <label for="ext-version-select">Target Version:</label>
                 <select id="ext-version-select"></select>
               </div>
-              <button id="btn-enable-common-exts" class="btn btn-secondary">⚡ Enable Standard Web Stack</button>
+              <button id="btn-enable-common-exts" class="btn btn-primary" type="button">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                </svg>
+                <span>Enable Standard Web Stack</span>
+              </button>
             </div>
           </div>
 
           <div class="search-and-filter">
             <div class="search-box">
-              <span class="search-icon">🔍</span>
+              <span class="search-icon" aria-hidden="true">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+              </span>
               <input type="text" id="ext-search-input" placeholder="Search extension (e.g. curl, mbstring, pdo_mysql, gd)...">
             </div>
 
             <div class="category-chips" id="ext-category-chips">
-              <button class="chip active" data-cat="all">All</button>
-              <button class="chip" data-cat="Database">Database</button>
-              <button class="chip" data-cat="Network">Network</button>
-              <button class="chip" data-cat="Security">Security</button>
-              <button class="chip" data-cat="Media">Media</button>
-              <button class="chip" data-cat="Compression">Compression</button>
-              <button class="chip" data-cat="String">String</button>
-              <button class="chip" data-cat="Performance">Performance</button>
+              <button class="chip active" data-cat="all" type="button">All</button>
+              <button class="chip" data-cat="Database" type="button">Database</button>
+              <button class="chip" data-cat="Network" type="button">Network</button>
+              <button class="chip" data-cat="Security" type="button">Security</button>
+              <button class="chip" data-cat="Media" type="button">Media</button>
+              <button class="chip" data-cat="Compression" type="button">Compression</button>
+              <button class="chip" data-cat="String" type="button">String</button>
+              <button class="chip" data-cat="Performance" type="button">Performance</button>
             </div>
           </div>
 
@@ -209,7 +333,7 @@
         <section id="tab-directives" class="tab-pane">
           <div class="pane-header">
             <div>
-              <h2>PHP Directives & Configuration</h2>
+              <h2>PHP Directives &amp; Configuration</h2>
               <p class="subtitle">Graphically tune memory limits, upload caps, execution limits, and error reporting.</p>
             </div>
             <div class="pane-actions">
@@ -217,7 +341,14 @@
                 <label for="directives-version-select">Target Version:</label>
                 <select id="directives-version-select"></select>
               </div>
-              <button id="btn-save-directives" class="btn btn-primary">💾 Save Settings</button>
+              <button id="btn-save-directives" class="btn btn-primary" type="button">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                  <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                  <polyline points="7 3 7 8 15 8"></polyline>
+                </svg>
+                <span>Save Settings</span>
+              </button>
             </div>
           </div>
 
@@ -307,7 +438,7 @@
               <p class="card-desc">Show errors on screen during script execution (helpful for local debugging).</p>
               <div class="switch-row">
                 <label class="switch">
-                  <input type="checkbox" id="switch-display-errors">
+                  <input type="checkbox" class="switch-input" id="switch-display-errors">
                   <span class="slider"></span>
                 </label>
                 <span class="switch-label" id="display-errors-label">Off</span>
@@ -323,7 +454,7 @@
               <p class="card-desc">Enables the opcode cache in shared memory for lightning-fast execution.</p>
               <div class="switch-row">
                 <label class="switch">
-                  <input type="checkbox" id="switch-opcache-enable">
+                  <input type="checkbox" class="switch-input" id="switch-opcache-enable">
                   <span class="slider"></span>
                 </label>
                 <span class="switch-label" id="opcache-enable-label">Off</span>
@@ -363,10 +494,30 @@
               <p class="subtitle">Check installation health, manage global PHP packages, and cleanly uninstall.</p>
             </div>
             <div class="pane-actions">
-              <button id="btn-composer-refresh" class="btn btn-secondary">🔍 Refresh Status</button>
-              <button id="btn-composer-install" class="btn btn-primary hidden">📥 Install Composer</button>
-              <button id="btn-composer-update" class="btn btn-primary hidden">⚡ Update Composer</button>
-              <button id="btn-composer-uninstall-modal" class="btn btn-danger hidden">🗑️ Remove Composer</button>
+              <button id="btn-composer-refresh" class="btn btn-secondary" type="button">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                  <polyline points="23 4 23 10 17 10"></polyline>
+                  <polyline points="1 20 1 14 7 14"></polyline>
+                  <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                </svg>
+                <span>Refresh Status</span>
+              </button>
+              <button id="btn-composer-install" class="btn btn-primary hidden" type="button">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>Install Composer</span>
+              </button>
+              <button id="btn-composer-update" class="btn btn-primary hidden" type="button">Update Composer</button>
+              <button id="btn-composer-uninstall-modal" class="btn btn-danger hidden" type="button">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+                <span>Remove Composer</span>
+              </button>
             </div>
           </div>
 
@@ -374,7 +525,12 @@
           <div class="composer-status-card" id="composer-status-card">
             <div class="composer-card-header">
               <div class="composer-logo-wrapper">
-                <span class="composer-logo-icon">🎼</span>
+                <span class="composer-logo-icon" aria-hidden="true">
+                  <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+                    <polyline points="16 18 22 12 16 6"></polyline>
+                    <polyline points="8 6 2 12 8 18"></polyline>
+                  </svg>
+                </span>
                 <div>
                   <div class="composer-title-row">
                     <h3>Composer Installation Status</h3>
@@ -384,7 +540,12 @@
                 </div>
               </div>
               <div class="composer-meta-actions">
-                <button id="btn-composer-open-folder" class="btn btn-sm btn-secondary" title="Open Composer Home Folder">📁 Open Home</button>
+                <button id="btn-composer-open-folder" class="btn btn-sm btn-secondary" title="Open Composer Home Folder" type="button">
+                  <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                  </svg>
+                  <span>Open Home</span>
+                </button>
               </div>
             </div>
 
@@ -420,7 +581,7 @@
                     <span class="grid-label">Global Bin in PATH (%COMPOSER_HOME%\vendor\bin):</span>
                     <span id="comp-val-bin-path-badge" class="badge-pill">Checking...</span>
                   </div>
-                  <button id="btn-toggle-global-bin-path" class="btn btn-xs btn-secondary">⚡ Add to PATH</button>
+                  <button id="btn-toggle-global-bin-path" class="btn btn-xs btn-secondary" type="button">Add to PATH</button>
                 </div>
               </div>
             </div>
@@ -434,15 +595,28 @@
                 <span class="count-badge" id="composer-packages-count">0</span>
               </div>
               <div class="section-actions">
-                <button id="btn-composer-update-all" class="btn btn-secondary btn-sm hidden">🔄 Update All Packages</button>
+                <button id="btn-composer-update-all" class="btn btn-secondary btn-sm hidden" type="button">
+                  <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <polyline points="1 20 1 14 7 14"></polyline>
+                    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                  </svg>
+                  <span>Update All Packages</span>
+                </button>
               </div>
             </div>
 
-            <div id="composer-not-installed-alert" class="alert-box alert-box-warning hidden" style="margin-bottom: 20px;">
-              <div class="alert-icon">ℹ️</div>
+            <div id="composer-not-installed-alert" class="alert-box alert-box-warning hidden" style="margin-bottom: 18px;">
+              <div class="alert-icon" aria-hidden="true">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+              </div>
               <div class="alert-content">
                 <div class="alert-title">Composer Is Not Installed</div>
-                <div class="alert-desc">Install Composer using the "📥 Install Composer" button above to enable global package installation, updates, and CLI tools.</div>
+                <div class="alert-desc">Install Composer using the "Install Composer" button above to enable global package installation, updates, and CLI tools.</div>
               </div>
             </div>
 
@@ -454,31 +628,40 @@
               </div>
               <div class="package-install-form">
                 <div class="input-with-icon pkg-name-input">
-                  <span class="input-icon">📦</span>
+                  <span class="input-icon" aria-hidden="true">
+                    <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+                      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                    </svg>
+                  </span>
                   <input type="text" id="input-pkg-name" placeholder="Package name (e.g. laravel/installer, phpstan/phpstan, pestphp/pest)">
                 </div>
                 <input type="text" id="input-pkg-version" class="pkg-version-input" placeholder="Version (e.g. ^5.0, optional)">
-                <button id="btn-pkg-require" class="btn btn-primary">+ Require Package</button>
+                <button id="btn-pkg-require" class="btn btn-primary" type="button">+ Require Package</button>
               </div>
 
               <!-- Recommendation Chips -->
               <div class="popular-pkgs-chips">
                 <span class="chips-label">Popular CLI Tools:</span>
-                <button class="tool-chip" data-pkg="laravel/installer" title="Laravel CLI installer">laravel/installer</button>
-                <button class="tool-chip" data-pkg="phpstan/phpstan" title="PHP Static Analysis">phpstan/phpstan</button>
-                <button class="tool-chip" data-pkg="pestphp/pest" title="Pest testing framework">pestphp/pest</button>
-                <button class="tool-chip" data-pkg="phpunit/phpunit" title="PHPUnit test runner">phpunit/phpunit</button>
-                <button class="tool-chip" data-pkg="friendsofphp/php-cs-fixer" title="Coding standards fixer">php-cs-fixer</button>
-                <button class="tool-chip" data-pkg="rector/rector" title="Automated code upgrades">rector/rector</button>
-                <button class="tool-chip" data-pkg="psy/psysh" title="Interactive PHP REPL">psy/psysh</button>
-                <button class="tool-chip" data-pkg="deployer/deployer" title="Deployment tool">deployer/deployer</button>
+                <button class="tool-chip" data-pkg="laravel/installer" title="Laravel CLI installer" type="button">laravel/installer</button>
+                <button class="tool-chip" data-pkg="phpstan/phpstan" title="PHP Static Analysis" type="button">phpstan/phpstan</button>
+                <button class="tool-chip" data-pkg="pestphp/pest" title="Pest testing framework" type="button">pestphp/pest</button>
+                <button class="tool-chip" data-pkg="phpunit/phpunit" title="PHPUnit test runner" type="button">phpunit/phpunit</button>
+                <button class="tool-chip" data-pkg="friendsofphp/php-cs-fixer" title="Coding standards fixer" type="button">php-cs-fixer</button>
+                <button class="tool-chip" data-pkg="rector/rector" title="Automated code upgrades" type="button">rector/rector</button>
+                <button class="tool-chip" data-pkg="psy/psysh" title="Interactive PHP REPL" type="button">psy/psysh</button>
+                <button class="tool-chip" data-pkg="deployer/deployer" title="Deployment tool" type="button">deployer/deployer</button>
               </div>
             </div>
 
             <!-- Search and Filter Bar -->
             <div class="packages-toolbar" id="packages-toolbar">
               <div class="search-box">
-                <span class="search-icon">🔍</span>
+                <span class="search-icon" aria-hidden="true">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                </span>
                 <input type="text" id="input-pkg-search" placeholder="Filter installed global packages by name or description...">
               </div>
 
@@ -492,13 +675,13 @@
                   <span id="composer-selected-badge" class="selected-badge hidden">0 selected</span>
                 </div>
                 <div class="list-header-actions">
-                  <button id="btn-composer-update-selected" class="btn btn-xs btn-secondary hidden" title="Update selected packages">
-                    🔄 Update Selected (<span class="selected-count-num">0</span>)
+                  <button id="btn-composer-update-selected" class="btn btn-xs btn-secondary hidden" title="Update selected packages" type="button">
+                    Update Selected (<span class="selected-count-num">0</span>)
                   </button>
-                  <button id="btn-composer-remove-selected" class="btn btn-xs btn-danger hidden" title="Remove selected packages">
-                    🗑️ Remove Selected (<span class="selected-count-num">0</span>)
+                  <button id="btn-composer-remove-selected" class="btn btn-xs btn-danger hidden" title="Remove selected packages" type="button">
+                    Remove Selected (<span class="selected-count-num">0</span>)
                   </button>
-                  <button id="btn-composer-clear-selection" class="btn btn-xs btn-text hidden" title="Deselect all packages">
+                  <button id="btn-composer-clear-selection" class="btn btn-xs btn-text hidden" title="Deselect all packages" type="button">
                     Deselect
                   </button>
                 </div>
@@ -512,7 +695,11 @@
 
             <!-- Empty State -->
             <div id="composer-packages-empty" class="empty-state hidden">
-              <div class="empty-icon">📦</div>
+              <div class="empty-icon" aria-hidden="true">
+                <svg class="svg-icon svg-icon-xl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                </svg>
+              </div>
               <h3>No Global Packages Installed</h3>
               <p>You have not installed any global PHP packages yet. Use the form above to require one or pick from popular CLI tools!</p>
             </div>
@@ -522,12 +709,16 @@
           <div id="composer-console-drawer" class="console-drawer hidden">
             <div class="console-drawer-header">
               <div class="console-drawer-title">
-                <span class="console-spinner hidden" id="composer-console-spinner">⏳</span>
+                <span class="console-spinner hidden" id="composer-console-spinner" aria-hidden="true">
+                  <svg class="svg-icon svg-icon-sm spin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter">
+                    <path d="M21 12a9 9 0 1 1-6.219-8.56"></path>
+                  </svg>
+                </span>
                 <span id="composer-console-title">Composer Output Console</span>
               </div>
               <div class="console-drawer-actions">
-                <button id="btn-console-clear" class="btn-text">Clear Log</button>
-                <button id="btn-console-close" class="btn-text">✕ Close</button>
+                <button id="btn-console-clear" class="btn-text" type="button">Clear Log</button>
+                <button id="btn-console-close" class="btn-text" type="button">Close</button>
               </div>
             </div>
             <pre id="composer-console-output" class="console-output"></pre>
@@ -538,19 +729,37 @@
         <section id="tab-env" class="tab-pane">
           <div class="pane-header">
             <div>
-              <h2>Windows Environment & PATH</h2>
+              <h2>Windows Environment &amp; PATH</h2>
               <p class="subtitle">Automatic Windows PATH linking and junction management.</p>
             </div>
             <div class="pane-actions">
-              <button id="btn-fix-path" class="btn btn-primary">⚡ Configure User PATH</button>
-              <button id="btn-remove-path" class="btn btn-secondary">❌ Remove from User PATH</button>
+              <button id="btn-fix-path" class="btn btn-primary" type="button">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                </svg>
+                <span>Configure User PATH</span>
+              </button>
+              <button id="btn-remove-path" class="btn btn-secondary" type="button">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+                <span>Remove from User PATH</span>
+              </button>
             </div>
           </div>
 
           <div class="env-cards-stack">
             <!-- SYSTEM COMPATIBILITY CARD -->
             <div class="info-card">
-              <h3>🪟 Windows System & Platform Status</h3>
+              <h3>
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                  <line x1="8" y1="21" x2="16" y2="21"></line>
+                  <line x1="12" y1="17" x2="12" y2="21"></line>
+                </svg>
+                <span>Windows System &amp; Platform Status</span>
+              </h3>
               <div class="junction-status-row">
                 <div class="junction-item">
                   <span class="junction-label">Operating System:</span>
@@ -558,14 +767,19 @@
                 </div>
                 <div class="junction-item">
                   <span class="junction-label">Platform Compatibility:</span>
-                  <span id="env-os-badge" class="badge" style="background: rgba(16, 185, 129, 0.15); color: var(--accent-green); border: 1px solid rgba(16, 185, 129, 0.3); padding: 4px 10px; border-radius: 6px; font-weight: 600; font-size: 13px;">✔ Windows 10+ Compatible</span>
+                  <span id="env-os-badge" class="os-badge supported">Windows 10+ Compatible</span>
                 </div>
               </div>
             </div>
 
             <!-- HOW IT WORKS CARD -->
             <div class="info-card">
-              <h3>⚡ How Environment Switching Works Seamlessly</h3>
+              <h3>
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                </svg>
+                <span>How Environment Switching Works Seamlessly</span>
+              </h3>
               <p>
                 YAWPS uses an NTFS Directory Junction at <code>%USERPROFILE%\.yawps\current</code>.
                 When this directory is added to your User PATH, you can switch PHP versions instantaneously without restarting your IDEs or terminals!
@@ -575,7 +789,12 @@
                   <span class="junction-label">Junction Point:</span>
                   <code id="env-junction-path">C:\Users\username\.yawps\current</code>
                 </div>
-                <div class="junction-arrow">➜</div>
+                <div class="junction-arrow" aria-hidden="true">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter">
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                    <polyline points="12 5 19 12 12 19"></polyline>
+                  </svg>
+                </div>
                 <div class="junction-item">
                   <span class="junction-label">Points to Target:</span>
                   <code id="env-target-path">None</code>
@@ -585,7 +804,13 @@
 
             <!-- DETECTED PHP PATHS -->
             <div class="info-card">
-              <h3>🔍 Detected PHP Executables in System</h3>
+              <h3>
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <span>Detected PHP Executables in System</span>
+              </h3>
               <p>The order below represents which <code>php.exe</code> Windows executes first when you run <code>php</code> in PowerShell/CMD:</p>
               <div id="detected-paths-list" class="paths-list">
                 <!-- Dynamically populated -->
@@ -594,7 +819,13 @@
 
             <!-- QUICK CLI USAGE GUIDE -->
             <div class="info-card">
-              <h3>💻 CLI Commands Cheat Sheet</h3>
+              <h3>
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                  <polyline points="4 17 10 11 4 5"></polyline>
+                  <line x1="12" y1="19" x2="20" y2="19"></line>
+                </svg>
+                <span>CLI Commands Cheat Sheet</span>
+              </h3>
               <div class="cli-cheat-sheet">
                 <div class="cli-row">
                   <code>yawps list</code>
@@ -645,10 +876,15 @@
   </div>
 
   <!-- UNINSTALL CONFIRMATION MODAL -->
-  <div id="modal-uninstall" class="modal-overlay hidden">
+  <div id="modal-uninstall" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-uninstall-title">
     <div class="modal-card">
-      <div class="modal-header">
-        <div class="modal-icon">🗑️</div>
+      <div class="modal-header modal-header-danger">
+        <div class="modal-icon" aria-hidden="true">
+          <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+        </div>
         <h3 id="modal-uninstall-title">Uninstall PHP Version?</h3>
       </div>
       <div class="modal-body">
@@ -656,7 +892,13 @@
           Are you sure you want to uninstall this PHP version? All custom configurations in its directory will be permanently removed.
         </p>
         <div id="modal-uninstall-active-warning" class="alert-box alert-box-warning hidden" style="margin-top: 12px; padding: 10px 14px;">
-          <div class="alert-icon">⚠️</div>
+          <div class="alert-icon" aria-hidden="true">
+            <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+              <line x1="12" y1="9" x2="12" y2="13"></line>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+          </div>
           <div style="font-size: 13px;">This is your <strong>currently active</strong> PHP version. YAWPS will automatically switch to another installed version or unlink the active junction.</div>
         </div>
         <div class="modal-checkbox-row">
@@ -667,18 +909,23 @@
         </div>
       </div>
       <div class="modal-footer">
-        <button id="btn-modal-cancel" class="btn btn-secondary">Cancel</button>
-        <button id="btn-modal-confirm-uninstall" class="btn btn-danger">Confirm Uninstall</button>
+        <button id="btn-modal-cancel" class="btn btn-secondary" type="button">Cancel</button>
+        <button id="btn-modal-confirm-uninstall" class="btn btn-danger" type="button">Confirm Uninstall</button>
       </div>
     </div>
   </div>
 
   <!-- COMPOSER UNINSTALL CONFIRMATION MODAL -->
-  <div id="modal-composer-uninstall" class="modal-overlay hidden">
+  <div id="modal-composer-uninstall" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-composer-uninstall-title">
     <div class="modal-card">
-      <div class="modal-header">
-        <div class="modal-icon">🗑️</div>
-        <h3>Cleanly Remove Composer?</h3>
+      <div class="modal-header modal-header-danger">
+        <div class="modal-icon" aria-hidden="true">
+          <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+        </div>
+        <h3 id="modal-composer-uninstall-title">Cleanly Remove Composer?</h3>
       </div>
       <div class="modal-body">
         <p>
@@ -728,14 +975,38 @@
         </div>
       </div>
       <div class="modal-footer">
-        <button id="btn-modal-composer-cancel" class="btn btn-secondary">Cancel</button>
-        <button id="btn-modal-composer-confirm" class="btn btn-danger">Confirm Clean Removal</button>
+        <button id="btn-modal-composer-cancel" class="btn btn-secondary" type="button">Cancel</button>
+        <button id="btn-modal-composer-confirm" class="btn btn-danger" type="button">Confirm Clean Removal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GENERIC BRUTALIST CONFIRMATION MODAL -->
+  <div id="modal-confirm" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title">
+    <div class="modal-card">
+      <div class="modal-header modal-header-danger">
+        <div class="modal-icon" aria-hidden="true">
+          <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+        </div>
+        <h3 id="modal-confirm-title">Confirm Action</h3>
+      </div>
+      <div class="modal-body">
+        <p id="modal-confirm-desc">Are you sure you want to proceed?</p>
+        <ul id="modal-confirm-list" class="modal-confirm-list hidden"></ul>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-modal-confirm-cancel" class="btn btn-secondary" type="button">Cancel</button>
+        <button id="btn-modal-confirm-ok" class="btn btn-danger" type="button">Confirm</button>
       </div>
     </div>
   </div>
 
   <!-- TOAST NOTIFICATION -->
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script src="bridge.js"></script>
   <script src="app.js"></script>

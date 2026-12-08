@@ -80,7 +80,7 @@ func main() {
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
-		BackgroundColour: &options.RGBA{R: 15, G: 23, B: 42, A: 1}, // #0f172a
+		BackgroundColour: &options.RGBA{R: 245, G: 242, B: 235, A: 1}, // #f5f2eb
 		OnStartup:        app.startup,
 		Bind: []interface{}{
 			app,
@@ -89,6 +89,7 @@ func main() {
 			WebviewIsTransparent: false,
 			WindowIsTranslucent:  false,
 			DisableWindowIcon:    false,
+			Theme:                windows.SystemDefault,
 		},
 	})
 

@@ -1,0 +1,21 @@
+# Tasks
+
+## 1. Offline Typography & Window Host Chrome
+
+- [x] 1.1 Bundle static Latin `.woff2` font files for `Space Grotesk` (600, 700), `Public Sans` (400, 500, 600, 700), and `JetBrains Mono` (400, 500, 600, 700) under `src/gui/renderer/fonts/` alongside `src/gui/renderer/fonts/LICENSES.txt` containing upstream copyright statements and full SIL OFL 1.1 text; verify every font asset path resolves locally with zero external CDN dependencies.
+- [x] 1.2 Update initial window chrome in `main.go` (`BackgroundColour` to `#f5f2eb`, `Windows.Theme: windows.SystemDefault`) and `src/gui/main.js` (`backgroundColor` from `nativeTheme.shouldUseDarkColors` — `'#18171a'` dark / `'#f5f2eb'` light — plus `nativeTheme.on('updated')`); verify `GOOS=windows GOARCH=amd64 go vet ./...`, `GOOS=windows GOARCH=amd64 go test ./...`, and `node --check src/gui/main.js` exit `0`.
+
+## 2. Neo-Raw Hybrid Dual-Theme CSS & Workspace Shell Markup
+
+- [x] 2.1 Update `src/gui/renderer/styles.css` with Stitch **Light (`Neo-Raw Hybrid`)** (`:root, [data-theme="light"]`: `#f5f2eb`, `#efebe2`, `#e8e3d9`, `#faf8f3`, `#2a292b`, `#e6cc5c`, `#5c501b`, `#6d56a6`, `#3b8c6e`, `#c99642`, `#4d8ba6`, `#a63d3d`) and **Dark (`Neo-Raw Hybrid (Dark)`)** (`[data-theme="dark"]`: `#18171a`, `#121114`, `#1f1e22`, `#252328`, `#2b292f`, `#e6e1d6`, `#6e685d`, `#0a090b`, `#c9b04a`, `#d6be5a`, `#7b63b5`, `#4fa37f`, `#c96a6a`) tokens, decoupling `--border-color`, `--shadow-color`, `--console-bg`/`--console-fg`, and foreground contrast variables, adding `#btn-theme-toggle` styling and `[data-theme="dark"] select` `%23e6e1d6` chevron override, and removing legacy `#FCF8FB`/`#FFE500`/`rgba(255,229,0,...)` hardcoded leftovers.
+- [x] 2.2 Update `src/gui/renderer/index.html` to add the 2-state `#btn-theme-toggle` button inside `.top-bar-controls` beside `#btn-refresh` and add a synchronous pre-paint inline `<script>` in `<head>` resolving `localStorage.getItem('yawps-theme')` or `window.matchMedia('(prefers-color-scheme: dark)')` onto `document.documentElement.dataset.theme`, preserving all existing functional IDs (`#installed-list`, `#remote-list`, `#extensions-list`, `#tab-directives`, `#tab-composer`, `#tab-env`, `#modal-uninstall`, `#modal-composer-uninstall`, `#modal-confirm`, `#toast`, etc.).
+
+## 3. Renderer Logic, Theme Controller & UX/Safety Fixes
+
+- [x] 3.1 Update `src/gui/renderer/app.js` with `sun`/`moon` icons in `svgIcon()`, `initTheme()`, `applyTheme()`, `toggleTheme()`, and a live `matchMedia('(prefers-color-scheme: dark)')` `change` listener when `'yawps-theme'` is not stored in `localStorage`, ensuring first run defaults to OS setting and clicking `#btn-theme-toggle` flips and persists `'light' <-> 'dark'`; update `test/renderer.test.js` to assert the updated Stitch Light/Dark tokens, system-default initialization, 2-state toggle persistence, and HTML escaping.
+- [x] 3.2 Replace native `window.confirm()` in `handleRemoveComposerPackages` (`src/gui/renderer/app.js`) with async Brutalist modal helper `showConfirmModal()`, cancel overlapping `showToast()` hide timers via a tracked timer reference, reset `pathStatusPillEl.onclick` and `cursor` when `isInUserPath` becomes `true`, and update `renderEnvironmentTab()` to toggle `.os-badge` classes instead of inline `rgba(...)` styles (`TODO-023`); verify with `node --check src/gui/renderer/app.js` and `node:test` assertions covering confirm cancellation, toast timer replacement, and PATH pill click cleanup.
+
+## 4. Integration, Packaging & Verification
+
+- [x] 4.1 Verify `TODO.md` reflects resolved renderer-only UI/safety items (`TODO-021`, `TODO-023`) while retaining untouched backend parity items, and verify `openspec validate brutalist-ui-overhaul --strict` succeeds without errors or warnings.
+- [x] 4.2 Run end-to-end cross-checks (`GOOS=windows GOARCH=amd64 go vet ./...`, `GOOS=windows GOARCH=amd64 go test ./...`, `node --check src/gui/main.js src/gui/preload.js src/gui/renderer/bridge.js src/gui/renderer/app.js`, and `node --test`) and run Windows build/CLI/GUI smoke verification (`build.cmd`, `yawps.exe --version`, `node bin/yawps.js --version`, and live Windows 10/11 GUI visual inspection in both Light and Dark modes, OS default startup, header switch toggling, all 6 tabs, modals, toasts, console drawer, and `900x640` / `1100x780` layouts).
