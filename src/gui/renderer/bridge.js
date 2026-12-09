@@ -1,16 +1,9 @@
-// bridge.js - Universal Bridge for Electron & Wails
+// bridge.js - Go/Wails Universal IPC & Event Bridge for YAWPS
 (function () {
-  if (window.api) {
-    // Already exposed by Electron preload
-    return;
-  }
-
-  // Wails Go binding bridge
   const callGo = async (method, ...args) => {
-    // Wait briefly if Wails runtime is still initializing
     let attempts = 0;
     while ((!window.go || !window.go.main || !window.go.main.App) && attempts < 20) {
-      await new Promise(r => setTimeout(r, 50));
+      await new Promise((resolve) => setTimeout(resolve, 50));
       attempts++;
     }
 
@@ -20,57 +13,82 @@
     throw new Error(`Go backend method App.${method} not found`);
   };
 
-  window.api = {
-    getState: () => callGo('GetState'),
-    fetchRemoteReleases: () => callGo('FetchRemoteReleases'),
-    switchVersion: (versionId) => callGo('SwitchVersion', versionId),
-    installVersion: (options) => callGo('InstallVersion', options),
-    checkUpdates: () => callGo('CheckUpdates'),
-    updateVersion: (versionId) => callGo('UpdateVersion', versionId),
-    getExtensions: (versionId) => callGo('GetExtensions', versionId),
-    setExtensionStatus: (payload) => callGo('SetExtensionStatus', payload),
-    getDirectives: (versionId) => callGo('GetDirectives', versionId),
-    updateDirectives: (payload) => callGo('UpdateDirectives', payload),
-    fixPath: () => callGo('FixPath'),
-    removePath: () => callGo('RemovePath'),
-    uninstallVersion: (options) => callGo('UninstallVersion', options),
-    fullCleanup: (options) => callGo('FullCleanup', options),
-    openFolder: (path) => callGo('OpenFolder', path),
-
-    // Composer integration
-    getComposerStatus: () => callGo('GetComposerStatus'),
-    installComposer: () => callGo('InstallComposer'),
-    updateComposer: () => callGo('UpdateComposer'),
-    uninstallComposer: (options) => callGo('UninstallComposer', options),
-    getComposerGlobalPackages: () => callGo('GetComposerGlobalPackages'),
-    installComposerGlobalPackage: (payload) => callGo('InstallComposerGlobalPackage', payload),
-    removeComposerGlobalPackage: (payload) => callGo('RemoveComposerGlobalPackage', payload),
-    updateComposerGlobalPackage: (payload) => callGo('UpdateComposerGlobalPackage', payload),
-    toggleComposerGlobalBinPath: (payload) => callGo('ToggleComposerGlobalBinPath', payload),
-
-    onInstallProgress: (callback) => {
-      if (window.runtime && window.runtime.EventsOn) {
-        return window.runtime.EventsOn('install-progress', callback);
-      }
-      return () => {};
-    },
-    onUpdateProgress: (callback) => {
-      if (window.runtime && window.runtime.EventsOn) {
-        return window.runtime.EventsOn('update-progress', callback);
-      }
-      return () => {};
-    },
-    onComposerProgress: (callback) => {
-      if (window.runtime && window.runtime.EventsOn) {
-        return window.runtime.EventsOn('composer-progress', callback);
-      }
-      return () => {};
-    },
-    onComposerLog: (callback) => {
-      if (window.runtime && window.runtime.EventsOn) {
-        return window.runtime.EventsOn('composer-log', callback);
-      }
+  const subscribeEvent = (eventName, callback) => {
+    if (typeof callback !== 'function') {
       return () => {};
     }
+    if (window.runtime && typeof window.runtime.EventsOn === 'function') {
+      return window.runtime.EventsOn(eventName, callback);
+    }
+
+    let cancelled = false;
+    let unsub = null;
+    let attempts = 0;
+
+    const timer = setInterval(() => {
+      if (cancelled) {
+        clearInterval(timer);
+        return;
+      }
+      attempts++;
+      if (window.runtime && typeof window.runtime.EventsOn === 'function') {
+        clearInterval(timer);
+        unsub = window.runtime.EventsOn(eventName, callback);
+      } else if (attempts >= 20) {
+        clearInterval(timer);
+      }
+    }, 50);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      if (typeof unsub === 'function') {
+        unsub();
+      }
+    };
+  };
+
+  window.api = {
+    // Workspace & Generic
+    getWorkspaceState: () => callGo('GetWorkspaceState'),
+    retryLegacyMigration: () => callGo('RetryLegacyMigration'),
+    openFolder: (targetPath = '') => callGo('OpenFolder', targetPath),
+    openExternalUrl: (rawUrl) => callGo('OpenExternalURL', rawUrl),
+    fullCleanup: (options = {}) => callGo('FullCleanup', options),
+
+    // Generic Engine
+    engineGetState: (engineId) => callGo('EngineGetState', engineId),
+    engineFetchReleases: (engineId) => callGo('EngineFetchReleases', engineId),
+    engineInstall: (engineId, options = {}) => callGo('EngineInstall', engineId, options),
+    engineSwitch: (engineId, versionId) => callGo('EngineSwitch', engineId, versionId),
+    engineCheckUpdates: (engineId) => callGo('EngineCheckUpdates', engineId),
+    engineUpdate: (engineId, versionId) => callGo('EngineUpdate', engineId, versionId),
+    engineUninstall: (engineId, options = {}) => callGo('EngineUninstall', engineId, options),
+    engineSetEnabled: (engineId, enabled) => callGo('EngineSetEnabled', engineId, Boolean(enabled)),
+    engineFixPath: (engineId) => callGo('EngineFixPath', engineId),
+    engineRemovePath: (engineId) => callGo('EngineRemovePath', engineId),
+
+    // PHP-Specific
+    phpGetExtensions: (versionId = '') => callGo('PhpGetExtensions', versionId),
+    phpSetExtensionStatus: (payload) => callGo('PhpSetExtensionStatus', payload),
+    phpGetDirectives: (versionId = '') => callGo('PhpGetDirectives', versionId),
+    phpUpdateDirectives: (payload) => callGo('PhpUpdateDirectives', payload),
+
+    // Composer Tool
+    composerGetStatus: () => callGo('ComposerGetStatus'),
+    composerInstall: () => callGo('ComposerInstall'),
+    composerUpdate: () => callGo('ComposerUpdate'),
+    composerUninstall: (options = {}) => callGo('ComposerUninstall', options),
+    composerGetGlobalPackages: () => callGo('ComposerGetGlobalPackages'),
+    composerInstallGlobalPackage: (payload) => callGo('ComposerInstallGlobalPackage', payload),
+    composerRemoveGlobalPackage: (payload) => callGo('ComposerRemoveGlobalPackage', payload),
+    composerUpdateGlobalPackage: (payload) => callGo('ComposerUpdateGlobalPackage', payload),
+    composerToggleGlobalBinPath: (payload) => callGo('ComposerToggleGlobalBinPath', payload),
+
+    // Resilient Event Streams
+    onInstallProgress: (callback) => subscribeEvent('install-progress', callback),
+    onUpdateProgress: (callback) => subscribeEvent('update-progress', callback),
+    onToolProgress: (callback) => subscribeEvent('tool-progress', callback),
+    onToolLog: (callback) => subscribeEvent('tool-log', callback)
   };
 })();

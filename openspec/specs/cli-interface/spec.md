@@ -6,104 +6,99 @@ Provide full command-line control via `yawps` and `win-php` entrypoints across W
 
 ## Requirements
 
-### Requirement: Dual CLI Entrypoints and Shell Wrappers
+### Requirement: Native Go CLI Entrypoint and Workspace Status
 
-The CLI SHALL be invocable through `yawps` and legacy `win-php` command names via native `yawps.exe`, Node `bin/yawps.js` / `bin/win-php.js`, Windows batch wrappers (`yawps.cmd`, `win-php.cmd`), and PowerShell wrappers (`yawps.ps1`, `win-php.ps1`).
+The CLI SHALL run exclusively via the compiled Go binary `yawps.exe`, expose `yawps status` for aggregate engine/tool inspection, and reject removed bare PHP commands with explicit `yawps php <command>` guidance and non-zero exit status `1`.
 
-#### Scenario: Legacy Alias Executes Identically to Primary Entrypoint
+#### Scenario: Aggregate Workspace Status Command
 
-- **WHEN** a user invokes `win-php list` via `win-php.cmd` or `win-php.ps1` on Windows 10+
-- **THEN** it executes the same CLI command router and produces identical behavior to `yawps list`
+- **WHEN** a user runs `yawps status` on Windows 10+
+- **THEN** the CLI prints Windows OS compatibility, legacy migration status if blocked, each registered engine (`PHP`: enabled state, active version, installed count, PATH status), and each registered tool (`Composer`: installed status, version, parent dependency state), exiting `0`
 
-#### Scenario: Runtime Parity — Package Bin Mapping and PowerShell Exit Codes
+#### Scenario: Legacy Bare PHP Command Rejected With Migration Hint
 
-- **WHEN** comparing wrapper entrypoints
-- **THEN** `package.json` maps both `"yawps"` and `"win-php"` binaries to `./bin/yawps.js` (with `bin/win-php.js` remaining an identical copy for `win-php.cmd`/`win-php.ps1`)
-- **AND** `yawps.ps1` and `win-php.ps1` invoke `node "$scriptDir\bin\*.js" @args` without explicitly propagating `$LASTEXITCODE`
+- **WHEN** a user runs a removed bare PHP command such as `yawps install 8.3`, `yawps list`, `yawps use 8.3`, or `yawps ext list`
+- **THEN** the CLI prints an error stating bare PHP commands were removed and instructing the user to run `yawps php <command>` (e.g. `yawps php install 8.3`) and exits with code `1`
 
 ### Requirement: Help and Version Commands
 
-Both CLIs SHALL print usage documentation and report `0.1.0` version information.
+The Go CLI SHALL print multi-engine usage documentation (`YAWPS - YAWPS Ain't a Windows PHP-only Switcher`) and report `0.2.0` version information.
 
 #### Scenario: Version Smoke Check
 
-- **WHEN** `yawps.exe --version` or `node bin/yawps.js --version` runs on Windows 10+
-- **THEN** Go prints `YAWPS v0.1.0 (Yet Another Windows PHP Switcher)` (supporting `version`, `--version`, `-v` on exact `args[0]`, and `help`, `--help`, `-h`) and Node Commander prints `0.1.0` (`-V`/`--version`, `--help`/`-h`), both exiting `0`
+- **WHEN** `yawps.exe --version` (`version`, `-v`, `-V`) or `yawps.exe --help` (`help`, `-h`) runs on Windows 10+
+- **THEN** `--version` prints `YAWPS v0.2.0 (YAWPS Ain't a Windows PHP-only Switcher)` and `--help` documents `status`, `php ...`, `composer ...`, `cleanup`, and `gui`, both exiting `0`
 
 ### Requirement: PHP Listing, Remote Catalog, Installation, Switching and Current Commands
 
-The CLI SHALL provide `list` (`ls`), `list-remote` (`available`), `install <version>`, `use <version>`, and `current` commands for querying local/remote runtimes, installing builds, switching the `current` junction, and executing `php -v`.
+The CLI SHALL provide engine-scoped `yawps php list` (`ls`), `yawps php list-remote` (`available`), `yawps php install <version>`, `yawps php use <version>`, `yawps php current`, and `yawps php enable` / `disable` commands.
 
 #### Scenario: Install and Inspect Active PHP Version
 
-- **WHEN** a user runs `yawps install 8.3` followed by `yawps current`
-- **THEN** PHP `8.3` is installed and switched to active, User `PATH` is ensured, and `yawps current` prints the junction path and executes `php -v`
+- **WHEN** a user runs `yawps php install 8.3` followed by `yawps php current`
+- **THEN** PHP `8.3` is installed under `engines/php/versions/`, enabled and switched to active (`engines/php/current`), User `PATH` is ensured, and `yawps php current` prints the junction path and executes `php.exe -v`
 
 #### Scenario: Missing Required Argument Prints Usage
 
-- **WHEN** a user runs `yawps install` or `yawps use` without `<version>`
-- **THEN** Go prints a usage message and exits (`0`) while Node Commander outputs a missing-argument error (`1`)
+- **WHEN** a user runs `yawps php install` or `yawps php use` without `<version>`
+- **THEN** Go prints a usage message to `stderr` and exits with code `1`
 
 #### Scenario: Runtime Parity — Remote Flags, Caps, Auto-Switch and php -v Invocation
 
-- **WHEN** running `list-remote`, `install`, or `current` across Go vs. Node CLIs
-- **THEN** `list-remote` supports `--ts` and `--x86` capped at 15 rows in Go (printing `"Showing top N TS x64 releases"` even with `--x86`), whereas Node supports `--ts` only, hardcodes `x64`, and prints all rows in `cli-table3` with installed status
-- **AND** `install` in Go requires `<version>` at `args[0]`, supports `--ts`/`--x86`, and always switches `current`; Node supports `--ts` and `--use`/`--no-use` (hardcoding `x64`), fixes User `PATH` even with `--no-use`, and switches when `options.use || installed.length === 1`
-- **AND** `current` executes `cur.PhpExe -v` directly in Go, whereas Node spawns `powershell.exe -NoProfile -Command "& \"<CURRENT_LINK>\php.exe\" -v"`
+- **WHEN** running `yawps php list-remote`, `yawps php install`, or `yawps php current` in the Go single runtime
+- **THEN** `list-remote` accepts `--ts`, `--x86`, and optional `--limit N`, prints accurate arch headers (`TS x86` rather than hardcoded `x64`), and displays `[installed]` indicators
+- **AND** `install` accepts `--ts`, `--x86`, and `--no-use` regardless of flag order around `<version>`, ensures User `PATH`, and switches `engines/php/current` unless `--no-use` when another version is already active, while `current` invokes `php.exe -v` directly
 
 ### Requirement: Patch Update, Extension, Environment PATH and Cache Clean Commands
 
-The CLI SHALL provide `update [version]`, `ext [list|enable|disable]`, `env [check|fix|remove]`, and `cache clean [version]` commands.
+The CLI SHALL provide `yawps php update [version]`, `yawps php enable|disable`, `yawps php ext [list|enable|disable]`, `yawps php env [check|fix|remove]`, and `yawps php cache clean [version]` commands.
 
 #### Scenario: Enable and List Extensions via CLI
 
-- **WHEN** a user runs `yawps ext enable curl` and then `yawps ext list`
+- **WHEN** a user runs `yawps php ext enable curl` and then `yawps php ext list`
 - **THEN** `extension=curl` is enabled in active `php.ini` and `curl` is displayed as enabled in the list
 
 #### Scenario: Check Updates via CLI
 
-- **WHEN** a user runs `yawps update` without a version argument
-- **THEN** both runtimes query `CheckUpdates` / `checkUpdates` and display available branch patch updates or an up-to-date confirmation
+- **WHEN** a user runs `yawps php update` without a version argument
+- **THEN** Go queries `CheckUpdates` and displays available branch patch updates or an up-to-date confirmation
 
 #### Scenario: Runtime Parity — update [version], env remove and cache clean [version]
 
-- **WHEN** running `update <version>`, `env`, or `cache clean [version]` in Go vs. Node
-- **THEN** Go `update` ignores `[version]` and only prints available updates (`CheckUpdates`), whereas Node executes `performUpdate(version)` when `[version]` is given
-- **AND** Go `env` defaults bare `yawps env` to `check`/`status` (no-oping on unknown subcommands) and `env remove`/`unlink` removes User `PATH` only, whereas Node requires `check|fix|remove` and unlinks `current` plus User `PATH`
-- **AND** Go `cache clean` ignores `[version]` and deletes all `.zip` archives (no-oping if `clean` is omitted), whereas Node accepts optional `[version]` filtering
+- **WHEN** running `yawps php update <version>`, `yawps php enable|disable`, `yawps php env`, or `yawps php cache clean [version]`
+- **THEN** `php update <version>` performs the side-by-side upgrade, migrates extensions/directives, and switches if active (exiting `1` on failure)
+- **AND** `php disable` / `php enable` toggles PHP User `PATH` and `engines/php/current` without deleting versions, `php env remove` unlinks `current` and strips User `PATH`, and `php cache clean [version]` deletes matching `.zip` archives only
 
 ### Requirement: Destructive Uninstallation and Full Cleanup Commands
 
-The CLI SHALL provide `uninstall <version>` (`remove`) and `cleanup` commands to remove individual PHP versions or decouple and purge YAWPS data.
+The CLI SHALL provide `yawps php uninstall <version>` (`remove`, `rm`) and multi-engine `yawps cleanup` commands with safe non-destructive defaults and explicit purge confirmation flags.
 
 #### Scenario: Go vs Node Cleanup Flag Behavior
 
-- **WHEN** `yawps cleanup` runs without flags in a non-interactive shell
-- **THEN** Go unlinks `current` and removes User `PATH` while preserving installed versions (`purgeAll: false`, requiring `--purge`/`--all` to delete `<baseDir>`)
-- **AND** Node (`cleanup` / `uninstall-self`) purges `<BASE_DIR>` (`purgeAll: true`, requiring `--keep-versions` to preserve) and prompts `y/N` only when `process.stdin.isTTY && !yes && !force`
+- **WHEN** `yawps cleanup` runs without flags vs with `--purge --yes`
+- **THEN** default `yawps cleanup` decouples every registered engine and tool from `HKCU\Environment` and unlinks active junctions while preserving `engines/` and `tools/` (`purgeAll: false`)
+- **AND** `--purge`/`--all` deletes `<baseDir>` recursively after confirmation (or without prompting when `-y`/`--yes`/`--force` or non-TTY)
 
 #### Scenario: Runtime Parity — Uninstall Prompts, Aliases and --no-switch
 
-- **WHEN** running `yawps uninstall <version>` across Go vs. Node
-- **THEN** Go accepts `uninstall`/`remove` and `--clean-cache` with no confirmation prompt and no `--no-switch`
-- **AND** Node also accepts `rm`, `--no-switch`, and `-y`/`--yes`/`--force`, prompting `y/N` in interactive TTYs (skipping prompt in non-TTY pipes)
+- **WHEN** running `yawps php uninstall <version>`
+- **THEN** Go accepts `uninstall`, `remove`, and `rm` along with `--clean-cache`, `--no-switch`, and `-y`/`--yes`/`--force`, prompting in interactive TTYs unless bypassed and exiting `1` on errors
 
 ### Requirement: Composer CLI Subcommands
 
-The CLI SHALL provide `composer` subcommands (`status`, `install`, `update`, `packages`/`list`, `require`/`add`, `remove`, `uninstall`) delegating to the Composer core module.
+The CLI SHALL provide `yawps composer` subcommands (`status`, `install`, `update`, `packages`, `require`, `remove`, `uninstall`) delegating to the Composer tool with full flag support and accurate non-zero exit codes.
 
 #### Scenario: Require Global Composer Package via CLI
 
-- **WHEN** a user runs `yawps composer require laravel/installer`
-- **THEN** the CLI runs `composer global require laravel/installer --no-interaction`, streams output lines to stdout, and prints completion status
+- **WHEN** a user runs `yawps composer require laravel/installer -v ^5.0`
+- **THEN** the CLI runs `composer global require laravel/installer:^5.0 --no-interaction`, streams output lines to stdout, and prints completion status (or exits `1` on failure)
 
 #### Scenario: Unknown CLI Command Feedback
 
-- **WHEN** a user runs an unrecognized command `yawps bogus`
-- **THEN** Go prints `Unknown command: bogus` with `--help` hint (exiting `0`), and Node Commander prints `error: unknown command 'bogus'` (exiting `1`)
+- **WHEN** a user runs an unrecognized command `yawps bogus` or `yawps php bogus`
+- **THEN** Go prints the unknown-command error with `--help` hint to `stderr` and exits with code `1`
 
 #### Scenario: Runtime Parity — Composer Subcommand Aliases, Flags and Exit Codes
 
-- **WHEN** invoking `composer` subcommands across Go vs. Node CLIs
-- **THEN** Go supports bare `composer` -> `status`, `status`/`info`, `packages`/`list`/`pkgs`, `require`/`add <pkg>` (no `-v`), and `uninstall`/`clean-uninstall` (`--purge-packages`/`--all`), printing `Failed: <err>` (`nil` when `res.Success == false && err == nil`) on `require`/`remove` and ignoring `!res.Success` on `install`/`update`
-- **AND** Node supports `require -v, --pkg-version <version>` and detailed `packages` output (constraint, description, `CLI:` binaries), while both CLIs exit `0` when subcommand handlers catch/print errors rather than calling `os.Exit(1)` / `process.exit(1)`
+- **WHEN** invoking `yawps composer` subcommands in the single Go runtime
+- **THEN** Go supports `status`/`info`, `packages`/`list`/`pkgs` (showing constraints and binaries), `require`/`add <pkg> [-v|--pkg-version <ver>]`, `remove`, and `uninstall`/`clean-uninstall` (`--purge-packages`/`--all`), and exits `1` whenever `err != nil` or `res.Success == false`

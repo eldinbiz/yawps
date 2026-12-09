@@ -8,120 +8,114 @@ Discover installed PHP runtimes, atomically switch the active PHP version using 
 
 ### Requirement: Installed and Active PHP Version Discovery
 
-Both runtimes SHALL scan `<baseDir>/versions/*` for `php.exe`, parse version/type/arch metadata (`^php-(\d+\.\d+\.\d+)(?:-(nts|ts))?(?:-(x64|x86))?`), resolve `<baseDir>/current`, and sort installed versions descending by semver.
+The PHP engine SHALL scan `<baseDir>/engines/php/versions/*` for `php.exe`, parse version/type/arch metadata (`^php-(\d+\.\d+\.\d+)(?:-(nts|ts))?(?:-(x64|x86))?`), resolve `<baseDir>/engines/php/current`, and sort installed versions descending by semver.
 
 #### Scenario: Enumerate Multiple Installed Versions With One Active
 
-- **WHEN** `versions/` contains `php-8.2.20-ts-x64` and `php-8.4.1-nts-x64` (each with `php.exe`), and `current` points to `php-8.4.1-nts-x64`
-- **THEN** `GetInstalledVersions` / `getInstalledVersions` returns `php-8.4.1-nts-x64` first (`isActive: true`) followed by `php-8.2.20-ts-x64` (`isActive` falsy)
+- **WHEN** `engines/php/versions/` contains `php-8.2.20-ts-x64` and `php-8.4.1-nts-x64` (each with `php.exe`), and `engines/php/current` points to `php-8.4.1-nts-x64`
+- **THEN** `ListInstalled` returns `php-8.4.1-nts-x64` first (`isActive: true`) followed by `php-8.2.20-ts-x64` (`isActive: false`)
 
 #### Scenario: No Active Junction Present
 
-- **WHEN** `<baseDir>/current` does not exist or cannot be read
-- **THEN** `GetCurrentVersion` / `getCurrentVersion` returns `nil` / `null`
+- **WHEN** `<baseDir>/engines/php/current` does not exist or points to a deleted directory
+- **THEN** `GetCurrent` returns `nil` without failing `ListInstalled`
 
 #### Scenario: Runtime Parity — VersionInfo Fields and Missing Directory Handling
 
-- **WHEN** comparing Go (`pkg/core/environment.go`) and Node (`src/core/environment.js`)
-- **THEN** Go `GetCurrentVersion` uses `os.Lstat`/`os.Readlink` returning all 8 `VersionInfo` fields (`isActive: true`, `phpExe`, `phpIni`) and `GetInstalledVersions` returns `[]VersionInfo{}` if unreadable, defaulting unparsed `type`/`arch` to `nts`/`x64`
-- **AND** Node `getCurrentVersion` uses `fs.existsSync` + `fs.readlinkSync` returning 5 fields (omitting `isActive`, `phpExe`, `phpIni`), and `getInstalledVersions` sets `isActive: null` when no version is active and throws if `VERSIONS_DIR` is missing
+- **WHEN** `GetCurrent` and `ListInstalled` execute in the Go single runtime after Node retirement
+- **THEN** `VersionInfo` populates all canonical fields (`id`, `engineId: "php"`, `path`, `version`, `type`, `arch`, `isActive`, `executablePath`, `configPath`) and `ListInstalled` returns `[]VersionInfo{}` if `engines/php/versions/` is missing or empty
 
 ### Requirement: Atomic Zero-UAC NTFS Directory Junction Switching
 
-When switching versions, the backend SHALL resolve the query against installed versions (newest when empty, exact ID, exact version, then prefix), replace the `<baseDir>/current` NTFS directory junction without UAC elevation, and prepend `<baseDir>/current` to User `PATH` if absent.
+When switching PHP versions, the engine SHALL resolve the query against installed versions (newest when empty, exact ID, exact version, then dotted prefix), auto-enable PHP in `config.json`, replace `<baseDir>/engines/php/current` via NTFS directory junction without UAC elevation, and prepend it to User `PATH`.
 
 #### Scenario: Switch Active Version by Branch or Exact ID
 
-- **WHEN** `SwitchVersion("8.4")` / `switchVersion("php-8.4.1-nts-x64")` is invoked with matching versions installed
-- **THEN** any existing `current` junction is removed, a new NTFS directory junction is created from `<baseDir>/current` to the resolved version folder, and `<baseDir>/current` is added to Windows User `PATH` if missing
+- **WHEN** `Switch("8.4")` or `Switch("php-8.4.1-nts-x64")` is invoked with matching versions installed
+- **THEN** any existing `engines/php/current` junction is removed, a new NTFS directory junction is created from `<baseDir>/engines/php/current` to the resolved version folder, `config.json` records `enabled: true` and `lastActiveId`, and `<baseDir>/engines/php/current` is added to Windows User `PATH`
 
 #### Scenario: Switch Fails When No Versions Installed or Query Unmatched
 
 - **WHEN** zero versions are installed or the query matches no installed version
-- **THEN** the switch fails with an error message without altering `<baseDir>/current`
+- **THEN** the switch fails with `"no PHP versions installed yet. Install one using: yawps php install <version>"` or `"PHP version '<query>' is not installed"` without altering `<baseDir>/engines/php/current`
 
 #### Scenario: Runtime Parity — Junction Creation and Removal Commands
 
-- **WHEN** replacing `<baseDir>/current` during a version switch
-- **THEN** Go executes `cmd.exe /c rmdir <curLink>` + `os.Remove` followed by `cmd.exe /c mklink /J <curLink> <target.Path>`
-- **AND** Node checks `fs.existsSync(CURRENT_LINK)` then unlinks via `fs.unlinkSync` (falling back to `fs.rmdirSync`) and calls `fs.symlinkSync(target.path, CURRENT_LINK, 'junction')`
+- **WHEN** replacing `<baseDir>/engines/php/current` in the Go single runtime
+- **THEN** `pkg/platform/junction.go` executes `cmd.exe /c rmdir <curLink>` + `os.Remove` (ignoring not-exist) followed by `cmd.exe /c mklink /J <curLink> <target.Path>` without invoking Node `fs.symlinkSync`
 
 ### Requirement: Windows User PATH Inspection and Registry Mutation
 
-The backend SHALL inspect `HKCU\Environment\Path` and active `PATH` `php.exe` precedence (`isInUserPath`, `activePhpLocations`, `isPrimary`), deduplicate and prepend or remove target directories in `HKCU\Environment\Path`, and broadcast `WM_SETTINGCHANGE` (`"Environment"`).
+The PHP engine SHALL inspect `HKCU\Environment\Path` and effective `PATH` `php.exe` precedence (reading fresh User+Machine registry `PATH` alongside process `PATH`, returning non-nil `activeLocations`, `isInUserPath`, `isPrimary`), deduplicate and prepend target directories, and broadcast `WM_SETTINGCHANGE`.
 
 #### Scenario: External PHP Precedence Detected Over YAWPS
 
-- **WHEN** `C:\xampp\php\php.exe` appears ahead of `<baseDir>\current` in `PATH`
-- **THEN** `CheckPathStatus` / `checkPathStatus` lists `C:\xampp\php\php.exe` first in `activePhpLocations` and reports `isPrimary: false`
+- **WHEN** `C:\xampp\php\php.exe` appears ahead of `<baseDir>\engines\php\current` in `PATH`
+- **THEN** `CheckPathStatus` lists `C:\xampp\php\php.exe` first in `activeLocations` and reports `isPrimary: false`, using exact clean-directory equality so sibling directories like `...\current-backup` are not misclassified
 
 #### Scenario: Prepend Current Junction to User PATH
 
-- **WHEN** `AddToUserPath` / `addToUserPath` runs while `<baseDir>\current` is absent or buried later in `HKCU\Environment\Path`
-- **THEN** `<baseDir>\current` is deduplicated and prepended to the start of `HKCU\Environment\Path` and `WM_SETTINGCHANGE` is broadcast
+- **WHEN** `EngineFixPath("php")` runs while `<baseDir>\engines\php\current` is absent or buried later in `HKCU\Environment\Path`
+- **THEN** `<baseDir>\engines\php\current` is deduplicated and prepended while preserving `REG_EXPAND_SZ` if present, `WM_SETTINGCHANGE` is broadcast, and `PathStatus.activeLocations` serializes as `[]` when empty
 
 #### Scenario: Runtime Parity — Registry API vs PowerShell and Nil Slice Risk
 
-- **WHEN** inspecting or mutating User `PATH` across runtimes
-- **THEN** Go reads/writes `HKCU\Environment\Path` via `golang.org/x/sys/windows/registry` (`SetStringValue` writes `REG_SZ`, discards `GetStringValue` errors, broadcasts `user32.dll!SendMessageTimeoutW`), scans `os.Getenv("PATH")`, and leaves `PathStatus.ActivePhpLocations` as `nil` (`null`) when empty in `FixPath`/`RemovePath`/`SwitchVersion` (normalized only in `App.GetState()`)
-- **AND** Node invokes `powershell.exe` `[Environment]::GetEnvironmentVariable` / `SetEnvironmentVariable('Path', ..., 'User')` (escaping backslashes with `\\`) and `where.exe php`, always returning an array for `activePhpLocations`
+- **WHEN** inspecting or mutating User `PATH` in the Go single runtime after retiring PowerShell-based Node code
+- **THEN** `pkg/platform/env.go` checks registry read errors before writing, preserves `REG_EXPAND_SZ`, scans fresh HKCU+HKLM+process `PATH`, and guarantees non-nil `ActiveLocations` (`[]string{}`) and `EnvVars` (`[]EnvVarEntry{}`) across every RPC (`GetWorkspaceState`, `EngineGetState`, `EngineSwitch`, `EngineFixPath`, `EngineRemovePath`)
 
 ### Requirement: Environment PATH Removal Parity
 
-Removing the YAWPS environment entry via `RemovePath` or `env remove` SHALL remove `<baseDir>\current` from Windows User `PATH`.
+Removing PHP from the environment (`EngineRemovePath("php")` or `yawps php env remove`) SHALL remove `<baseDir>\engines\php\current` from Windows User `PATH` and unlink `<baseDir>/engines/php/current`, propagating errors cleanly.
 
 #### Scenario: Remove YAWPS From User PATH
 
-- **WHEN** the user triggers `RemovePath` or `yawps env remove`
-- **THEN** `<baseDir>\current` is stripped from `HKCU\Environment\Path`
+- **WHEN** the user triggers `EngineRemovePath("php")` or `yawps php env remove`
+- **THEN** `<baseDir>\engines\php\current` is stripped from `HKCU\Environment\Path` and `WM_SETTINGCHANGE` is broadcast
 
 #### Scenario: Runtime Parity — Junction Unlinking on Path Removal
 
-- **WHEN** `RemovePath` / `env remove` completes in Go vs. Node
-- **THEN** Go (`app.go:199-202`, `pkg/cli/cli.go:319-325`) calls `core.RemoveFromUserPath()` only, leaving `<baseDir>\current` intact (and `App.RemovePath()` swallows any error)
-- **AND** Node (`src/core/uninstaller.js:161-175`) calls `removeEnvironmentPath()`, unlinking `<baseDir>\current` and removing `<baseDir>\current` from User `PATH`
+- **WHEN** `EngineRemovePath("php")` or `yawps php env remove` executes in Go
+- **THEN** Go unlinks `<baseDir>/engines/php/current` AND removes `<baseDir>\engines\php\current` from User `PATH`, propagating any registry or junction error instead of returning silently
 
 ### Requirement: PHP Version Uninstallation With Active Fallback
 
-Uninstalling an installed PHP version SHALL delete `<baseDir>/versions/<id>`, optionally clean matching `.zip` archives from `downloads/`, and switch `current` to another installed version (or unlink `current` if none remain) when the target was active.
+Uninstalling a PHP version SHALL delete `<baseDir>/engines/php/versions/<id>`, optionally clean matching `.zip` archives from `engines/php/downloads/`, and when the target was active, switch `current` to the highest remaining version (when `autoSwitch` is `true`) or unlink `current`.
 
 #### Scenario: Uninstall Active Version When Another Version Exists
 
-- **WHEN** the active version is uninstalled while at least one other PHP version remains installed
-- **THEN** `current` is switched to the highest remaining version, the target folder is removed, and `UninstallResult` reports `wasActive: true` with `switchedTo` populated
+- **WHEN** the active version is uninstalled with `autoSwitch: true` while at least one other PHP version remains installed
+- **THEN** `engines/php/current` is switched to the highest remaining version, `lastActiveId` updates in `config.json`, the target folder is removed, and `UninstallResult` reports `wasActive: true` with `switchedTo` populated
 
 #### Scenario: Uninstall Sole Remaining Active Version
 
 - **WHEN** the only installed PHP version is uninstalled
-- **THEN** the `current` junction is unlinked, the version directory is deleted, and `GetCurrentVersion` / `getCurrentVersion` returns `nil` / `null`
+- **THEN** the `engines/php/current` junction is unlinked, `lastActiveId` is cleared, the version directory is deleted, and `GetCurrent` returns `nil`
 
 #### Scenario: Uninstall With Clean Cache Enabled
 
-- **WHEN** `UninstallVersion` / `uninstallVersion` is called with `cleanCache: true`
-- **THEN** matching `.zip` files in `<downloadsDir>` are deleted and returned in `deletedCacheFiles`
+- **WHEN** `Uninstall` is called with `cleanCache: true`
+- **THEN** matching `.zip` files in `<baseDir>/engines/php/downloads/` are deleted and returned in `deletedCacheFiles`
 
 #### Scenario: Runtime Parity — Target Matching and autoSwitch Flag
 
-- **WHEN** resolving and uninstalling a version across runtimes
-- **THEN** Go matches exact `ID` or `Version` (no branch prefix fallback) and always attempts to switch to the next highest remaining version
-- **AND** Node matches ID, exact version, or branch prefix, unlinks `current` first, and skips fallback switching when `options.autoSwitch === false`
+- **WHEN** resolving and uninstalling a PHP version in the Go single runtime
+- **THEN** Go matches case-insensitive `ID`, exact `Version`, or branch prefix, honors `autoSwitch` (defaulting `true`, skipping switch on `--no-switch`), and propagates any fallback switch error
 
 ### Requirement: Full Environment Cleanup
 
-`FullCleanup` / `fullCleanup` SHALL unlink `<baseDir>/current`, remove `<baseDir>/current` from Windows User `PATH`, and delete the entire `<baseDir>` tree when `purgeAll` is `true`.
+`FullCleanup` SHALL decouple all registered engines and companion tools from `HKCU\Environment` (including `Path`, named user env vars, and active junctions, plus any leftover legacy `.yawps/current` or `.yawps/bin` entries), and delete `<baseDir>` when `purgeAll` is `true`.
 
 #### Scenario: Full Cleanup Preserving Installed Versions
 
-- **WHEN** `FullCleanup({ purgeAll: false })` / `fullCleanup({ purgeAll: false })` is executed
-- **THEN** `<baseDir>/current` is removed and unlinked from User `PATH`, while `<baseDir>/versions/` and `<baseDir>/downloads/` remain intact (`baseDirDeleted: false`)
+- **WHEN** `FullCleanup({ purgeAll: false })` is executed
+- **THEN** all engine junctions and User `PATH`/env entries are removed while `<baseDir>/engines/` and `<baseDir>/tools/` remain intact (`baseDirDeleted: false`)
 
 #### Scenario: Full Cleanup Purging All Data
 
-- **WHEN** `FullCleanup({ purgeAll: true })` / `fullCleanup({ purgeAll: true })` is executed
-- **THEN** the junction is unlinked, User `PATH` is cleaned, and `<baseDir>` is recursively deleted (`baseDirDeleted: true`)
+- **WHEN** `FullCleanup({ purgeAll: true })` is executed
+- **THEN** all junctions and `HKCU\Environment` entries are removed and `<baseDir>` is recursively deleted (`baseDirDeleted: true`)
 
 #### Scenario: Runtime Parity — CleanupResult Schema and Error Handling
 
-- **WHEN** `FullCleanup` / `fullCleanup` finishes
-- **THEN** Go swallows unlink/PATH errors and returns `{ baseDirDeleted, pathRemoved: true, junctionRemoved: true }`
-- **AND** Node throws if `fs.rmSync(BASE_DIR, ...)` fails and returns `{ success: true, pathRemoved: true, baseDirDeleted }`
+- **WHEN** `FullCleanup` completes in the Go single runtime
+- **THEN** Go sets `PathRemoved`, `JunctionRemoved`, `EnvVarsRemoved`, and `BaseDirDeleted` accurately from actual operation results and propagates errors if cleanup steps fail
