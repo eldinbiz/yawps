@@ -43,7 +43,7 @@
 
 - [x] 9.1 Update `README.md` (documenting `YAWPS - YAWPS Ain't a Windows PHP-only Switcher`, Go/Wails-only builds with Go `1.27.0`, `YAWPS_HOME` / `.win-php` storage under `engines/` + `tools/`, and strict `yawps status` / `yawps php ...` / `yawps composer ...` CLI) and update `TODO.md` marking resolved `0.2.0` Go/Wails single-runtime and retired Electron items; verify links and command examples against `pkg/cli/`.
 - [x] 9.2 Run full Linux cross-checks (`GOOS=windows GOARCH=amd64 go vet ./...`, `GOOS=windows GOARCH=amd64 go test ./...`, host `go test ./...`, `node --check src/gui/renderer/bridge.js src/gui/renderer/app.js`, `node --test test/renderer.test.js`, `openspec validate rearchitect-multi-engine-workspace --strict`) and verify zero remaining references to retired Node/Electron files.
-- [ ] 9.3 Run Windows build, CLI, migration, and GUI smoke checks on Windows 10/11 (`build.cmd`, `yawps.exe --version`, `yawps.exe status`, `yawps.exe php list`, legacy `.yawps` migration smoke test, and visual GUI check across Light/Dark modes, Global Top Bar, PHP Engine Header + 5 sub-tabs, Enable/Disable toggle, Composer Tool page, and `900x640` / `1100x780` bounds).
+- [x] 9.3 Run Windows build, CLI, migration, and GUI smoke checks on Windows 10/11 (`build.cmd`, `yawps.exe --version`, `yawps.exe status`, `yawps.exe php list`, legacy `.yawps` migration smoke test, and visual GUI check across Light/Dark modes, Global Top Bar, PHP Engine Header + 5 sub-tabs, Enable/Disable toggle, Composer Tool page, and `900x640` / `1100x780` bounds).
 
 ## Workflow follow-up
 
