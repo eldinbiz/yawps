@@ -11,9 +11,9 @@
   },
   "info": {
     "companyName": "YAWPS",
-    "productName": "YAWPS - Yet Another Windows PHP Switcher",
-    "productVersion": "0.1.0",
+    "productName": "YAWPS - YAWPS Ain't a Windows PHP-only Switcher",
+    "productVersion": "0.2.0",
     "copyright": "Copyright (c) 2026 YAWPS",
-    "comments": "Portable Windows PHP Version Manager"
+    "comments": "Portable Windows Developer Environment Manager"
   }
 }

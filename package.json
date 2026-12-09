@@ -1,73 +1,22 @@
 {
   "name": "yawps",
-  "version": "0.1.0",
-  "description": "YAWPS - Yet Another Windows PHP Switcher",
-  "main": "src/gui/main.js",
-  "bin": {
-    "yawps": "./bin/yawps.js",
-    "win-php": "./bin/yawps.js"
-  },
+  "version": "0.2.0",
+  "description": "YAWPS - YAWPS Ain't a Windows PHP-only Switcher",
   "scripts": {
-    "start": "electron src/gui/main.js",
-    "gui": "electron src/gui/main.js",
-    "cli": "node bin/yawps.js",
+    "test": "node --test test/renderer.test.js",
     "build:wails": "build.cmd",
     "build:wails:upx": "build.cmd -upx",
-    "dist:wails": "build.cmd -upx",
-    "pack": "electron-builder --dir",
-    "dist": "electron-builder --win portable",
-    "dist:nsis": "electron-builder --win nsis"
+    "dist:wails": "build.cmd -upx"
   },
   "keywords": [
-    "php",
     "windows",
-    "switcher",
-    "manager",
-    "downloader",
-    "installer",
+    "developer-environment",
+    "php",
+    "portable",
     "version-manager",
+    "zero-uac",
     "yawps"
   ],
   "author": "",
-  "license": "MIT",
-  "build": {
-    "appId": "com.yawps.switcher",
-    "productName": "YAWPS",
-    "directories": {
-      "output": "dist"
-    },
-    "win": {
-      "icon": "build/windows/icon.ico",
-      "target": [
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
-        }
-      ]
-    },
-    "files": [
-      "src/**/*",
-      "bin/**/*",
-      "package.json"
-    ],
-    "portable": {
-      "artifactName": "${productName}-${version}-portable.exe"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "include": "build/installer.nsh"
-    }
-  },
-  "devDependencies": {
-    "electron": "^45.0.0",
-    "electron-builder": "^26.18.0"
-  },
-  "dependencies": {
-    "cli-table3": "^0.6.5",
-    "commander": "^15.0.0",
-    "picocolors": "^1.1.1"
-  }
+  "license": "MIT"
 }
