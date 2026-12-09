@@ -1,72 +1,148 @@
-# YAWPS - Yet Another Windows PHP Switcher
+# YAWPS — YAWPS Ain't a Windows PHP-only Switcher
 
-A fast, lightweight, and portable Windows desktop application and CLI tool to download, manage, and switch between multiple PHP versions with zero UAC elevation.
+**Version `0.2.0`** · **Portable · Zero-UAC · Go/Wails Single Executable**
 
----
+YAWPS is a portable, zero-UAC developer workstation manager for **Windows 10 and Windows 11 (x64)**. Re-architected around a multi-engine registry (`ENGINES` and `TOOLS`), YAWPS lets developers switch active runtimes, enable or disable engines on their workstation without deleting installed toolchains, tune configurations graphically, and operate entirely from a standalone GUI or CLI without Administrator rights.
 
-## ⚡ Main Capabilities
-
-- **Automatic Download & Setup**: Downloads official precompiled Windows binaries (PHP 7.4 through PHP 8.5+) directly from [windows.php.net](https://windows.php.net/downloads/releases/) with SHA256 checksum verification.
-- **Instant Version Switching**: Switches active PHP versions atomically using NTFS directory junctions (`%USERPROFILE%\.yawps\current`) with no restart or administrator rights needed.
-- **Extension & Directive Management**: Easily toggle common extensions (`curl`, `mbstring`, `openssl`, `xdebug`, `opcache`, etc.) and adjust `php.ini` directives graphically or via CLI.
-- **Composer Dependency Manager**: Check if Composer is installed and up to date, 1-click install/update official Composer, graphically manage globally installed PHP packages (Laravel Installer, Pest, PHPStan, PHPUnit, Rector, etc.), and cleanly uninstall with cache and PATH purging.
-- **Dual Interface**: Run as a modern Windows 11 Fluent desktop app or as a command-line tool in Git Bash / CMD / PowerShell.
-- **One-Click Patch Updates**: Detect and upgrade installed versions to newer official patch releases while preserving custom configuration.
+> **Milestone 1 (`0.2.0`)**: Migrates to a single **Go/Wails** runtime (`yawps.exe`), retiring the legacy Node.js/Electron backend while keeping full support for **PHP** (`ENGINES`) and **Composer** (`TOOLS`) and establishing the registry architecture for additional engines (`go`, `java`, `python`, etc.).
 
 ---
 
-## 📋 Requirements to Run
+## Features
 
-- **Operating System**: Windows 10 or Windows 11 (64-bit)
-- **Runtime**: Microsoft Edge WebView2 (included by default on Windows 10 & 11)
-- **Shell**: Git Bash *(optional, recommended for development and portable builds)*, Command Prompt (CMD), or PowerShell
-- **Permissions**: Standard user permissions (**no** UAC elevation or Administrator rights required)
-
----
-
-## 🛠️ How to Compile to Executable
-
-### Method 1: Portable Build (Zero UAC & No Installation Required — Recommended)
-
-Ideal for developer workstations with restricted permissions where installing software or running PowerShell scripts is blocked:
-
-1. **Extract Portable Go**:
-   - Download the official 64-bit Windows Go `.zip` archive from [go.dev/dl](https://go.dev/dl/) (e.g. `go1.22.x.windows-amd64.zip` or newer).
-   - Extract the contents into the `.tools/go/` folder so that `.tools/go/bin/go.exe` (or `.tools/go/go/bin/go.exe`) is present.
-
-2. **Run the Portable Build Script**:
-   - **Git Bash** *(Primary)*:
-     ```bash
-     ./build.sh
-     ```
-   - **Command Prompt (CMD)** *(Fallback)*:
-     ```cmd
-     build.cmd
-     ```
-   - *Optional UPX compression:*
-     ```bash
-     ./build.sh -upx
-     ```
-
-> [!NOTE]
-> If `.tools/wails/` does not already contain `wails.exe`, the build script will automatically use your portable Go to compile the Wails CLI directly into `.tools/wails/bin/wails.exe` with zero admin privileges. You can also manually drop a pre-compiled `wails.exe` into that folder.
+- **Workspace Multi-Engine Architecture**:
+  - **Global `68px` Top Bar**: Displays workspace-wide health (`WorkspaceHealth`), Light/Dark theme toggle (persisted in `localStorage` with `prefers-color-scheme` fallback), and manual workspace refresh.
+  - **Split `250px` Sidebar (`ENGINES` / `TOOLS`)**: Dynamically lists configured engines (`PHP`) and tools (`Composer`) with live version/enable status badges.
+  - **Workstation Enable / Disable Switch**: Toggle an engine off (`yawps php disable` or Engine Header switch) to unlink its `current` junction and clean User `PATH` while preserving all installed versions for instant re-enable.
+- **PHP Engine (`ENGINES -> PHP`)**:
+  - **Installed Versions**: Instant switching via NTFS directory junction (`engines\php\current`), branch patch update alerts, `php.ini` patch migration, and uninstall with optional cache cleanup.
+  - **Download & Install**: Browse official `windows.php.net` releases filtered by **NTS / TS**, **x64 / x86**, and **branch**, verified with SHA-256 checksums and `.part` atomic staging.
+  - **Extensions Manager**: Toggle standard and Zend extensions (`opcache`, `xdebug`, plus `enableCommonWebExtensions` Web Stack bootstrap) safely in `php.ini`.
+  - **PHP Settings**: Edit canonical `php.ini` directives (`memory_limit`, `upload_max_filesize`, `post_max_size`, `max_execution_time`, `display_errors`, `opcache.enable`, `date.timezone` with custom timezone preservation).
+  - **Environment & PATH**: Inspect Windows 10/11 compatibility, NTFS junction targets, `php.exe` precedence across User/System `PATH`, and configure/remove User `PATH` entries with zero UAC elevation.
+- **Composer Tool (`TOOLS -> Composer`)**:
+  - **PHP Engine Dependency Gate**: Automatically detects whether PHP is active and enabled before running installs, updates, or global package commands.
+  - **Global Package Manager**: Install/update Composer (`tools\composer\bin`), toggle `%COMPOSER_HOME%\vendor\bin` in `PATH`, inspect packages from `composer.json`/`composer.lock`, require/update/remove packages with live console log streaming, and open Packagist pages in your system browser.
 
 ---
 
-### Method 2: Global System Build (If Go & Wails are installed)
+## System Requirements
 
-If Go and Wails CLI are already installed globally on your machine:
+- **OS**: Windows 10 or Windows 11 (x64)
+- **GUI Runtime**: Microsoft Edge WebView2 Runtime (built into Windows 11 and modern Windows 10)
+- **Permissions**: Standard non-admin user account (Zero UAC — uses HKCU User Registry and NTFS Directory Junctions)
+
+---
+
+## Portable Storage & Legacy Migration
+
+YAWPS resolves its workspace directory with the following precedence:
+
+1. `YAWPS_HOME` environment variable
+2. `WIN_PHP_HOME` legacy environment variable (if set)
+3. `%USERPROFILE%\.win-php` (only if an existing legacy directory is present and `.yawps` is not set)
+4. `%USERPROFILE%\.yawps` (default)
+
+Directory layout (`v0.2.0`):
+
+```text
+%USERPROFILE%\.yawps\
+├── config.json                  # Schema v2 engine enable/active metadata
+├── engines\
+│   └── php\
+│       ├── current\             # NTFS Directory Junction -> active PHP version
+│       ├── versions\            # Installed PHP builds (e.g. php-8.4.5-nts-x64)
+│       └── downloads\           # Cached release ZIPs
+└── tools\
+    └── composer\
+        └── bin\                 # composer.phar, composer.bat, POSIX composer shim
+```
+
+### Automatic `0.1.0` -> `0.2.0` Migration
+
+On first startup, if legacy flat directories (`versions/`, `current`, `downloads/`, `bin/composer*`) exist alongside no `engines/php/versions/`, YAWPS automatically moves them into `engines/php/` and `tools/composer/bin/`, updates HKCU User `PATH` from `<baseDir>\current` to `<baseDir>\engines\php\current`, and updates the active junction target. If a running PHP process locks a directory on Windows, YAWPS aborts without losing files and surfaces a **Migration Blocked** banner with one-click **Retry Migration**.
+
+---
+
+## CLI Usage
+
+Running `yawps.exe` with no arguments (or `yawps gui`) launches the Desktop GUI. Running from a terminal attaches console streams cleanly and propagates exit code `1` on errors.
+
+> **Breaking Change (`0.2.0`)**: Legacy bare PHP commands (`yawps list`, `yawps install`, `yawps use`, etc.) were removed in favor of explicit domain-scoped commands (`yawps php <cmd>`). Running a legacy verb prints guidance and exits with code `1`.
+
+```text
+Workspace Commands:
+  yawps status                                    Show status across all engines & tools
+  yawps cleanup [--purge] [-y]                    Decouple PATH/junctions (and optionally purge data)
+  yawps gui, ui                                   Launch the Desktop Window GUI
+  yawps version, --version                        Show version information
+  help, --help                                    Show this help message
+
+PHP Engine Commands:
+  yawps php list, ls                              List installed PHP versions
+  yawps php list-remote [--ts] [--x86] [--limit N] List official releases from windows.php.net
+  yawps php install <version> [--ts] [--x86] [--no-use]  Install and configure a PHP version
+  yawps php use <version>                         Switch active PHP version
+  yawps php current                               Show active PHP version and run php -v
+  yawps php update [version]                      Check or install branch patch updates
+  yawps php enable | disable                      Enable or disable PHP on workstation PATH/junction
+  yawps php ext [list|enable|disable] <ext> [ver] Manage PHP extensions in php.ini
+  yawps php env [check|fix|remove]                Inspect or mutate PHP User PATH & junction
+  yawps php cache clean [version]                 Clean cached PHP zip archives
+  yawps php uninstall <version> [--clean-cache] [--no-switch] [-y]  Uninstall a PHP version
+
+Composer Tool Commands:
+  composer status                                 Inspect Composer and active PHP dependency
+  composer install                                Download & configure Composer (requires active PHP)
+  composer update                                 Update Composer to latest release
+  composer packages                               List globally installed PHP packages
+  composer require <pkg> [-v <ver>]               Install a global PHP package
+  composer remove <pkg...>                        Remove globally installed PHP package(s)
+  composer uninstall [--purge-packages]           Cleanly uninstall Composer
+```
+
+*(Invoke Composer commands as `yawps composer <subcommand>`).*
+
+---
+
+## Building from Source (Portable / Zero-UAC)
+
+YAWPS compiles to a single standalone executable (`dist/yawps.exe`) via **Go `1.27.0+`** and **Wails `v2.17.0`**.
+
+### Portable Toolchain Setup
+
+Place a portable Windows zip archive of Go `1.27.0+` inside `.tools/go/` (no system installer required). Wails `v2.17.0` is automatically compiled into `.tools/wails/` on first build:
+
+- **Windows CMD / PowerShell**:
+  ```cmd
+  build.cmd
+  REM or via npm script:
+  npm run build:wails
+  npm run build:wails:upx
+  ```
+- **Git Bash / MSYS2 / Linux shell**:
+  ```bash
+  ./build.sh
+  ```
+
+Outputs are placed at `dist/yawps.exe`.
+
+---
+
+## Running Automated Tests
+
+All unit tests run natively with zero third-party npm dependencies:
 
 ```bash
-# Compile using Wails CLI
-wails build
+# Go backend & CLI tests (race detector enabled)
+go test -race ./...
 
-# Or compile via npm script
-npm run build:wails
-```
+# Windows cross-compilation & static vet (from Linux or Windows)
+GOOS=windows GOARCH=amd64 go vet ./...
+GOOS=windows GOARCH=amd64 go build ./...
 
-The resulting standalone executable will be generated at:
-```
-dist\yawps.exe
-(also at build\bin\yawps.exe)
+# Frontend JS syntax checks & DOM/state unit tests (Node.js 22+)
+node --check src/gui/renderer/bridge.js
+node --check src/gui/renderer/app.js
+npm test
 ```

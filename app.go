@@ -2,102 +2,147 @@ package main
 
 import (
 	"context"
-	"os/exec"
+	"fmt"
+	"net/url"
 	"strings"
-	"yawps/pkg/core"
+
+	"yawps/pkg/engines/php"
+	"yawps/pkg/platform"
+	rt "yawps/pkg/runtime"
+	"yawps/pkg/tools/composer"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// App struct
+// App exposes YAWPS multi-engine and tool RPC bindings to the embedded Wails frontend.
 type App struct {
-	ctx context.Context
+	ctx      context.Context
+	reg      *rt.Registry
+	phpEng   *php.Engine
+	compTool *composer.Tool
 }
 
-// NewApp creates a new App application struct
-func NewApp() *App {
-	return &App{}
+func NewApp(reg *rt.Registry, phpEng *php.Engine, compTool *composer.Tool) *App {
+	return &App{
+		reg:      reg,
+		phpEng:   phpEng,
+		compTool: compTool,
+	}
 }
 
-// startup is called when the app starts. The context is saved
-// so we can call the runtime methods
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 }
 
-type StateResult struct {
-	Current     *core.VersionInfo       `json:"current"`
-	Installed   []core.VersionInfo      `json:"installed"`
-	PathStatus  core.PathStatus         `json:"pathStatus"`
-	OsInfo      core.WindowsVersionInfo `json:"osInfo"`
-	CurrentLink string                  `json:"currentLink"`
+func (a *App) emitProgress(channel, entityKey, entityID string, p platform.ProgressInfo) {
+	if a.ctx == nil {
+		return
+	}
+	payload := map[string]interface{}{
+		entityKey:       entityID,
+		"stage":         p.Stage,
+		"percent":       p.Percent,
+		"message":       p.Message,
+		"receivedBytes": p.ReceivedBytes,
+		"totalBytes":    p.TotalBytes,
+	}
+	runtime.EventsEmit(a.ctx, channel, payload)
 }
 
-type SwitchResult struct {
-	Success    bool              `json:"success"`
-	Target     *core.VersionInfo `json:"target"`
-	Current    *core.VersionInfo `json:"current"`
-	PathStatus core.PathStatus   `json:"pathStatus"`
+func (a *App) emitToolLog(toolID, line string) {
+	if a.ctx == nil {
+		return
+	}
+	runtime.EventsEmit(a.ctx, "tool-log", map[string]interface{}{
+		"toolId": toolID,
+		"text":   line,
+	})
 }
 
-func (a *App) GetState() StateResult {
-	installed := core.GetInstalledVersions()
-	if installed == nil {
-		installed = []core.VersionInfo{}
-	}
-	pathStatus := core.CheckPathStatus()
-	if pathStatus.ActivePhpLocations == nil {
-		pathStatus.ActivePhpLocations = []string{}
-	}
-	return StateResult{
-		Current:     core.GetCurrentVersion(),
-		Installed:   installed,
-		PathStatus:  pathStatus,
-		OsInfo:      core.GetWindowsVersionInfo(),
-		CurrentLink: core.GetCurrentLink(),
-	}
+// Workspace & Generic RPCs
+
+func (a *App) GetWorkspaceState() rt.WorkspaceState {
+	return a.reg.GetWorkspaceState()
 }
 
-func (a *App) FetchRemoteReleases() ([]core.ReleaseInfo, error) {
-	releases, err := core.FetchRemoteReleases()
+func (a *App) RetryLegacyMigration() (platform.MigrationStatus, error) {
+	status := a.reg.RetryMigration()
+	return status, nil
+}
+
+func (a *App) OpenFolder(targetPath string) (bool, error) {
+	if strings.TrimSpace(targetPath) == "" {
+		targetPath = a.reg.Paths().BaseDir
+	}
+	if err := openFolderNative(targetPath); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (a *App) OpenExternalURL(rawURL string) (bool, error) {
+	trimmed := strings.TrimSpace(rawURL)
+	parsed, err := url.Parse(trimmed)
 	if err != nil {
-		return []core.ReleaseInfo{}, err
+		return false, fmt.Errorf("invalid URL: %w", err)
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	if (scheme != "http" && scheme != "https") || parsed.Host == "" {
+		return false, fmt.Errorf("unsupported URL scheme: only http and https links are allowed")
+	}
+	if a.ctx != nil {
+		runtime.BrowserOpenURL(a.ctx, parsed.String())
+	}
+	return true, nil
+}
+
+func (a *App) FullCleanup(payload map[string]interface{}) (rt.CleanupResult, error) {
+	purgeAll := getBool(payload, "purgeAll", false)
+	return a.reg.FullCleanup(purgeAll)
+}
+
+// Generic Engine RPCs
+
+func (a *App) EngineGetState(engineID string) (*rt.EngineState, error) {
+	return a.reg.GetEngineState(engineID)
+}
+
+func (a *App) EngineFetchReleases(engineID string) ([]rt.ReleaseInfo, error) {
+	eng, err := a.reg.GetEngine(engineID)
+	if err != nil {
+		return []rt.ReleaseInfo{}, err
+	}
+	releases, err := eng.FetchRemote()
+	if err != nil {
+		return []rt.ReleaseInfo{}, err
 	}
 	if releases == nil {
-		return []core.ReleaseInfo{}, nil
+		return []rt.ReleaseInfo{}, nil
 	}
 	return releases, nil
 }
 
-func (a *App) SwitchVersion(versionId string) (SwitchResult, error) {
-	target, err := core.SwitchVersion(versionId)
+func (a *App) EngineInstall(engineID string, options map[string]interface{}) (*rt.InstallResult, error) {
+	eng, err := a.reg.GetEngine(engineID)
 	if err != nil {
-		return SwitchResult{Success: false}, err
-	}
-	return SwitchResult{
-		Success:    true,
-		Target:     target,
-		Current:    core.GetCurrentVersion(),
-		PathStatus: core.CheckPathStatus(),
-	}, nil
-}
-
-func (a *App) InstallVersion(options map[string]interface{}) (*core.InstallResult, error) {
-	onProgress := func(p core.ProgressInfo) {
-		if a.ctx != nil {
-			runtime.EventsEmit(a.ctx, "install-progress", map[string]interface{}{
-				"stage":         p.Stage,
-				"percent":       p.Percent,
-				"message":       p.Message,
-				"receivedBytes": p.ReceivedBytes,
-				"totalBytes":    p.TotalBytes,
-			})
-		}
+		return nil, err
 	}
 
-	// Check if release object is provided
+	opts := rt.InstallOptions{
+		Query:      getString(options, "query"),
+		Type:       getString(options, "type"),
+		Arch:       getString(options, "arch"),
+		AutoSwitch: getBool(options, "autoSwitch", false),
+	}
+	if opts.Type == "" {
+		opts.Type = "nts"
+	}
+	if opts.Arch == "" {
+		opts.Arch = "x64"
+	}
+
 	if relRaw, ok := options["release"].(map[string]interface{}); ok && relRaw != nil {
-		rel := &core.ReleaseInfo{
+		opts.Release = &rt.ReleaseInfo{
 			ID:         getString(relRaw, "id"),
 			Branch:     getString(relRaw, "branch"),
 			Version:    getString(relRaw, "version"),
@@ -110,222 +155,218 @@ func (a *App) InstallVersion(options map[string]interface{}) (*core.InstallResul
 			SHA256:     getString(relRaw, "sha256"),
 			Size:       getString(relRaw, "size"),
 		}
-		return core.InstallRelease(rel, onProgress)
 	}
 
-	query := getString(options, "query")
-	relType := getString(options, "type")
-	if relType == "" {
-		relType = "nts"
-	}
-	arch := getString(options, "arch")
-	if arch == "" {
-		arch = "x64"
-	}
-
-	return core.InstallVersion(query, relType, arch, onProgress)
+	return eng.Install(opts, func(p platform.ProgressInfo) {
+		a.emitProgress("install-progress", "engineId", eng.ID(), p)
+	})
 }
 
-func (a *App) CheckUpdates() []core.UpdateItem {
-	updates, err := core.CheckUpdates()
-	if err != nil || updates == nil {
-		return []core.UpdateItem{}
+func (a *App) EngineSwitch(engineID, versionID string) (rt.SwitchResult, error) {
+	eng, err := a.reg.GetEngine(engineID)
+	if err != nil {
+		return rt.SwitchResult{Success: false, PathStatus: rt.NormalizePathStatus(rt.PathStatus{})}, err
 	}
-	return updates
+	target, err := eng.Switch(versionID)
+	if err != nil {
+		return rt.SwitchResult{Success: false, PathStatus: rt.NormalizePathStatus(eng.GetPathStatus())}, err
+	}
+	return rt.SwitchResult{
+		Success:    true,
+		Target:     target,
+		Current:    eng.GetCurrent(),
+		PathStatus: rt.NormalizePathStatus(eng.GetPathStatus()),
+	}, nil
 }
 
-func (a *App) UpdateVersion(versionId string) (*core.InstallResult, error) {
-	onProgress := func(p core.ProgressInfo) {
-		if a.ctx != nil {
-			runtime.EventsEmit(a.ctx, "update-progress", map[string]interface{}{
-				"stage":         p.Stage,
-				"percent":       p.Percent,
-				"message":       p.Message,
-				"receivedBytes": p.ReceivedBytes,
-				"totalBytes":    p.TotalBytes,
-			})
-		}
+func (a *App) EngineCheckUpdates(engineID string) ([]rt.UpdateItem, error) {
+	eng, err := a.reg.GetEngine(engineID)
+	if err != nil {
+		return []rt.UpdateItem{}, err
 	}
-	return core.UpdateVersion(versionId, onProgress)
+	updates, err := eng.CheckUpdates()
+	if err != nil {
+		return []rt.UpdateItem{}, err
+	}
+	if updates == nil {
+		return []rt.UpdateItem{}, nil
+	}
+	return updates, nil
 }
 
-func (a *App) GetExtensions(versionId string) []core.ExtensionInfo {
-	list, err := core.GetExtensions(versionId)
-	if err != nil || list == nil {
-		return []core.ExtensionInfo{}
-	}
-	return list
-}
-
-func (a *App) SetExtensionStatus(payload map[string]interface{}) ([]core.ExtensionInfo, error) {
-	versionId := getString(payload, "versionId")
-	extensionId := getString(payload, "extensionId")
-	enabled, _ := payload["enabled"].(bool)
-
-	if err := core.SetExtensionStatus(versionId, extensionId, enabled); err != nil {
+func (a *App) EngineUpdate(engineID, versionID string) (*rt.UpdateResult, error) {
+	eng, err := a.reg.GetEngine(engineID)
+	if err != nil {
 		return nil, err
 	}
-	return core.GetExtensions(versionId)
+	return eng.Update(versionID, func(p platform.ProgressInfo) {
+		a.emitProgress("update-progress", "engineId", eng.ID(), p)
+	})
 }
 
-func (a *App) GetDirectives(versionId string) map[string]string {
-	directives, err := core.GetDirectives(versionId)
+func (a *App) EngineUninstall(engineID string, options map[string]interface{}) (*rt.UninstallResult, error) {
+	eng, err := a.reg.GetEngine(engineID)
 	if err != nil {
-		return map[string]string{}
+		return nil, err
 	}
-	return directives
+	return eng.Uninstall(rt.UninstallOptions{
+		VersionID:  getString(options, "versionId"),
+		CleanCache: getBool(options, "cleanCache", false),
+		AutoSwitch: getBool(options, "autoSwitch", true),
+	})
 }
 
-func (a *App) UpdateDirectives(payload map[string]interface{}) (bool, error) {
-	versionId := getString(payload, "versionId")
+func (a *App) EngineSetEnabled(engineID string, enabled bool) (*rt.EngineState, error) {
+	return a.reg.SetEngineEnabled(engineID, enabled)
+}
+
+func (a *App) EngineFixPath(engineID string) (rt.PathStatus, error) {
+	eng, err := a.reg.GetEngine(engineID)
+	if err != nil {
+		return rt.NormalizePathStatus(rt.PathStatus{}), err
+	}
+	if err := eng.FixPath(); err != nil {
+		return rt.NormalizePathStatus(eng.GetPathStatus()), err
+	}
+	return rt.NormalizePathStatus(eng.GetPathStatus()), nil
+}
+
+func (a *App) EngineRemovePath(engineID string) (rt.PathStatus, error) {
+	eng, err := a.reg.GetEngine(engineID)
+	if err != nil {
+		return rt.NormalizePathStatus(rt.PathStatus{}), err
+	}
+	if err := eng.RemovePath(); err != nil {
+		return rt.NormalizePathStatus(eng.GetPathStatus()), err
+	}
+	return rt.NormalizePathStatus(eng.GetPathStatus()), nil
+}
+
+// PHP-Specific RPCs
+
+func (a *App) PhpGetExtensions(versionID string) ([]php.ExtensionInfo, error) {
+	list, err := a.phpEng.GetExtensions(versionID)
+	if err != nil {
+		return []php.ExtensionInfo{}, err
+	}
+	if list == nil {
+		return []php.ExtensionInfo{}, nil
+	}
+	return list, nil
+}
+
+func (a *App) PhpSetExtensionStatus(payload map[string]interface{}) ([]php.ExtensionInfo, error) {
+	versionID := getString(payload, "versionId")
+	extensionID := getString(payload, "extensionId")
+	enabled := getBool(payload, "enabled", false)
+
+	if err := a.phpEng.SetExtensionStatus(versionID, extensionID, enabled); err != nil {
+		return []php.ExtensionInfo{}, err
+	}
+	return a.PhpGetExtensions(versionID)
+}
+
+func (a *App) PhpGetDirectives(versionID string) (map[string]string, error) {
+	dirs, err := a.phpEng.GetDirectives(versionID)
+	if err != nil {
+		return map[string]string{}, err
+	}
+	return dirs, nil
+}
+
+func (a *App) PhpUpdateDirectives(payload map[string]interface{}) (map[string]string, error) {
+	versionID := getString(payload, "versionId")
 	updatesRaw, _ := payload["updates"].(map[string]interface{})
-	updates := make(map[string]string)
+	updates := make(map[string]string, len(updatesRaw))
 	for k, v := range updatesRaw {
 		if strVal, ok := v.(string); ok {
 			updates[k] = strVal
 		}
 	}
-	if err := core.UpdateDirectives(versionId, updates); err != nil {
-		return false, err
-	}
-	return true, nil
+	return a.phpEng.UpdateDirectives(versionID, updates)
 }
 
-func (a *App) FixPath() core.PathStatus {
-	_ = core.AddToUserPath()
-	return core.CheckPathStatus()
+// Composer Tool RPCs
+
+func (a *App) ComposerGetStatus() (*composer.ComposerStatus, error) {
+	return a.compTool.GetStatus()
 }
 
-func (a *App) RemovePath() core.PathStatus {
-	_ = core.RemoveFromUserPath()
-	return core.CheckPathStatus()
+func (a *App) ComposerInstall() (*composer.ComposerOperationResult, error) {
+	return a.compTool.Install(func(p platform.ProgressInfo) {
+		a.emitProgress("tool-progress", "toolId", "composer", p)
+	})
 }
 
-func (a *App) OpenFolder(targetPath string) bool {
-	if targetPath == "" {
-		targetPath = core.GetVersionsDir()
-	}
-	cmd := exec.Command("explorer.exe", targetPath)
-	_ = cmd.Start()
-	return true
+func (a *App) ComposerUpdate() (*composer.ComposerOperationResult, error) {
+	return a.compTool.Update(func(p platform.ProgressInfo) {
+		a.emitProgress("tool-progress", "toolId", "composer", p)
+	})
 }
 
-func (a *App) UninstallVersion(payload map[string]interface{}) (*core.UninstallResult, error) {
-	versionId := getString(payload, "versionId")
-	cleanCache, _ := payload["cleanCache"].(bool)
-	return core.UninstallVersion(versionId, cleanCache)
-}
-
-func (a *App) FullCleanup(payload map[string]interface{}) core.CleanupResult {
-	purgeAll, _ := payload["purgeAll"].(bool)
-	return core.FullCleanup(purgeAll)
-}
-
-func (a *App) GetComposerStatus() (*core.ComposerStatus, error) {
-	return core.GetComposerStatus()
-}
-
-func (a *App) InstallComposer() (*core.ComposerOperationResult, error) {
-	onProgress := func(p core.ProgressInfo) {
-		if a.ctx != nil {
-			runtime.EventsEmit(a.ctx, "composer-progress", map[string]interface{}{
-				"stage":         p.Stage,
-				"percent":       p.Percent,
-				"message":       p.Message,
-				"receivedBytes": p.ReceivedBytes,
-				"totalBytes":    p.TotalBytes,
-			})
-		}
-	}
-	return core.InstallComposer(onProgress)
-}
-
-func (a *App) UpdateComposer() (*core.ComposerOperationResult, error) {
-	onProgress := func(p core.ProgressInfo) {
-		if a.ctx != nil {
-			runtime.EventsEmit(a.ctx, "composer-progress", map[string]interface{}{
-				"stage":         p.Stage,
-				"percent":       p.Percent,
-				"message":       p.Message,
-				"receivedBytes": p.ReceivedBytes,
-				"totalBytes":    p.TotalBytes,
-			})
-		}
-	}
-	return core.UpdateComposer(onProgress)
-}
-
-func (a *App) UninstallComposer(payload map[string]interface{}) (*core.ComposerUninstallResult, error) {
-	opts := core.ComposerUninstallOptions{
+func (a *App) ComposerUninstall(payload map[string]interface{}) (*composer.ComposerUninstallResult, error) {
+	opts := composer.ComposerUninstallOptions{
 		RemoveBin:               getBool(payload, "removeBin", true),
 		RemoveFromPath:          getBool(payload, "removeFromPath", true),
 		CleanCache:              getBool(payload, "cleanCache", true),
 		PurgePackages:           getBool(payload, "purgePackages", false),
 		RemoveGlobalBinFromPath: getBool(payload, "removeGlobalBinFromPath", false),
 	}
-	return core.UninstallComposer(opts)
+	return a.compTool.Uninstall(opts)
 }
 
-func (a *App) GetComposerGlobalPackages() ([]core.ComposerGlobalPackage, error) {
-	return core.GetComposerGlobalPackages()
+func (a *App) ComposerGetGlobalPackages() ([]composer.ComposerGlobalPackage, error) {
+	list, err := a.compTool.GetGlobalPackages()
+	if err != nil {
+		return []composer.ComposerGlobalPackage{}, err
+	}
+	if list == nil {
+		return []composer.ComposerGlobalPackage{}, nil
+	}
+	return list, nil
 }
 
-func (a *App) InstallComposerGlobalPackage(payload map[string]interface{}) (*core.ComposerOperationResult, error) {
+func (a *App) ComposerInstallGlobalPackage(payload map[string]interface{}) (*composer.ComposerOperationResult, error) {
 	pkgName := getString(payload, "packageName")
 	version := getString(payload, "version")
-
-	onProgress := func(line string) {
-		if a.ctx != nil {
-			runtime.EventsEmit(a.ctx, "composer-log", map[string]interface{}{
-				"text": line,
-			})
-		}
-	}
-	return core.InstallComposerGlobalPackage(pkgName, version, onProgress)
+	return a.compTool.InstallGlobalPackage(pkgName, version, func(line string) {
+		a.emitToolLog("composer", line)
+	})
 }
 
-func (a *App) RemoveComposerGlobalPackage(payload map[string]interface{}) (*core.ComposerOperationResult, error) {
-	var pkgs []string
-	if names := getStringSlice(payload, "packageNames"); len(names) > 0 {
-		pkgs = names
-	} else if name := getString(payload, "packageName"); strings.TrimSpace(name) != "" {
-		pkgs = []string{strings.TrimSpace(name)}
-	}
-
-	onProgress := func(line string) {
-		if a.ctx != nil {
-			runtime.EventsEmit(a.ctx, "composer-log", map[string]interface{}{
-				"text": line,
-			})
+func (a *App) ComposerRemoveGlobalPackage(payload map[string]interface{}) (*composer.ComposerOperationResult, error) {
+	pkgs := getStringSlice(payload, "packageNames")
+	if len(pkgs) == 0 {
+		if name := strings.TrimSpace(getString(payload, "packageName")); name != "" {
+			pkgs = []string{name}
 		}
 	}
-	return core.RemoveComposerGlobalPackages(pkgs, onProgress)
+	return a.compTool.RemoveGlobalPackages(pkgs, func(line string) {
+		a.emitToolLog("composer", line)
+	})
 }
 
-func (a *App) UpdateComposerGlobalPackage(payload map[string]interface{}) (*core.ComposerOperationResult, error) {
-	var pkgs []string
-	if names := getStringSlice(payload, "packageNames"); len(names) > 0 {
-		pkgs = names
-	} else if name := getString(payload, "packageName"); strings.TrimSpace(name) != "" {
-		pkgs = []string{strings.TrimSpace(name)}
-	}
-
-	onProgress := func(line string) {
-		if a.ctx != nil {
-			runtime.EventsEmit(a.ctx, "composer-log", map[string]interface{}{
-				"text": line,
-			})
+func (a *App) ComposerUpdateGlobalPackage(payload map[string]interface{}) (*composer.ComposerOperationResult, error) {
+	pkgs := getStringSlice(payload, "packageNames")
+	if len(pkgs) == 0 {
+		if name := strings.TrimSpace(getString(payload, "packageName")); name != "" {
+			pkgs = []string{name}
 		}
 	}
-	return core.UpdateComposerGlobalPackages(pkgs, onProgress)
+	return a.compTool.UpdateGlobalPackages(pkgs, func(line string) {
+		a.emitToolLog("composer", line)
+	})
 }
 
-func (a *App) ToggleComposerGlobalBinPath(payload map[string]interface{}) (bool, error) {
+func (a *App) ComposerToggleGlobalBinPath(payload map[string]interface{}) (bool, error) {
 	enable := getBool(payload, "enable", true)
-	return core.ToggleComposerGlobalBinPath(enable)
+	return a.compTool.ToggleGlobalBinPath(enable)
 }
 
 func getBool(m map[string]interface{}, key string, def bool) bool {
+	if m == nil {
+		return def
+	}
 	if val, ok := m[key].(bool); ok {
 		return val
 	}
@@ -333,6 +374,9 @@ func getBool(m map[string]interface{}, key string, def bool) bool {
 }
 
 func getString(m map[string]interface{}, key string) string {
+	if m == nil {
+		return ""
+	}
 	if val, ok := m[key].(string); ok {
 		return val
 	}
@@ -340,6 +384,9 @@ func getString(m map[string]interface{}, key string) string {
 }
 
 func getStringSlice(m map[string]interface{}, key string) []string {
+	if m == nil {
+		return nil
+	}
 	if val, ok := m[key]; ok {
 		if slice, ok := val.([]interface{}); ok {
 			var res []string
