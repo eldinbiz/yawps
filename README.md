@@ -12,14 +12,18 @@ YAWPS is a portable, zero-UAC developer workstation manager for **Windows 10 and
 
 - **Workspace Multi-Engine Architecture**:
   - **Global `68px` Top Bar**: Displays workspace-wide health (`WorkspaceHealth`), Light/Dark theme toggle (persisted in `localStorage` with `prefers-color-scheme` fallback), and manual workspace refresh.
-  - **Split `250px` Sidebar (`ENGINES` / `TOOLS`)**: Dynamically lists configured engines (`PHP`) and tools (`Composer`) with live version/enable status badges.
-  - **Workstation Enable / Disable Switch**: Toggle an engine off (`yawps php disable` or Engine Header switch) to unlink its `current` junction and clean User `PATH` while preserving all installed versions for instant re-enable.
+  - **Split `250px` Sidebar (`ENGINES` / `TOOLS`)**: Dynamically lists configured engines (`PHP`, `Go`) and tools (`Composer`) with live version/enable status badges.
+  - **Workstation Enable / Disable Switch**: Toggle an engine off (`yawps php disable`, `yawps go disable`, or Engine Header switch) to unlink its `current` junction and clean managed User `PATH`/env vars while preserving all installed versions for instant re-enable.
 - **PHP Engine (`ENGINES -> PHP`)**:
   - **Installed Versions**: Instant switching via NTFS directory junction (`engines\php\current`), branch patch update alerts, `php.ini` patch migration, and uninstall with optional cache cleanup.
   - **Download & Install**: Browse official `windows.php.net` releases filtered by **NTS / TS**, **x64 / x86**, and **branch**, verified with SHA-256 checksums and `.part` atomic staging.
   - **Extensions Manager**: Toggle standard and Zend extensions (`opcache`, `xdebug`, plus `enableCommonWebExtensions` Web Stack bootstrap) safely in `php.ini`.
   - **PHP Settings**: Edit canonical `php.ini` directives (`memory_limit`, `upload_max_filesize`, `post_max_size`, `max_execution_time`, `display_errors`, `opcache.enable`, `date.timezone` with custom timezone preservation).
   - **Environment & PATH**: Inspect Windows 10/11 compatibility, NTFS junction targets, `php.exe` precedence across User/System `PATH`, and configure/remove User `PATH` entries with zero UAC elevation.
+- **Go Engine (`ENGINES -> Go`)**:
+  - **Installed Versions**: Instant toolchain switching via NTFS directory junction (`engines\go\current`), branch patch update detection, and clean uninstall with optional archive cache removal.
+  - **Download & Install**: Fetch official Windows archives directly from `go.dev/dl/?mode=json&include=all` (with `dl.google.com/go` mirror fallback), filter by **Stable Only / Include RC & Beta**, architecture (**amd64 / 386 / arm64**), branch, and search query, verified with SHA-256 checksums and extracted cleanly without an extra `go/` nesting folder.
+  - **Environment, GOROOT & PATH**: Safely wires User `PATH` (`engines\go\current\bin`) and User `GOROOT` (`engines\go\current`), inspects read-only `GOPATH`, and displays `go.exe` resolution precedence in the GUI Environment sub-tab.
 - **Composer Tool (`TOOLS -> Composer`)**:
   - **PHP Engine Dependency Gate**: Automatically detects whether PHP is active and enabled before running installs, updates, or global package commands.
   - **Global Package Manager**: Install/update Composer (`tools\composer\bin`), toggle `%COMPOSER_HOME%\vendor\bin` in `PATH`, inspect packages from `composer.json`/`composer.lock`, require/update/remove packages with live console log streaming, and open Packagist pages in your system browser.
@@ -49,10 +53,14 @@ Directory layout (`v0.2.0`):
 %USERPROFILE%\.yawps\
 ├── config.json                  # Schema v2 engine enable/active metadata
 ├── engines\
-│   └── php\
-│       ├── current\             # NTFS Directory Junction -> active PHP version
-│       ├── versions\            # Installed PHP builds (e.g. php-8.4.5-nts-x64)
-│       └── downloads\           # Cached release ZIPs
+│   ├── php\
+│   │   ├── current\             # NTFS Directory Junction -> active PHP version
+│   │   ├── versions\            # Installed PHP builds (e.g. php-8.4.5-nts-x64)
+│   │   └── downloads\           # Cached PHP release ZIPs
+│   └── go\
+│       ├── current\             # NTFS Directory Junction -> active Go version (PATH -> current\bin)
+│       ├── versions\            # Installed Go builds (e.g. go-1.24.2-amd64)
+│       └── downloads\           # Cached Go release ZIPs
 └── tools\
     └── composer\
         └── bin\                 # composer.phar, composer.bat, POSIX composer shim
@@ -68,7 +76,7 @@ On first startup, if legacy flat directories (`versions/`, `current`, `downloads
 
 Running `yawps.exe` with no arguments (or `yawps gui`) launches the Desktop GUI. Running from a terminal attaches console streams cleanly and propagates exit code `1` on errors.
 
-> **Breaking Change (`0.2.0`)**: Legacy bare PHP commands (`yawps list`, `yawps install`, `yawps use`, etc.) were removed in favor of explicit domain-scoped commands (`yawps php <cmd>`). Running a legacy verb prints guidance and exits with code `1`.
+> **Breaking Change (`0.2.0`)**: Legacy bare PHP commands (`yawps list`, `yawps install`, `yawps use`, etc.) were removed in favor of explicit domain-scoped commands (`yawps php <cmd>` and `yawps go <cmd>`). Running a legacy verb prints guidance and exits with code `1`.
 
 ```text
 Workspace Commands:
@@ -90,6 +98,18 @@ PHP Engine Commands:
   yawps php env [check|fix|remove]                Inspect or mutate PHP User PATH & junction
   yawps php cache clean [version]                 Clean cached PHP zip archives
   yawps php uninstall <version> [--clean-cache] [--no-switch] [-y]  Uninstall a PHP version
+
+Go Engine Commands:
+  yawps go list, ls                               List installed Go versions
+  yawps go list-remote [--unstable] [--arch amd64|386|arm64] [--limit N] List official releases from go.dev/dl/
+  yawps go install <version> [--arch amd64|386|arm64] [--unstable] [--no-use] Install a Go release
+  yawps go use <version>                          Switch active Go version
+  yawps go current                                Show active Go version and run go version
+  yawps go update [version]                       Check or install branch patch updates
+  yawps go enable | disable                       Enable or disable Go on workstation PATH, junction & GOROOT
+  yawps go env [check|fix|remove]                 Inspect or mutate Go User PATH (current\bin), GOROOT & GOPATH
+  yawps go cache clean [version]                  Clean cached Go zip archives
+  yawps go uninstall <version> [--clean-cache] [--no-switch] [-y] Uninstall a Go version
 
 Composer Tool Commands:
   composer status                                 Inspect Composer and active PHP dependency

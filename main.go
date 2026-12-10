@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"yawps/pkg/cli"
+	"yawps/pkg/engines/golang"
 	"yawps/pkg/engines/php"
 	"yawps/pkg/platform"
 	rt "yawps/pkg/runtime"
@@ -39,9 +40,11 @@ func main() {
 
 	reg := rt.NewRegistry(paths, env, junctions)
 	phpEng := php.NewEngine(paths, env, junctions)
+	goEng := golang.NewEngine(paths, env, junctions)
 	compTool := composer.NewTool(reg)
 
 	reg.RegisterEngine(phpEng)
+	reg.RegisterEngine(goEng)
 	reg.RegisterTool(compTool)
 	reg.RunStartupMigration()
 

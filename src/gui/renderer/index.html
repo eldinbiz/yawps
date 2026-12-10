@@ -162,57 +162,57 @@
 
       <!-- WORKSPACE CONTENT SCROLL -->
       <div class="content-scroll">
-        <!-- ENGINE VIEW: PHP -->
-        <section id="view-engine-php" class="workspace-view active">
-          <!-- PHP ENGINE HEADER -->
+        <!-- ENGINE VIEW: CAPABILITY-DRIVEN MULTI-ENGINE PAGE -->
+        <section id="view-engine" class="workspace-view active">
+          <!-- ENGINE HEADER -->
           <div class="engine-header-card">
             <div class="active-status-card">
-              <div class="status-indicator-dot" id="php-active-status-dot"></div>
+              <div class="status-indicator-dot" id="engine-active-status-dot"></div>
               <div class="active-status-info">
-                <div class="label">PHP ENGINE</div>
-                <div class="value" id="php-active-version-name">None Selected</div>
+                <div class="label" id="engine-header-label">PHP ENGINE</div>
+                <div class="value" id="engine-active-version-name">None Selected</div>
               </div>
             </div>
 
             <div class="engine-header-controls">
               <div class="quick-switcher">
-                <label for="php-quick-switch-select">Switch:</label>
-                <select id="php-quick-switch-select">
+                <label for="engine-quick-switch-select">Switch:</label>
+                <select id="engine-quick-switch-select">
                   <option value="">(Select Version)</option>
                 </select>
               </div>
 
-              <div class="path-status-pill" id="php-path-status-pill">
+              <div class="path-status-pill" id="engine-path-status-pill">
                 <span class="dot"></span>
-                <span id="php-path-status-text">Checking PATH...</span>
+                <span id="engine-path-status-text">Checking PATH...</span>
               </div>
 
               <div class="engine-enable-control">
-                <span class="engine-enable-label" id="php-enable-label">Enabled</span>
-                <label class="switch" title="Enable or disable PHP on workstation PATH and junction without deleting installed versions">
-                  <input type="checkbox" class="switch-input" id="php-enable-toggle" checked aria-label="Enable PHP Engine on Workstation">
+                <span class="engine-enable-label" id="engine-enable-label">Enabled</span>
+                <label class="switch" title="Enable or disable engine on workstation PATH and junction without deleting installed versions">
+                  <input type="checkbox" class="switch-input" id="engine-enable-toggle" checked aria-label="Enable Engine on Workstation">
                   <span class="slider"></span>
                 </label>
               </div>
             </div>
           </div>
 
-          <!-- PHP 5 HORIZONTAL SUB-TABS -->
-          <div class="sub-tabs-bar" role="tablist" aria-label="PHP Engine Sections">
-            <button class="sub-tab-btn active" data-subtab="tab-installed" role="tab" aria-selected="true" type="button">
+          <!-- CAPABILITY-GATED HORIZONTAL SUB-TABS -->
+          <div class="sub-tabs-bar" id="engine-sub-tabs-bar" role="tablist" aria-label="Engine Sections">
+            <button class="sub-tab-btn active" data-subtab="tab-installed" data-cap="installed" role="tab" aria-selected="true" type="button">
               <span>Installed</span>
               <span class="badge" id="installed-count-badge">0</span>
             </button>
-            <button class="sub-tab-btn" data-subtab="tab-download" role="tab" aria-selected="false" type="button">
+            <button class="sub-tab-btn" data-subtab="tab-download" data-cap="download" role="tab" aria-selected="false" type="button">
               <span>Download</span>
             </button>
-            <button class="sub-tab-btn" data-subtab="tab-extensions" role="tab" aria-selected="false" type="button">
+            <button class="sub-tab-btn" data-subtab="tab-extensions" data-cap="extensions" role="tab" aria-selected="false" type="button">
               <span>Extensions</span>
             </button>
-            <button class="sub-tab-btn" data-subtab="tab-directives" role="tab" aria-selected="false" type="button">
+            <button class="sub-tab-btn" data-subtab="tab-directives" data-cap="directives" role="tab" aria-selected="false" type="button">
               <span>PHP Settings</span>
             </button>
-            <button class="sub-tab-btn" data-subtab="tab-env" role="tab" aria-selected="false" type="button">
+            <button class="sub-tab-btn" data-subtab="tab-env" data-cap="env" role="tab" aria-selected="false" type="button">
               <span>Environment &amp; PATH</span>
             </button>
           </div>
@@ -221,8 +221,8 @@
           <section id="tab-installed" class="sub-tab-pane active" role="tabpanel">
             <div class="pane-header">
               <div>
-                <h2>Installed PHP Versions</h2>
-                <p class="subtitle">Switch versions instantly or manage installed instances under <code>engines/php</code>.</p>
+                <h2 id="installed-pane-title">Installed PHP Versions</h2>
+                <p class="subtitle" id="installed-pane-subtitle">Switch versions instantly or manage installed instances under <code>engines/php</code>.</p>
               </div>
               <div class="pane-actions">
                 <button id="btn-check-updates-main" class="btn btn-secondary" type="button">
@@ -250,7 +250,7 @@
               </div>
               <div class="alert-content">
                 <div class="alert-title">Updates Available</div>
-                <div class="alert-desc" id="updates-alert-desc">Newer PHP versions are available for your installed branches.</div>
+                <div class="alert-desc" id="updates-alert-desc">Newer versions are available for your installed branches.</div>
               </div>
             </div>
 
@@ -264,9 +264,9 @@
                   <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
                 </svg>
               </div>
-              <h3>No PHP Versions Installed</h3>
-              <p>You haven't installed any PHP versions yet. Head over to the Download sub-tab to get started with 1 click!</p>
-              <button id="btn-empty-browse-releases" class="btn btn-primary" type="button">Browse Official PHP Releases</button>
+              <h3 id="installed-empty-title">No PHP Versions Installed</h3>
+              <p id="installed-empty-desc">You haven't installed any PHP versions yet. Head over to the Download sub-tab to get started with 1 click!</p>
+              <button id="btn-empty-browse-releases" class="btn btn-primary" type="button">Browse Official Releases</button>
             </div>
           </section>
 
@@ -274,10 +274,10 @@
           <section id="tab-download" class="sub-tab-pane" role="tabpanel">
             <div class="pane-header">
               <div>
-                <h2>Download Official PHP Releases</h2>
-                <p class="subtitle">Official Windows precompiled builds directly from windows.php.net.</p>
+                <h2 id="download-pane-title">Download Official PHP Releases</h2>
+                <p class="subtitle" id="download-pane-subtitle">Official Windows precompiled builds directly from windows.php.net.</p>
               </div>
-              <div class="pane-filters">
+              <div class="pane-filters" id="php-download-filters">
                 <div class="flavor-toggle">
                   <span class="label">Flavor:</span>
                   <button class="toggle-btn active" id="btn-flavor-nts" type="button">NTS (Recommended)</button>
@@ -287,6 +287,20 @@
                   <span class="label">Arch:</span>
                   <button class="toggle-btn active" id="btn-arch-x64" type="button">x64</button>
                   <button class="toggle-btn" id="btn-arch-x86" type="button">x86</button>
+                </div>
+              </div>
+
+              <div class="pane-filters hidden" id="go-download-filters">
+                <div class="flavor-toggle">
+                  <span class="label">Channel:</span>
+                  <button class="toggle-btn active" id="btn-go-channel-stable" type="button">Stable Only</button>
+                  <button class="toggle-btn" id="btn-go-channel-all" type="button">All (incl. RC &amp; Beta)</button>
+                </div>
+                <div class="flavor-toggle arch-toggle">
+                  <span class="label">Arch:</span>
+                  <button class="toggle-btn active" id="btn-go-arch-amd64" type="button">amd64</button>
+                  <button class="toggle-btn" id="btn-go-arch-386" type="button">386</button>
+                  <button class="toggle-btn" id="btn-go-arch-arm64" type="button">arm64</button>
                 </div>
               </div>
             </div>
@@ -302,12 +316,30 @@
               <button class="chip" data-branch="7.4" type="button">7.4</button>
             </div>
 
+            <div id="go-compact-filter-bar" class="go-filter-bar hidden">
+              <div class="search-box go-search-box">
+                <span class="search-icon" aria-hidden="true">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                </span>
+                <input type="text" id="go-release-search" placeholder="Search Go version or filename (e.g. 1.24, 1.23.6, rc)...">
+              </div>
+              <div class="version-select-group">
+                <label for="go-branch-select">Branch:</label>
+                <select id="go-branch-select">
+                  <option value="all">All Branches</option>
+                </select>
+              </div>
+            </div>
+
             <div id="remote-list" class="cards-grid">
-              <div class="loading-state">Loading official releases from windows.php.net...</div>
+              <div class="loading-state">Loading official releases...</div>
             </div>
           </section>
 
-          <!-- 3. EXTENSIONS SUB-TAB -->
+          <!-- 3. EXTENSIONS SUB-TAB (PHP) -->
           <section id="tab-extensions" class="sub-tab-pane" role="tabpanel">
             <div class="pane-header">
               <div>
@@ -518,7 +550,7 @@
             <div class="pane-header">
               <div>
                 <h2>Windows Environment &amp; PATH</h2>
-                <p class="subtitle">Automatic Windows PATH linking and junction management for PHP.</p>
+                <p class="subtitle" id="env-pane-subtitle">Automatic Windows PATH linking and junction management for PHP.</p>
               </div>
               <div class="pane-actions">
                 <button id="btn-fix-path" class="btn btn-primary" type="button">
@@ -568,9 +600,9 @@
                   </svg>
                   <span>How Environment Switching Works Seamlessly</span>
                 </h3>
-                <p>
+                <p id="env-how-desc">
                   YAWPS uses an NTFS Directory Junction at <code>%USERPROFILE%\.yawps\engines\php\current</code>.
-                  When this directory is added to your User PATH, you can switch PHP versions instantaneously without restarting your IDEs or terminals!
+                  When this directory is added to your User PATH, you can switch versions instantaneously without restarting your IDEs or terminals!
                 </p>
                 <div class="junction-status-row">
                   <div class="junction-item">
@@ -588,18 +620,39 @@
                     <code id="env-target-path">None</code>
                   </div>
                 </div>
+                <div id="env-path-entry-item" class="junction-status-row hidden">
+                  <div class="junction-item">
+                    <span class="junction-label">User PATH Entry:</span>
+                    <code id="env-path-entry">—</code>
+                  </div>
+                </div>
               </div>
 
-              <!-- DETECTED PHP PATHS -->
+              <!-- ENGINE ENVIRONMENT VARIABLES -->
+              <div id="env-vars-card" class="info-card hidden">
+                <h3>
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                    <polyline points="16 18 22 12 16 6"></polyline>
+                    <polyline points="8 6 2 12 8 18"></polyline>
+                  </svg>
+                  <span>Environment Variables</span>
+                </h3>
+                <p>Managed and detected Windows User environment variables for this engine:</p>
+                <div id="env-vars-list" class="paths-list">
+                  <!-- Dynamically populated -->
+                </div>
+              </div>
+
+              <!-- DETECTED EXECUTABLE PATHS -->
               <div class="info-card">
                 <h3>
                   <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
                     <circle cx="11" cy="11" r="8"></circle>
                     <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                   </svg>
-                  <span>Detected PHP Executables in System</span>
+                  <span id="env-detected-title">Detected PHP Executables in System</span>
                 </h3>
-                <p>The order below represents which <code>php.exe</code> Windows executes first when you run <code>php</code> in PowerShell/CMD:</p>
+                <p id="env-detected-desc">The order below represents which <code>php.exe</code> Windows executes first when you run <code>php</code> in PowerShell/CMD:</p>
                 <div id="detected-paths-list" class="paths-list">
                   <!-- Dynamically populated -->
                 </div>
@@ -614,7 +667,7 @@
                   </svg>
                   <span>CLI Commands Cheat Sheet</span>
                 </h3>
-                <div class="cli-cheat-sheet">
+                <div id="cli-cheat-sheet" class="cli-cheat-sheet">
                   <div class="cli-row">
                     <code>yawps status</code>
                     <span>Show status across all engines &amp; tools</span>
@@ -944,11 +997,11 @@
             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
           </svg>
         </div>
-        <h3 id="modal-uninstall-title">Uninstall PHP Version?</h3>
+        <h3 id="modal-uninstall-title">Uninstall Version?</h3>
       </div>
       <div class="modal-body">
         <p id="modal-uninstall-desc">
-          Are you sure you want to uninstall this PHP version? All custom configurations in its directory will be permanently removed.
+          Are you sure you want to uninstall this version? All files in its directory will be permanently removed.
         </p>
         <div id="modal-uninstall-active-warning" class="alert-box alert-box-warning hidden" style="margin-top: 12px; padding: 10px 14px;">
           <div class="alert-icon" aria-hidden="true">
@@ -958,7 +1011,7 @@
               <line x1="12" y1="17" x2="12.01" y2="17"></line>
             </svg>
           </div>
-          <div style="font-size: 13px;">This is your <strong>currently active</strong> PHP version. YAWPS will automatically switch to another installed version or unlink the active junction.</div>
+          <div style="font-size: 13px;">This is your <strong>currently active</strong> version. YAWPS will automatically switch to another installed version or unlink the active junction.</div>
         </div>
         <div class="modal-checkbox-row">
           <label>

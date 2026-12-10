@@ -247,3 +247,69 @@ func TestRegistryFullCleanup(t *testing.T) {
 		t.Fatalf("expected baseDir deleted when purgeAll=true")
 	}
 }
+
+func TestRegistryMultiEngineAndFullCleanupEnvVarsError(t *testing.T) {
+	tmp := t.TempDir()
+	paths := platform.NewPaths(tmp)
+	store := platform.NewMemoryEnvStore()
+	env := platform.NewEnvManager(store)
+	junctions := platform.NewDefaultJunctionOps()
+	reg := NewRegistry(paths, env, junctions)
+
+	phpVer := VersionInfo{ID: "php-8.4.5-nts-x64", EngineID: "php", Version: "8.4.5", IsActive: true}
+	goVer := VersionInfo{ID: "go-1.24.2-amd64", EngineID: "go", Version: "1.24.2", IsActive: true}
+
+	phpEng := &fakeEngine{
+		id:          "php",
+		displayName: "PHP",
+		currentLink: paths.EngineCurrentLink("php"),
+		installed:   []VersionInfo{phpVer},
+		current:     &phpVer,
+		inPath:      true,
+		env:         env,
+		paths:       paths,
+	}
+	goEng := &fakeEngine{
+		id:          "go",
+		displayName: "Go",
+		currentLink: paths.EngineCurrentLink("go"),
+		installed:   []VersionInfo{goVer},
+		current:     &goVer,
+		inPath:      true,
+		env:         env,
+		paths:       paths,
+		removeErr:   os.ErrPermission,
+	}
+	reg.RegisterEngine(phpEng)
+	reg.RegisterEngine(goEng)
+
+	ws := reg.GetWorkspaceState()
+	if ws.Health.TotalEngines != 2 || ws.Health.EnabledEngines != 2 || ws.Health.ActiveEngines != 2 {
+		t.Fatalf("unexpected multi-engine health: %+v", ws.Health)
+	}
+	if len(ws.Engines) != 2 || ws.Engines[0].ID != "php" || ws.Engines[1].ID != "go" {
+		t.Fatalf("unexpected ordered engines: %+v", ws.Engines)
+	}
+
+	// Disable/enable Go via registry persists config.json
+	state, err := reg.SetEngineEnabled("go", false)
+	if err != nil || state.Summary.Enabled {
+		t.Fatalf("SetEngineEnabled(go, false) failed: state=%+v err=%v", state, err)
+	}
+	if reg.IsEngineEnabled("go") {
+		t.Fatal("expected IsEngineEnabled(go) false after disable")
+	}
+	state, err = reg.SetEngineEnabled("go", true)
+	if err != nil || !state.Summary.Enabled {
+		t.Fatalf("SetEngineEnabled(go, true) failed: state=%+v err=%v", state, err)
+	}
+
+	// Engine RemovePath failure must surface in both PathRemoved and EnvVarsRemoved
+	res, err := reg.FullCleanup(false)
+	if err == nil {
+		t.Fatal("expected FullCleanup error when go RemovePath fails")
+	}
+	if res.PathRemoved || res.EnvVarsRemoved {
+		t.Fatalf("expected PathRemoved=false and EnvVarsRemoved=false on engine RemovePath error, got %+v", res)
+	}
+}

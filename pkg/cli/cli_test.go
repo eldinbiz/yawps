@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"yawps/pkg/engines/golang"
 	"yawps/pkg/engines/php"
 	"yawps/pkg/platform"
 	rt "yawps/pkg/runtime"
@@ -25,14 +26,17 @@ func newTestCLI(t *testing.T) (*Runner, *bytes.Buffer, *bytes.Buffer, *rt.Regist
 
 	reg := rt.NewRegistry(paths, env, junctions)
 	phpEng := php.NewEngine(paths, env, junctions)
+	goEng := golang.NewEngine(paths, env, junctions)
 	comp := composer.NewTool(reg)
 	reg.RegisterEngine(phpEng)
+	reg.RegisterEngine(goEng)
 	reg.RegisterTool(comp)
 
 	var outBuf, errBuf bytes.Buffer
 	runner := &Runner{
 		Reg:    reg,
 		Php:    phpEng,
+		Go:     goEng,
 		Comp:   comp,
 		Stdout: &outBuf,
 		Stderr: &errBuf,
@@ -151,5 +155,149 @@ func TestCLIStatusPhpEnableDisableCacheAndListRemoteFlags(t *testing.T) {
 	}
 	if _, code := runner.Run([]string{"composer", "require"}); code != 1 {
 		t.Fatalf("expected exit 1 on missing composer require arg, got %d", code)
+	}
+}
+
+func TestCLIGoCommandsAndStatus(t *testing.T) {
+	runner, out, errBuf, reg, _ := newTestCLI(t)
+	goEng := runner.Go.(*golang.Engine)
+	paths := reg.Paths()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`[
+			{
+				"version": "go1.25rc1",
+				"stable": false,
+				"files": [
+					{"filename": "go1.25rc1.windows-amd64.zip", "os": "windows", "arch": "amd64", "sha256": "rc", "size": 71000000, "kind": "archive"}
+				]
+			},
+			{
+				"version": "go1.24.2",
+				"stable": true,
+				"files": [
+					{"filename": "go1.24.2.windows-amd64.zip", "os": "windows", "arch": "amd64", "sha256": "s1", "size": 75000000, "kind": "archive"},
+					{"filename": "go1.24.2.windows-arm64.zip", "os": "windows", "arch": "arm64", "sha256": "", "size": 72000000, "kind": "archive"}
+				]
+			}
+		]`))
+	}))
+	defer srv.Close()
+	goEng.SetEndpointsForTesting(srv.URL+"/dl/", srv.URL+"/", srv.URL+"/", srv.Client())
+
+	// Seed installed Go versions + cached zips
+	for _, id := range []string{"go-1.23.6-amd64", "go-1.24.2-amd64"} {
+		binDir := filepath.Join(paths.EngineVersionsDir("go"), id, "bin")
+		_ = os.MkdirAll(binDir, 0755)
+		_ = os.WriteFile(filepath.Join(binDir, "go.exe"), []byte("exe"), 0755)
+	}
+	_ = os.MkdirAll(paths.EngineDownloadsDir("go"), 0755)
+	_ = os.WriteFile(filepath.Join(paths.EngineDownloadsDir("go"), "go1.23.6.windows-amd64.zip"), []byte("1"), 0644)
+	_ = os.WriteFile(filepath.Join(paths.EngineDownloadsDir("go"), "go1.24.2.windows-amd64.zip"), []byte("2"), 0644)
+
+	// yawps --help includes go commands
+	out.Reset()
+	if _, code := runner.Run([]string{"--help"}); code != 0 || !strings.Contains(out.String(), "go list-remote") {
+		t.Fatalf("expected --help to include go commands, got code=%d out=%q", code, out.String())
+	}
+
+	// yawps go use + status
+	if _, code := runner.Run([]string{"go", "use", "1.24"}); code != 0 {
+		t.Fatalf("go use failed: %s", errBuf.String())
+	}
+	out.Reset()
+	if _, code := runner.Run([]string{"status"}); code != 0 {
+		t.Fatalf("status failed: %s", errBuf.String())
+	}
+	if !strings.Contains(out.String(), "go") || !strings.Contains(out.String(), "go-1.24.2-amd64") {
+		t.Fatalf("expected active Go in yawps status, got:\n%s", out.String())
+	}
+
+	// yawps go list
+	out.Reset()
+	if _, code := runner.Run([]string{"go", "list"}); code != 0 || !strings.Contains(out.String(), "go-1.24.2-amd64") {
+		t.Fatalf("go list failed: code=%d out=%q", code, out.String())
+	}
+
+	// yawps go list-remote defaults to stable amd64, --unstable/--all includes pre-releases, --arm64 filters arm64
+	out.Reset()
+	if _, code := runner.Run([]string{"go", "list-remote"}); code != 0 {
+		t.Fatalf("go list-remote failed: %s", errBuf.String())
+	}
+	if strings.Contains(out.String(), "1.25rc1") || !strings.Contains(out.String(), "go-1.24.2-amd64") || !strings.Contains(out.String(), "[installed]") {
+		t.Fatalf("unexpected default stable list-remote output:\n%s", out.String())
+	}
+
+	out.Reset()
+	if _, code := runner.Run([]string{"go", "list-remote", "--all"}); code != 0 {
+		t.Fatalf("go list-remote --all failed: %s", errBuf.String())
+	}
+	if !strings.Contains(out.String(), "go-1.25rc1-amd64") {
+		t.Fatalf("expected 1.25rc1 under --all, got:\n%s", out.String())
+	}
+
+	out.Reset()
+	if _, code := runner.Run([]string{"go", "list-remote", "--arm64"}); code != 0 {
+		t.Fatalf("go list-remote --arm64 failed: %s", errBuf.String())
+	}
+	if !strings.Contains(out.String(), "go-1.24.2-arm64") || strings.Contains(out.String(), "go-1.24.2-amd64") {
+		t.Fatalf("expected arm64-only output, got:\n%s", out.String())
+	}
+
+	// yawps go env check displays PathEntry, GOROOT, and GOPATH
+	out.Reset()
+	if _, code := runner.Run([]string{"go", "env", "check"}); code != 0 {
+		t.Fatalf("go env check failed: %s", errBuf.String())
+	}
+	if !strings.Contains(out.String(), "PATH Entry:") || !strings.Contains(out.String(), "GOROOT") || !strings.Contains(out.String(), "GOPATH") {
+		t.Fatalf("expected PATH Entry, GOROOT, and GOPATH in go env check:\n%s", out.String())
+	}
+
+	// yawps go disable & enable
+	if _, code := runner.Run([]string{"go", "disable"}); code != 0 {
+		t.Fatalf("go disable failed: %s", errBuf.String())
+	}
+	if goEng.GetCurrent() != nil || len(goEng.ListInstalled()) != 2 {
+		t.Fatal("expected current nil and installed versions preserved after go disable")
+	}
+	if _, code := runner.Run([]string{"go", "enable"}); code != 0 {
+		t.Fatalf("go enable failed: %s", errBuf.String())
+	}
+	if cur := goEng.GetCurrent(); cur == nil || cur.ID != "go-1.24.2-amd64" {
+		t.Fatalf("expected restored 1.24.2 after go enable, got %+v", cur)
+	}
+
+	// yawps go cache clean <version>
+	if _, code := runner.Run([]string{"go", "cache", "clean", "1.23.6"}); code != 0 {
+		t.Fatalf("go cache clean failed: %s", errBuf.String())
+	}
+	if _, err := os.Stat(filepath.Join(paths.EngineDownloadsDir("go"), "go1.24.2.windows-amd64.zip")); err != nil {
+		t.Fatal("expected 1.24.2 archive preserved when cleaning 1.23.6")
+	}
+
+	// yawps go uninstall with -y
+	if _, code := runner.Run([]string{"go", "uninstall", "1.23.6", "-y"}); code != 0 {
+		t.Fatalf("go uninstall failed: %s", errBuf.String())
+	}
+	if len(goEng.ListInstalled()) != 1 {
+		t.Fatalf("expected 1 remaining installed version, got %d", len(goEng.ListInstalled()))
+	}
+
+	// Missing / invalid Go arguments exit 1
+	for _, badArgs := range [][]string{
+		{"go"},
+		{"go", "bogus"},
+		{"go", "install"},
+		{"go", "install", "1.24", "--arch", "mips"},
+		{"go", "list-remote", "--bogus"},
+		{"go", "use"},
+		{"go", "env", "bogus"},
+		{"go", "cache"},
+		{"go", "uninstall"},
+	} {
+		errBuf.Reset()
+		if _, code := runner.Run(badArgs); code != 1 {
+			t.Fatalf("expected exit 1 for %v, got %d", badArgs, code)
+		}
 	}
 }

@@ -134,12 +134,6 @@ func (a *App) EngineInstall(engineID string, options map[string]interface{}) (*r
 		Arch:       getString(options, "arch"),
 		AutoSwitch: getBool(options, "autoSwitch", false),
 	}
-	if opts.Type == "" {
-		opts.Type = "nts"
-	}
-	if opts.Arch == "" {
-		opts.Arch = "x64"
-	}
 
 	if relRaw, ok := options["release"].(map[string]interface{}); ok && relRaw != nil {
 		opts.Release = &rt.ReleaseInfo{

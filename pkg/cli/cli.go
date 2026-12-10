@@ -20,6 +20,7 @@ const AppBanner = "YAWPS v0.2.0 (YAWPS Ain't a Windows PHP-only Switcher)"
 type Runner struct {
 	Reg    *rt.Registry
 	Php    *php.Engine
+	Go     rt.Engine
 	Comp   *composer.Tool
 	Stdout io.Writer
 	Stderr io.Writer
@@ -28,9 +29,16 @@ type Runner struct {
 }
 
 func NewRunner(reg *rt.Registry, phpEng *php.Engine, comp *composer.Tool) *Runner {
+	var goEng rt.Engine
+	if reg != nil {
+		if eng, err := reg.GetEngine("go"); err == nil {
+			goEng = eng
+		}
+	}
 	return &Runner{
 		Reg:    reg,
 		Php:    phpEng,
+		Go:     goEng,
 		Comp:   comp,
 		Stdout: os.Stdout,
 		Stderr: os.Stderr,
@@ -47,6 +55,21 @@ func NewRunner(reg *rt.Registry, phpEng *php.Engine, comp *composer.Tool) *Runne
 
 func Run(reg *rt.Registry, phpEng *php.Engine, comp *composer.Tool, args []string) (bool, int) {
 	return NewRunner(reg, phpEng, comp).Run(args)
+}
+
+func (r *Runner) resolveEngine(id string) rt.Engine {
+	if id == "php" && r.Php != nil {
+		return r.Php
+	}
+	if id == "go" && r.Go != nil {
+		return r.Go
+	}
+	if r.Reg != nil {
+		if eng, err := r.Reg.GetEngine(id); err == nil {
+			return eng
+		}
+	}
+	return nil
 }
 
 func isRemovedBarePhpCommand(cmd string) bool {
@@ -74,6 +97,9 @@ func (r *Runner) Run(args []string) (bool, int) {
 
 	case "php":
 		return true, r.handlePhp(args[1:])
+
+	case "go":
+		return true, r.handleGo(args[1:])
 
 	case "composer":
 		return true, r.handleComposer(args[1:])
@@ -163,9 +189,98 @@ func (r *Runner) handleStatus() int {
 	return 0
 }
 
+type engineCLIConfig struct {
+	engineID          string
+	displayName       string
+	exeName           string
+	versionArgs       []string
+	exampleVersion    string
+	defaultType       string
+	defaultArch       string
+	usageSubcommands  string
+	remoteUsage       string
+	installUsage      string
+	remoteSource      string
+	remoteHint        string
+	envFixMsg         string
+	envRemoveMsg      string
+	allowFlavorFlags  bool
+	allowChannelFlags bool
+}
+
+var phpCLIConfig = engineCLIConfig{
+	engineID:         "php",
+	displayName:      "PHP",
+	exeName:          "php.exe",
+	versionArgs:      []string{"-v"},
+	exampleVersion:   "8.3",
+	defaultType:      "nts",
+	defaultArch:      "x64",
+	usageSubcommands: "<list|list-remote|install|use|current|update|uninstall|enable|disable|ext|env|cache>",
+	remoteUsage:      "Usage: yawps php list-remote [--ts] [--x86] [--limit N]",
+	installUsage:     "Usage: yawps php install <version> [--ts] [--x86] [--no-use]",
+	remoteSource:     "windows.php.net",
+	remoteHint:       "Use --ts for Thread Safe and --x86 for 32-bit.",
+	envFixMsg:        "\n[OK] Added PHP current junction to User PATH.",
+	envRemoveMsg:     "\n[OK] Removed PHP current junction from User PATH and unlinked junction.",
+	allowFlavorFlags: true,
+}
+
+var goCLIConfig = engineCLIConfig{
+	engineID:          "go",
+	displayName:       "Go",
+	exeName:           "go.exe",
+	versionArgs:       []string{"version"},
+	exampleVersion:    "1.24",
+	defaultType:       "stable",
+	defaultArch:       "amd64",
+	usageSubcommands:  "<list|list-remote|install|use|current|update|uninstall|enable|disable|env|cache>",
+	remoteUsage:       "Usage: yawps go list-remote [--arch amd64|386|arm64] [--x86|--386|--arm64] [--unstable|--all] [--limit N]",
+	installUsage:      "Usage: yawps go install <version> [--arch amd64|386|arm64] [--x86|--386|--arm64] [--unstable|--all] [--no-use]",
+	remoteSource:      "go.dev/dl/",
+	remoteHint:        "Use --unstable/--all for RC/Beta pre-releases and --arch <amd64|386|arm64>.",
+	envFixMsg:         "\n[OK] Added Go bin directory to User PATH and configured GOROOT.",
+	envRemoveMsg:      "\n[OK] Removed Go bin directory from User PATH, unlinked junction, and cleaned managed GOROOT.",
+	allowChannelFlags: true,
+}
+
 func (r *Runner) handlePhp(args []string) int {
+	eng := r.resolveEngine("php")
+	if eng == nil {
+		fmt.Fprintln(r.Stderr, "Error: PHP engine is not registered.")
+		return 1
+	}
+	if len(args) > 0 && strings.EqualFold(strings.TrimSpace(args[0]), "ext") {
+		return r.handlePhpExt(args[1:])
+	}
+	return r.handleEngine(phpCLIConfig, eng, args)
+}
+
+func (r *Runner) handleGo(args []string) int {
+	eng := r.resolveEngine("go")
+	if eng == nil {
+		fmt.Fprintln(r.Stderr, "Error: Go engine is not registered.")
+		return 1
+	}
+	return r.handleEngine(goCLIConfig, eng, args)
+}
+
+func normalizeGoCLIArch(raw string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "amd64", "x64":
+		return "amd64", true
+	case "386", "x86":
+		return "386", true
+	case "arm64":
+		return "arm64", true
+	default:
+		return "", false
+	}
+}
+
+func (r *Runner) handleEngine(cfg engineCLIConfig, eng rt.Engine, args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(r.Stderr, "Usage: yawps php <list|list-remote|install|use|current|update|uninstall|enable|disable|ext|env|cache>")
+		fmt.Fprintf(r.Stderr, "Usage: yawps %s %s\n", cfg.engineID, cfg.usageSubcommands)
 		return 1
 	}
 
@@ -174,54 +289,52 @@ func (r *Runner) handlePhp(args []string) int {
 
 	switch sub {
 	case "list", "ls":
-		return r.handlePhpList()
+		return r.handleEngineList(cfg, eng)
 	case "list-remote", "available":
-		return r.handlePhpListRemote(rest)
+		return r.handleEngineListRemote(cfg, eng, rest)
 	case "install":
-		return r.handlePhpInstall(rest)
+		return r.handleEngineInstall(cfg, eng, rest)
 	case "use":
-		return r.handlePhpUse(rest)
+		return r.handleEngineUse(cfg, eng, rest)
 	case "current":
-		return r.handlePhpCurrent()
+		return r.handleEngineCurrent(cfg, eng)
 	case "update":
-		return r.handlePhpUpdate(rest)
+		return r.handleEngineUpdate(cfg, eng, rest)
 	case "enable":
-		if _, err := r.Reg.SetEngineEnabled("php", true); err != nil {
-			fmt.Fprintf(r.Stderr, "Error enabling PHP: %v\n", err)
+		if _, err := r.Reg.SetEngineEnabled(cfg.engineID, true); err != nil {
+			fmt.Fprintf(r.Stderr, "Error enabling %s: %v\n", cfg.displayName, err)
 			return 1
 		}
-		fmt.Fprint(r.Stdout, "\n[OK] PHP enabled on workstation (junction & PATH restored).\n\n")
+		fmt.Fprintf(r.Stdout, "\n[OK] %s enabled on workstation (junction & PATH restored).\n\n", cfg.displayName)
 		return 0
 	case "disable":
-		if _, err := r.Reg.SetEngineEnabled("php", false); err != nil {
-			fmt.Fprintf(r.Stderr, "Error disabling PHP: %v\n", err)
+		if _, err := r.Reg.SetEngineEnabled(cfg.engineID, false); err != nil {
+			fmt.Fprintf(r.Stderr, "Error disabling %s: %v\n", cfg.displayName, err)
 			return 1
 		}
-		fmt.Fprint(r.Stdout, "\n[OK] PHP disabled on workstation (PATH removed & junction unlinked; installed versions kept).\n\n")
+		fmt.Fprintf(r.Stdout, "\n[OK] %s disabled on workstation (PATH removed & junction unlinked; installed versions kept).\n\n", cfg.displayName)
 		return 0
-	case "ext":
-		return r.handlePhpExt(rest)
 	case "env":
-		return r.handlePhpEnv(rest)
+		return r.handleEngineEnv(cfg, eng, rest)
 	case "cache":
-		return r.handlePhpCache(rest)
+		return r.handleEngineCache(cfg, eng, rest)
 	case "uninstall", "remove", "rm":
-		return r.handlePhpUninstall(rest)
+		return r.handleEngineUninstall(cfg, eng, rest)
 	default:
-		fmt.Fprintf(r.Stderr, "Unknown php subcommand: %s\nRun 'yawps --help' for available commands.\n", args[0])
+		fmt.Fprintf(r.Stderr, "Unknown %s subcommand: %s\nRun 'yawps --help' for available commands.\n", cfg.engineID, args[0])
 		return 1
 	}
 }
 
-func (r *Runner) handlePhpList() int {
-	installed := r.Php.ListInstalled()
+func (r *Runner) handleEngineList(cfg engineCLIConfig, eng rt.Engine) int {
+	installed := eng.ListInstalled()
 	if len(installed) == 0 {
-		fmt.Fprintln(r.Stdout, "\nNo PHP versions installed yet.")
-		fmt.Fprintln(r.Stdout, "Run 'yawps php install <version>' to install one (e.g. yawps php install 8.3).")
+		fmt.Fprintf(r.Stdout, "\nNo %s versions installed yet.\n", cfg.displayName)
+		fmt.Fprintf(r.Stdout, "Run 'yawps %s install <version>' to install one (e.g. yawps %s install %s).\n", cfg.engineID, cfg.engineID, cfg.exampleVersion)
 		return 0
 	}
 
-	fmt.Fprintln(r.Stdout, "\nInstalled PHP Versions:")
+	fmt.Fprintf(r.Stdout, "\nInstalled %s Versions:\n", cfg.displayName)
 	for _, v := range installed {
 		activeMarker := "  "
 		tag := ""
@@ -229,92 +342,182 @@ func (r *Runner) handlePhpList() int {
 			activeMarker = "* "
 			tag = " (active)"
 		}
-		fmt.Fprintf(r.Stdout, " %s%-20s %-6s %-5s %s%s\n", activeMarker, v.ID, strings.ToUpper(v.Type), v.Arch, v.Path, tag)
+		typeLabel := v.Type
+		if cfg.allowFlavorFlags {
+			typeLabel = strings.ToUpper(typeLabel)
+		}
+		fmt.Fprintf(r.Stdout, " %s%-20s %-8s %-6s %s%s\n", activeMarker, v.ID, typeLabel, v.Arch, v.Path, tag)
 	}
 	fmt.Fprintln(r.Stdout, "")
 	return 0
 }
 
-func (r *Runner) handlePhpListRemote(args []string) int {
-	relType := "nts"
-	arch := "x64"
+func (r *Runner) handleEngineListRemote(cfg engineCLIConfig, eng rt.Engine, args []string) int {
+	relType := cfg.defaultType
+	arch := cfg.defaultArch
 	limit := 0
 
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch {
-		case a == "--ts":
+		case cfg.allowFlavorFlags && a == "--ts":
 			relType = "ts"
-		case a == "--nts":
+		case cfg.allowFlavorFlags && a == "--nts":
 			relType = "nts"
-		case a == "--x86":
+		case cfg.allowFlavorFlags && a == "--x86":
 			arch = "x86"
-		case a == "--x64":
+		case cfg.allowFlavorFlags && a == "--x64":
 			arch = "x64"
-		case a == "--limit" && i+1 < len(args):
-			if n, err := strconv.Atoi(args[i+1]); err == nil && n > 0 {
-				limit = n
+		case cfg.allowChannelFlags && a == "--unstable":
+			relType = "unstable"
+		case cfg.allowChannelFlags && a == "--all":
+			relType = "all"
+		case cfg.allowChannelFlags && a == "--stable":
+			relType = "stable"
+		case cfg.allowChannelFlags && (a == "--x86" || a == "--386"):
+			arch = "386"
+		case cfg.allowChannelFlags && (a == "--x64" || a == "--amd64"):
+			arch = "amd64"
+		case cfg.allowChannelFlags && a == "--arm64":
+			arch = "arm64"
+		case cfg.allowChannelFlags && a == "--arch":
+			if i+1 >= len(args) {
+				fmt.Fprintln(r.Stderr, cfg.remoteUsage)
+				return 1
 			}
+			norm, ok := normalizeGoCLIArch(args[i+1])
+			if !ok {
+				fmt.Fprintf(r.Stderr, "Unsupported Go arch: %s (expected amd64, 386, or arm64)\n", args[i+1])
+				return 1
+			}
+			arch = norm
+			i++
+		case cfg.allowChannelFlags && strings.HasPrefix(a, "--arch="):
+			norm, ok := normalizeGoCLIArch(strings.TrimPrefix(a, "--arch="))
+			if !ok {
+				fmt.Fprintf(r.Stderr, "Unsupported Go arch: %s (expected amd64, 386, or arm64)\n", strings.TrimPrefix(a, "--arch="))
+				return 1
+			}
+			arch = norm
+		case a == "--limit":
+			if i+1 >= len(args) {
+				fmt.Fprintln(r.Stderr, cfg.remoteUsage)
+				return 1
+			}
+			n, err := strconv.Atoi(args[i+1])
+			if err != nil || n <= 0 {
+				fmt.Fprintf(r.Stderr, "Invalid --limit value: %s\n", args[i+1])
+				return 1
+			}
+			limit = n
 			i++
 		case strings.HasPrefix(a, "--limit="):
-			if n, err := strconv.Atoi(strings.TrimPrefix(a, "--limit=")); err == nil && n > 0 {
-				limit = n
+			val := strings.TrimPrefix(a, "--limit=")
+			n, err := strconv.Atoi(val)
+			if err != nil || n <= 0 {
+				fmt.Fprintf(r.Stderr, "Invalid --limit value: %s\n", val)
+				return 1
 			}
+			limit = n
+		case strings.HasPrefix(a, "-"):
+			fmt.Fprintf(r.Stderr, "Unknown flag for list-remote: %s\n%s\n", a, cfg.remoteUsage)
+			return 1
 		}
 	}
 
-	fmt.Fprintln(r.Stdout, "\nFetching official PHP releases from windows.php.net...")
-	releases, err := r.Php.FetchRemote()
+	fmt.Fprintf(r.Stdout, "\nFetching official %s releases from %s...\n", cfg.displayName, cfg.remoteSource)
+	releases, err := eng.FetchRemote()
 	if err != nil {
 		fmt.Fprintf(r.Stderr, "Error fetching releases: %v\n", err)
 		return 1
 	}
 
 	installedSet := make(map[string]bool)
-	for _, v := range r.Php.ListInstalled() {
+	for _, v := range eng.ListInstalled() {
 		installedSet[strings.ToLower(v.ID)] = true
 	}
 
-	fmt.Fprintf(r.Stdout, "\nAvailable Official Releases (%s %s):\n", strings.ToUpper(relType), arch)
+	headerType := relType
+	if cfg.allowFlavorFlags {
+		headerType = strings.ToUpper(relType)
+	}
+	fmt.Fprintf(r.Stdout, "\nAvailable Official Releases (%s %s):\n", headerType, arch)
 	count := 0
 	for _, rel := range releases {
-		if rel.Type == relType && rel.Arch == arch {
+		matchType := strings.EqualFold(rel.Type, relType) || (cfg.allowChannelFlags && relType == "all")
+		if matchType && strings.EqualFold(rel.Arch, arch) {
 			mark := ""
 			if installedSet[strings.ToLower(rel.ID)] {
 				mark = " [installed]"
 			}
-			fmt.Fprintf(r.Stdout, "  - %-20s (PHP %s, %s)%s\n", rel.ID, rel.Version, rel.Compiler, mark)
+			detail := rel.Compiler
+			if cfg.allowChannelFlags {
+				detail = rel.Type + ", " + rel.Arch
+			}
+			fmt.Fprintf(r.Stdout, "  - %-22s (%s %s, %s)%s\n", rel.ID, cfg.displayName, rel.Version, detail, mark)
 			count++
 			if limit > 0 && count >= limit {
 				break
 			}
 		}
 	}
-	fmt.Fprintf(r.Stdout, "\nShowing %d %s %s release(s). Use --ts for Thread Safe and --x86 for 32-bit.\n\n", count, strings.ToUpper(relType), arch)
+	fmt.Fprintf(r.Stdout, "\nShowing %d %s %s release(s). %s\n\n", count, headerType, arch, cfg.remoteHint)
 	return 0
 }
 
-func (r *Runner) handlePhpInstall(args []string) int {
+func (r *Runner) handleEngineInstall(cfg engineCLIConfig, eng rt.Engine, args []string) int {
 	query := ""
-	relType := "nts"
-	arch := "x64"
+	relType := cfg.defaultType
+	arch := cfg.defaultArch
 	noUse := false
 
-	for _, a := range args {
-		switch a {
-		case "--ts":
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case cfg.allowFlavorFlags && a == "--ts":
 			relType = "ts"
-		case "--nts":
+		case cfg.allowFlavorFlags && a == "--nts":
 			relType = "nts"
-		case "--x86":
+		case cfg.allowFlavorFlags && a == "--x86":
 			arch = "x86"
-		case "--x64":
+		case cfg.allowFlavorFlags && a == "--x64":
 			arch = "x64"
-		case "--no-use":
+		case cfg.allowChannelFlags && a == "--unstable":
+			relType = "unstable"
+		case cfg.allowChannelFlags && a == "--all":
+			relType = "all"
+		case cfg.allowChannelFlags && a == "--stable":
+			relType = "stable"
+		case cfg.allowChannelFlags && (a == "--x86" || a == "--386"):
+			arch = "386"
+		case cfg.allowChannelFlags && (a == "--x64" || a == "--amd64"):
+			arch = "amd64"
+		case cfg.allowChannelFlags && a == "--arm64":
+			arch = "arm64"
+		case cfg.allowChannelFlags && a == "--arch":
+			if i+1 >= len(args) {
+				fmt.Fprintln(r.Stderr, cfg.installUsage)
+				return 1
+			}
+			norm, ok := normalizeGoCLIArch(args[i+1])
+			if !ok {
+				fmt.Fprintf(r.Stderr, "Unsupported Go arch: %s (expected amd64, 386, or arm64)\n", args[i+1])
+				return 1
+			}
+			arch = norm
+			i++
+		case cfg.allowChannelFlags && strings.HasPrefix(a, "--arch="):
+			norm, ok := normalizeGoCLIArch(strings.TrimPrefix(a, "--arch="))
+			if !ok {
+				fmt.Fprintf(r.Stderr, "Unsupported Go arch: %s (expected amd64, 386, or arm64)\n", strings.TrimPrefix(a, "--arch="))
+				return 1
+			}
+			arch = norm
+		case a == "--no-use":
 			noUse = true
 		default:
 			if strings.HasPrefix(a, "-") {
-				fmt.Fprintf(r.Stderr, "Unknown flag for install: %s\nUsage: yawps php install <version> [--ts] [--x86] [--no-use]\n", a)
+				fmt.Fprintf(r.Stderr, "Unknown flag for install: %s\n%s\n", a, cfg.installUsage)
 				return 1
 			}
 			if query == "" {
@@ -324,15 +527,19 @@ func (r *Runner) handlePhpInstall(args []string) int {
 	}
 
 	if query == "" {
-		fmt.Fprintln(r.Stderr, "Usage: yawps php install <version> [--ts] [--x86] [--no-use]")
+		fmt.Fprintln(r.Stderr, cfg.installUsage)
 		return 1
 	}
 
-	existing := r.Php.ListInstalled()
+	existing := eng.ListInstalled()
 	autoSwitch := !noUse || len(existing) == 0
 
-	fmt.Fprintf(r.Stdout, "\nStarting installation for PHP '%s' (%s %s)...\n", query, strings.ToUpper(relType), arch)
-	res, err := r.Php.Install(rt.InstallOptions{
+	labelType := relType
+	if cfg.allowFlavorFlags {
+		labelType = strings.ToUpper(relType)
+	}
+	fmt.Fprintf(r.Stdout, "\nStarting installation for %s '%s' (%s %s)...\n", cfg.displayName, query, labelType, arch)
+	res, err := eng.Install(rt.InstallOptions{
 		Query:      query,
 		Type:       relType,
 		Arch:       arch,
@@ -348,62 +555,62 @@ func (r *Runner) handlePhpInstall(args []string) int {
 	}
 
 	if res.AlreadyInstalled {
-		fmt.Fprintf(r.Stdout, "\nPHP %s is already installed in %s\n", res.Release.Version, res.TargetDir)
+		fmt.Fprintf(r.Stdout, "\n%s %s is already installed in %s\n", cfg.displayName, res.Release.Version, res.TargetDir)
 	} else {
-		fmt.Fprintf(r.Stdout, "\n[OK] Successfully installed PHP %s in %s\n", res.Release.Version, res.TargetDir)
+		fmt.Fprintf(r.Stdout, "\n[OK] Successfully installed %s %s in %s\n", cfg.displayName, res.Release.Version, res.TargetDir)
 	}
 
 	if autoSwitch && res.Release != nil {
-		fmt.Fprintf(r.Stdout, "* Active PHP set to: %s\n\n", res.Release.ID)
+		fmt.Fprintf(r.Stdout, "* Active %s set to: %s\n\n", cfg.displayName, res.Release.ID)
 	}
 	return 0
 }
 
-func (r *Runner) handlePhpUse(args []string) int {
+func (r *Runner) handleEngineUse(cfg engineCLIConfig, eng rt.Engine, args []string) int {
 	if len(args) == 0 || strings.TrimSpace(args[0]) == "" {
-		fmt.Fprintln(r.Stderr, "Usage: yawps php use <version>")
+		fmt.Fprintf(r.Stderr, "Usage: yawps %s use <version>\n", cfg.engineID)
 		return 1
 	}
-	target, err := r.Php.Switch(args[0])
+	target, err := eng.Switch(args[0])
 	if err != nil {
 		fmt.Fprintf(r.Stderr, "\n[ERROR] %v\n\n", err)
 		return 1
 	}
-	fmt.Fprintf(r.Stdout, "\n[OK] Active PHP switched to: %s (%s)\n\n", target.ID, target.Path)
+	fmt.Fprintf(r.Stdout, "\n[OK] Active %s switched to: %s (%s)\n\n", cfg.displayName, target.ID, target.Path)
 	return 0
 }
 
-func (r *Runner) handlePhpCurrent() int {
-	cur := r.Php.GetCurrent()
+func (r *Runner) handleEngineCurrent(cfg engineCLIConfig, eng rt.Engine) int {
+	cur := eng.GetCurrent()
 	if cur == nil {
-		fmt.Fprintln(r.Stdout, "\nNo PHP version currently active. Use 'yawps php use <version>' to activate one.")
+		fmt.Fprintf(r.Stdout, "\nNo %s version currently active. Use 'yawps %s use <version>' to activate one.\n", cfg.displayName, cfg.engineID)
 		return 0
 	}
 
-	fmt.Fprintf(r.Stdout, "\n* Active PHP Version: %s\n", cur.ID)
-	fmt.Fprintf(r.Stdout, "  Junction: %s -> %s\n\n", r.Php.CurrentLink(), cur.Path)
+	fmt.Fprintf(r.Stdout, "\n* Active %s Version: %s\n", cfg.displayName, cur.ID)
+	fmt.Fprintf(r.Stdout, "  Junction: %s -> %s\n\n", eng.CurrentLink(), cur.Path)
 
-	cmd := exec.Command(cur.ExecutablePath, "-v")
+	cmd := exec.Command(cur.ExecutablePath, cfg.versionArgs...)
 	cmd.Stdout = r.Stdout
 	cmd.Stderr = r.Stderr
 	if err := cmd.Run(); err != nil {
-		fmt.Fprintf(r.Stderr, "Failed to invoke php -v: %v\n", err)
+		fmt.Fprintf(r.Stderr, "Failed to invoke %s %s: %v\n", cfg.exeName, strings.Join(cfg.versionArgs, " "), err)
 		return 1
 	}
 	fmt.Fprintln(r.Stdout, "")
 	return 0
 }
 
-func (r *Runner) handlePhpUpdate(args []string) int {
+func (r *Runner) handleEngineUpdate(cfg engineCLIConfig, eng rt.Engine, args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(r.Stdout, "\nChecking for official PHP patch updates...")
-		updates, err := r.Php.CheckUpdates()
+		fmt.Fprintf(r.Stdout, "\nChecking for official %s patch updates...\n", cfg.displayName)
+		updates, err := eng.CheckUpdates()
 		if err != nil {
 			fmt.Fprintf(r.Stderr, "Error checking updates: %v\n", err)
 			return 1
 		}
 		if len(updates) == 0 {
-			fmt.Fprintln(r.Stdout, "[OK] All installed PHP versions are up to date!")
+			fmt.Fprintf(r.Stdout, "[OK] All installed %s versions are up to date!\n", cfg.displayName)
 			return 0
 		}
 		for _, u := range updates {
@@ -414,8 +621,8 @@ func (r *Runner) handlePhpUpdate(args []string) int {
 	}
 
 	versionID := args[0]
-	fmt.Fprintf(r.Stdout, "\nUpdating PHP '%s'...\n", versionID)
-	res, err := r.Php.Update(versionID, func(p platform.ProgressInfo) {
+	fmt.Fprintf(r.Stdout, "\nUpdating %s '%s'...\n", cfg.displayName, versionID)
+	res, err := eng.Update(versionID, func(p platform.ProgressInfo) {
 		fmt.Fprintf(r.Stdout, "\r[%3d%%] %-60s", p.Percent, p.Message)
 	})
 	fmt.Fprintln(r.Stdout, "")
@@ -427,7 +634,7 @@ func (r *Runner) handlePhpUpdate(args []string) int {
 		fmt.Fprintf(r.Stdout, "[OK] %s (%s)\n\n", res.Message, res.CurrentVersion)
 		return 0
 	}
-	fmt.Fprintf(r.Stdout, "[OK] Updated PHP %s -> %s (switched=%v)\n\n", res.OldVersion, res.NewVersion, res.Switched)
+	fmt.Fprintf(r.Stdout, "[OK] Updated %s %s -> %s (switched=%v)\n\n", cfg.displayName, res.OldVersion, res.NewVersion, res.Switched)
 	return 0
 }
 
@@ -482,7 +689,7 @@ func (r *Runner) handlePhpExt(args []string) int {
 	return 1
 }
 
-func (r *Runner) handlePhpEnv(args []string) int {
+func (r *Runner) handleEngineEnv(cfg engineCLIConfig, eng rt.Engine, args []string) int {
 	sub := "check"
 	if len(args) > 0 {
 		sub = strings.ToLower(args[0])
@@ -490,65 +697,82 @@ func (r *Runner) handlePhpEnv(args []string) int {
 
 	switch sub {
 	case "check", "status":
-		status := r.Php.GetPathStatus()
+		status := eng.GetPathStatus()
 		osInfo := platform.GetWindowsVersionInfo()
-		fmt.Fprintln(r.Stdout, "\nPHP Environment & PATH Status:")
+		fmt.Fprintf(r.Stdout, "\n%s Environment & PATH Status:\n", cfg.displayName)
 		if osInfo.IsWindows {
 			fmt.Fprintf(r.Stdout, "Operating System: %s (%s)\n", osInfo.OSName, osInfo.Kernel)
 		}
 		fmt.Fprintf(r.Stdout, "Current Junction: %s\n", status.CurrentLink)
+		if status.PathEntry != "" && !strings.EqualFold(status.PathEntry, status.CurrentLink) {
+			fmt.Fprintf(r.Stdout, "PATH Entry:       %s\n", status.PathEntry)
+		}
 		inPathStr := "No"
 		if status.IsInUserPath {
 			inPathStr = "Yes"
 		}
 		fmt.Fprintf(r.Stdout, "In User PATH:     %s\n", inPathStr)
-		fmt.Fprintln(r.Stdout, "Active 'php.exe' precedence:")
+		if len(status.EnvVars) > 0 {
+			fmt.Fprintln(r.Stdout, "Environment Variables:")
+			for _, ev := range status.EnvVars {
+				state := "not configured"
+				if ev.IsConfigured {
+					state = "configured"
+				}
+				fmt.Fprintf(r.Stdout, "  - %-10s = %s [%s]\n", ev.Name, ev.Value, state)
+			}
+		}
+		managedDir := status.PathEntry
+		if managedDir == "" {
+			managedDir = status.CurrentLink
+		}
+		fmt.Fprintf(r.Stdout, "Active '%s' precedence:\n", cfg.exeName)
 		if len(status.ActiveLocations) > 0 {
 			for _, loc := range status.ActiveLocations {
 				note := "(external)"
-				if platform.IsPathManagedByDir(loc, status.CurrentLink) {
+				if platform.IsPathManagedByDir(loc, managedDir) {
 					note = "(managed by YAWPS)"
 				}
 				fmt.Fprintf(r.Stdout, "  - %s %s\n", loc, note)
 			}
 		} else {
-			fmt.Fprintln(r.Stdout, "  No php.exe detected in PATH.")
+			fmt.Fprintf(r.Stdout, "  No %s detected in PATH.\n", cfg.exeName)
 		}
 		fmt.Fprintln(r.Stdout, "")
 		return 0
 
 	case "fix":
-		if err := r.Php.FixPath(); err != nil {
+		if err := eng.FixPath(); err != nil {
 			fmt.Fprintf(r.Stderr, "Error: %v\n", err)
 			return 1
 		}
-		fmt.Fprintln(r.Stdout, "\n[OK] Added PHP current junction to User PATH.")
+		fmt.Fprintln(r.Stdout, cfg.envFixMsg)
 		return 0
 
 	case "remove", "unlink":
-		if err := r.Php.RemovePath(); err != nil {
+		if err := eng.RemovePath(); err != nil {
 			fmt.Fprintf(r.Stderr, "Error: %v\n", err)
 			return 1
 		}
-		fmt.Fprintln(r.Stdout, "\n[OK] Removed PHP current junction from User PATH and unlinked junction.")
+		fmt.Fprintln(r.Stdout, cfg.envRemoveMsg)
 		return 0
 
 	default:
-		fmt.Fprintln(r.Stderr, "Usage: yawps php env [check|fix|remove]")
+		fmt.Fprintf(r.Stderr, "Usage: yawps %s env [check|fix|remove]\n", cfg.engineID)
 		return 1
 	}
 }
 
-func (r *Runner) handlePhpCache(args []string) int {
+func (r *Runner) handleEngineCache(cfg engineCLIConfig, eng rt.Engine, args []string) int {
 	if len(args) == 0 || strings.ToLower(args[0]) != "clean" {
-		fmt.Fprintln(r.Stderr, "Usage: yawps php cache clean [version]")
+		fmt.Fprintf(r.Stderr, "Usage: yawps %s cache clean [version]\n", cfg.engineID)
 		return 1
 	}
 	filter := ""
 	if len(args) > 1 {
 		filter = args[1]
 	}
-	deleted, err := r.Php.CleanCache(filter)
+	deleted, err := eng.CleanCache(filter)
 	if err != nil {
 		fmt.Fprintf(r.Stderr, "Error: %v\n", err)
 		return 1
@@ -557,7 +781,7 @@ func (r *Runner) handlePhpCache(args []string) int {
 	return 0
 }
 
-func (r *Runner) handlePhpUninstall(args []string) int {
+func (r *Runner) handleEngineUninstall(cfg engineCLIConfig, eng rt.Engine, args []string) int {
 	versionID := ""
 	cleanCache := false
 	autoSwitch := true
@@ -573,7 +797,7 @@ func (r *Runner) handlePhpUninstall(args []string) int {
 			yes = true
 		default:
 			if strings.HasPrefix(a, "-") {
-				fmt.Fprintf(r.Stderr, "Unknown flag for uninstall: %s\nUsage: yawps php uninstall <version> [--clean-cache] [--no-switch] [-y]\n", a)
+				fmt.Fprintf(r.Stderr, "Unknown flag for uninstall: %s\nUsage: yawps %s uninstall <version> [--clean-cache] [--no-switch] [-y]\n", a, cfg.engineID)
 				return 1
 			}
 			if versionID == "" {
@@ -583,18 +807,18 @@ func (r *Runner) handlePhpUninstall(args []string) int {
 	}
 
 	if versionID == "" {
-		fmt.Fprintln(r.Stderr, "Usage: yawps php uninstall <version> [--clean-cache] [--no-switch] [-y]")
+		fmt.Fprintf(r.Stderr, "Usage: yawps %s uninstall <version> [--clean-cache] [--no-switch] [-y]\n", cfg.engineID)
 		return 1
 	}
 
 	if !yes {
-		if !r.confirmPrompt(fmt.Sprintf("Uninstall PHP '%s'?", versionID)) {
+		if !r.confirmPrompt(fmt.Sprintf("Uninstall %s '%s'?", cfg.displayName, versionID)) {
 			fmt.Fprintln(r.Stdout, "Cancelled.")
 			return 0
 		}
 	}
 
-	res, err := r.Php.Uninstall(rt.UninstallOptions{
+	res, err := eng.Uninstall(rt.UninstallOptions{
 		VersionID:  versionID,
 		CleanCache: cleanCache,
 		AutoSwitch: autoSwitch,
@@ -604,7 +828,7 @@ func (r *Runner) handlePhpUninstall(args []string) int {
 		return 1
 	}
 
-	msg := fmt.Sprintf("\n[OK] Successfully uninstalled PHP %s.", res.Target.Version)
+	msg := fmt.Sprintf("\n[OK] Successfully uninstalled %s %s.", cfg.displayName, res.Target.Version)
 	if res.SwitchedTo != nil {
 		msg += fmt.Sprintf(" (Switched active to %s)", res.SwitchedTo.Version)
 	}
@@ -897,6 +1121,18 @@ PHP Engine Commands:
   php env [check|fix|remove]                Inspect or mutate PHP User PATH & junction
   php cache clean [version]                 Clean cached PHP zip archives
   php uninstall <version> [--clean-cache] [--no-switch] [-y]  Uninstall a PHP version
+
+Go Engine Commands:
+  go list, ls                               List installed Go versions
+  go list-remote [--arch amd64|386|arm64] [--unstable|--all] [--limit N]  List official releases from go.dev
+  go install <version> [--arch amd64|386|arm64] [--unstable|--all] [--no-use]  Install and configure a Go version
+  go use <version>                          Switch active Go version
+  go current                                Show active Go version and run go version
+  go update [version]                       Check or install branch patch updates
+  go enable | disable                       Enable or disable Go on workstation PATH, junction & GOROOT
+  go env [check|fix|remove]                 Inspect or mutate Go User PATH, junction & GOROOT
+  go cache clean [version]                  Clean cached Go zip archives
+  go uninstall <version> [--clean-cache] [--no-switch] [-y]  Uninstall a Go version
 
 Composer Tool Commands:
   composer status                           Inspect Composer and active PHP dependency

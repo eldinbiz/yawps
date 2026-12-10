@@ -2858,3 +2858,48 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   gap: 10px;
 }
 
+.go-filter-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.go-search-box {
+  flex: 1 1 260px;
+  margin-bottom: 0;
+}
+
+.env-var-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  background: var(--bg-surface-low);
+  border: var(--border-thin) solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+}
+
+.env-var-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.env-var-name {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 82px;
+}
+
+.path-origin-tag.warn {
+  background: var(--accent-primary);
+  color: var(--on-accent-primary);
+}
+

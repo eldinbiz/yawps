@@ -56,6 +56,7 @@ class MockElement {
     this.scrollTop = 0;
     this.scrollHeight = 100;
     this.attributes = {};
+    this.dataset = {};
   }
   get options() {
     return this.children;
@@ -120,9 +121,15 @@ function createMockEnvironment(options = {}) {
     'workspace-health-dot', 'workspace-health-text',
     'migration-alert-banner', 'migration-alert-message', 'migration-alert-path',
     'sidebar-engines-list', 'sidebar-tools-list',
-    'php-active-version-name', 'php-active-status-dot', 'php-path-status-pill', 'php-path-status-text',
-    'php-quick-switch-select', 'php-enable-toggle', 'php-enable-label', 'installed-count-badge',
+    'view-engine', 'view-tool-composer',
+    'engine-header-label', 'engine-active-version-name', 'engine-active-status-dot',
+    'engine-path-status-pill', 'engine-path-status-text',
+    'engine-quick-switch-select', 'engine-enable-toggle', 'engine-enable-label', 'installed-count-badge',
+    'installed-pane-title', 'installed-pane-subtitle', 'installed-empty-title', 'installed-empty-desc',
     'installed-list', 'installed-empty', 'updates-alert-box', 'updates-alert-desc',
+    'download-pane-title', 'download-pane-subtitle',
+    'php-download-filters', 'branch-chips',
+    'go-download-filters', 'go-compact-filter-bar', 'go-release-search', 'go-branch-select',
     'remote-list', 'extensions-list', 'ext-search-input', 'ext-version-select', 'ext-category-chips',
     'directives-version-select', 'input-memory-limit', 'input-upload-max-filesize',
     'input-post-max-size', 'input-max-execution-time', 'switch-display-errors', 'display-errors-label',
@@ -131,7 +138,10 @@ function createMockEnvironment(options = {}) {
     'toast', 'btn-theme-toggle', 'theme-toggle-icon', 'theme-toggle-label',
     'modal-confirm', 'modal-confirm-title', 'modal-confirm-desc', 'modal-confirm-list',
     'btn-modal-confirm-ok', 'btn-modal-confirm-cancel',
-    'env-os-name', 'env-os-badge', 'env-junction-path', 'env-target-path', 'detected-paths-list',
+    'env-pane-subtitle', 'env-how-desc', 'env-os-name', 'env-os-badge',
+    'env-junction-path', 'env-target-path', 'env-path-entry-item', 'env-path-entry',
+    'env-vars-card', 'env-vars-list', 'env-detected-title', 'env-detected-desc',
+    'detected-paths-list', 'cli-cheat-sheet',
     'composer-php-dependency-alert', 'composer-php-dependency-desc',
     'btn-composer-install', 'btn-composer-update', 'btn-composer-uninstall-modal',
     'btn-composer-update-all', 'btn-pkg-require', 'composer-not-installed-alert',
@@ -142,13 +152,39 @@ function createMockEnvironment(options = {}) {
     'composer-console-drawer', 'composer-console-title', 'composer-console-spinner', 'composer-console-output'
   ];
   ids.forEach((id) => {
-    const tag = id.includes('select') ? 'select' : (id.includes('input') || id.includes('switch') || id.includes('toggle') ? 'input' : 'div');
+    const tag = id.includes('select') ? 'select' : (id.includes('input') || id.includes('switch') || id.includes('toggle') || id.includes('search') ? 'input' : 'div');
     elements.set(id, new MockElement(tag, id));
   });
   elements.get('modal-confirm').classList.add('hidden');
   elements.get('toast').classList.add('hidden');
   elements.get('migration-alert-banner').classList.add('hidden');
   elements.get('composer-php-dependency-alert').classList.add('hidden');
+  elements.get('go-download-filters').classList.add('hidden');
+  elements.get('go-compact-filter-bar').classList.add('hidden');
+  elements.get('env-path-entry-item').classList.add('hidden');
+  elements.get('env-vars-card').classList.add('hidden');
+
+  const subTabButtons = [
+    { tab: 'tab-installed', cap: 'installed' },
+    { tab: 'tab-download', cap: 'download' },
+    { tab: 'tab-extensions', cap: 'extensions' },
+    { tab: 'tab-directives', cap: 'directives' },
+    { tab: 'tab-env', cap: 'env' }
+  ].map(({ tab, cap }) => {
+    const btn = new MockElement('button');
+    btn.dataset.tab = tab;
+    btn.dataset.cap = cap;
+    if (tab === 'tab-installed') btn.classList.add('active');
+    return btn;
+  });
+
+  const subTabPanes = ['tab-installed', 'tab-download', 'tab-extensions', 'tab-directives', 'tab-env'].map((tab) => {
+    const pane = new MockElement('section', tab);
+    pane.classList.add('sub-tab-pane');
+    if (tab === 'tab-installed') pane.classList.add('active');
+    elements.set(tab, pane);
+    return pane;
+  });
 
   const tzSelect = elements.get('select-timezone');
   ['UTC', 'Asia/Tokyo', 'America/New_York'].forEach((tz) => {
@@ -163,8 +199,24 @@ function createMockEnvironment(options = {}) {
     documentElement,
     getElementById: (id) => elements.get(id) || null,
     createElement: (tag) => new MockElement(tag),
-    querySelector: () => new MockElement('button'),
-    querySelectorAll: () => [],
+    querySelector: (sel) => {
+      if (sel && sel.includes('.sub-tab-btn')) {
+        return subTabButtons[0];
+      }
+      return new MockElement('button');
+    },
+    querySelectorAll: (sel) => {
+      if (sel === '.sub-tab-btn[data-cap]' || sel === '.sub-tab-btn') {
+        return subTabButtons;
+      }
+      if (sel === '.sub-tab-pane') {
+        return subTabPanes;
+      }
+      if (sel === '.workspace-view') {
+        return [elements.get('view-engine'), elements.get('view-tool-composer')];
+      }
+      return [];
+    },
     addEventListener: () => {}
   };
 
@@ -202,10 +254,11 @@ function createMockEnvironment(options = {}) {
       id: 'php',
       displayName: 'PHP',
       category: 'engine',
+      capabilities: ['installed', 'download', 'extensions', 'directives', 'env'],
       enabled: true,
       current: { id: 'php-8.4.5-nts-x64', engineId: 'php', version: '8.4.5', type: 'nts', arch: 'x64', isActive: true, path: 'C:\\yawps\\engines\\php\\versions\\php-8.4.5-nts-x64', configPath: 'C:\\yawps\\engines\\php\\versions\\php-8.4.5-nts-x64\\php.ini' },
       installedCount: 1,
-      pathStatus: { currentLink: 'C:\\yawps\\engines\\php\\current', isInUserPath: true, activeLocations: [] }
+      pathStatus: { currentLink: 'C:\\yawps\\engines\\php\\current', pathEntry: 'C:\\yawps\\engines\\php\\current', isInUserPath: true, activeLocations: [] }
     }],
     tools: [{
       id: 'composer',
@@ -226,6 +279,33 @@ function createMockEnvironment(options = {}) {
     currentLink: 'C:\\yawps\\engines\\php\\current'
   };
 
+  let goEngineState = options.goEngineState || {
+    summary: {
+      id: 'go',
+      displayName: 'Go',
+      category: 'engine',
+      capabilities: ['installed', 'download', 'env'],
+      enabled: true,
+      current: { id: 'go-1.24.2-amd64', engineId: 'go', version: '1.24.2', type: 'stable', arch: 'amd64', isActive: true, path: 'C:\\yawps\\engines\\go\\versions\\go-1.24.2-amd64' },
+      installedCount: 1,
+      pathStatus: {
+        currentLink: 'C:\\yawps\\engines\\go\\current',
+        pathEntry: 'C:\\yawps\\engines\\go\\current\\bin',
+        isInUserPath: true,
+        activeLocations: ['C:\\yawps\\engines\\go\\current\\bin\\go.exe', 'C:\\Program Files\\Go\\bin\\go.exe'],
+        isPrimary: true,
+        envVars: [
+          { name: 'GOROOT', value: 'C:\\yawps\\engines\\go\\current', isConfigured: true },
+          { name: 'GOPATH', value: 'C:\\Users\\dev\\go', isConfigured: true }
+        ]
+      }
+    },
+    installed: [
+      { id: 'go-1.24.2-amd64', engineId: 'go', version: '1.24.2', type: 'stable', arch: 'amd64', isActive: true, path: 'C:\\yawps\\engines\\go\\versions\\go-1.24.2-amd64' }
+    ],
+    currentLink: 'C:\\yawps\\engines\\go\\current'
+  };
+
   global.window = {
     confirm: () => {
       confirmCalled = true;
@@ -240,7 +320,7 @@ function createMockEnvironment(options = {}) {
     },
     api: Object.assign({
       getWorkspaceState: async () => workspaceState,
-      engineGetState: async () => phpEngineState,
+      engineGetState: async (engineId = 'php') => (String(engineId).toLowerCase() === 'go' ? goEngineState : phpEngineState),
       retryLegacyMigration: async () => {
         retryMigrationCalls++;
         workspaceState = Object.assign({}, workspaceState, {
@@ -255,6 +335,12 @@ function createMockEnvironment(options = {}) {
       },
       engineSetEnabled: async (engineId, enabled) => {
         setEnabledCalls.push({ engineId, enabled });
+        if (String(engineId).toLowerCase() === 'go') {
+          goEngineState = Object.assign({}, goEngineState, {
+            summary: Object.assign({}, goEngineState.summary, { enabled, current: enabled ? goEngineState.summary.current : null })
+          });
+          return goEngineState;
+        }
         phpEngineState = Object.assign({}, phpEngineState, {
           summary: Object.assign({}, phpEngineState.summary, { enabled, current: enabled ? phpEngineState.summary.current : null })
         });
@@ -263,9 +349,12 @@ function createMockEnvironment(options = {}) {
         });
         return phpEngineState;
       },
-      engineFixPath: async () => {
+      engineFixPath: async (engineId = 'php') => {
         fixPathCalls++;
-        return { currentLink: 'C:\\yawps\\engines\\php\\current', isInUserPath: true, activeLocations: [] };
+        if (String(engineId).toLowerCase() === 'go') {
+          return goEngineState.summary.pathStatus;
+        }
+        return { currentLink: 'C:\\yawps\\engines\\php\\current', pathEntry: 'C:\\yawps\\engines\\php\\current', isInUserPath: true, activeLocations: [] };
       },
       engineCheckUpdates: async () => {
         checkUpdateCalls++;
@@ -275,6 +364,7 @@ function createMockEnvironment(options = {}) {
         engineUpdateCalls.push({ engineId, versionId });
         return { updated: true, oldVersion: '8.3.10', newVersion: '8.3.20', switched: true, message: 'Updated', currentVersion: '8.3.20' };
       },
+      engineGetRemoteReleases: async () => [],
       phpGetDirectives: async () => ({
         'memory_limit': '512M',
         'upload_max_filesize': '64M',
@@ -304,6 +394,8 @@ function createMockEnvironment(options = {}) {
   return {
     app,
     elements,
+    subTabButtons,
+    subTabPanes,
     documentElement,
     storage,
     setSystemDark: (nextDark) => {
@@ -348,13 +440,18 @@ test('static assets enforce multi-engine shell layout, strict CLI cheat sheet, N
   assert.match(topBarHtml, /WORKSPACE HEALTH/);
   assert.match(topBarHtml, /id="btn-theme-toggle"/);
   assert.match(topBarHtml, /id="btn-refresh"/);
-  assert.equal(/php-quick-switch-select|php-path-status-pill|php-enable-toggle/.test(topBarHtml), false, 'global top bar must remain engine-agnostic');
+  assert.equal(/engine-quick-switch-select|engine-path-status-pill|engine-enable-toggle/.test(topBarHtml), false, 'global top bar must remain engine-agnostic');
 
-  // PHP Engine Header & 5 horizontal sub-tabs live inside #view-engine-php
-  assert.match(html, /id="view-engine-php"/);
-  assert.match(html, /id="php-quick-switch-select"/);
-  assert.match(html, /id="php-path-status-pill"/);
-  assert.match(html, /id="php-enable-toggle"/);
+  // Shared capability-driven Engine View & Go controls live inside #view-engine
+  assert.match(html, /id="view-engine"/);
+  assert.match(html, /id="engine-quick-switch-select"/);
+  assert.match(html, /id="engine-path-status-pill"/);
+  assert.match(html, /id="engine-enable-toggle"/);
+  assert.match(html, /data-cap="extensions"/);
+  assert.match(html, /data-cap="directives"/);
+  assert.match(html, /id="go-download-filters"/);
+  assert.match(html, /id="env-path-entry-item"/);
+  assert.match(html, /id="env-vars-card"/);
   assert.match(html, /id="view-tool-composer"/);
   assert.match(html, /id="composer-php-dependency-alert"/);
   assert.match(html, /prefers-color-scheme:\s*dark/);
@@ -382,6 +479,9 @@ test('static assets enforce multi-engine shell layout, strict CLI cheat sheet, N
   assert.match(css, /\.console-output[\s\S]*user-select:\s*text;/);
   assert.match(css, /\.engine-header-card/);
   assert.match(css, /\.sub-tabs-bar/);
+  assert.match(css, /\.go-filter-bar/);
+  assert.match(css, /\.env-var-row/);
+  assert.match(css, /\.path-origin-tag\.warn/);
 
   const fontRefs = [...css.matchAll(/url\(['"](\.\/fonts\/[^'"]+)['"]\)/g)].map(m => m[1]);
   assert.equal(fontRefs.length, 10);
@@ -494,9 +594,9 @@ test('workspace state renders dynamic sidebar, blocked migration retry, and PHP 
 
     await env.app.handleTogglePhpEnabled(false);
     assert.deepEqual(env.getSetEnabledCalls(), [{ engineId: 'php', enabled: false }]);
-    assert.equal(env.elements.get('php-enable-toggle').checked, false);
-    assert.equal(env.elements.get('php-enable-label').textContent, 'Disabled');
-    assert.equal(env.elements.get('php-active-version-name').textContent, 'Disabled on Workstation');
+    assert.equal(env.elements.get('engine-enable-toggle').checked, false);
+    assert.equal(env.elements.get('engine-enable-label').textContent, 'Disabled');
+    assert.equal(env.elements.get('engine-active-version-name').textContent, 'Disabled on Workstation');
   } finally {
     global.setTimeout = origSetTimeout;
     global.clearTimeout = origClearTimeout;
@@ -657,7 +757,8 @@ test('showToast cancels overlapping timers and updatePathStatusUI clears sticky 
     global.clearTimeout = origClearTimeout;
   }
 
-  const pill = elements.get('php-path-status-pill');
+  const pill = elements.get('engine-path-status-pill');
+  app.appState.engineEnabled = true;
   app.appState.phpEnabled = true;
   app.appState.pathStatus = { isInUserPath: false, currentLink: 'C:\\yawps\\engines\\php\\current' };
   app.updatePathStatusUI();
@@ -708,3 +809,189 @@ test('header 2-state theme switch initializes from OS prefers-color-scheme and p
   assert.equal(env.storage['yawps-theme'], 'light');
   assert.equal(btn.getAttribute('aria-checked'), 'false');
 });
+
+test('capability-driven engine shell gates PHP-only sub-tabs for Go while preserving Model A Composer under TOOLS', async () => {
+  const multiWs = {
+    osInfo: { osName: 'Windows 11', kernel: '10.0.22631', isSupported: true },
+    migrationStatus: { status: 'ok', migratedFromLegacy: false, lockedPath: '', message: '' },
+    health: { totalEngines: 2, enabledEngines: 2, activeEngines: 2, totalTools: 1, installedTools: 1, pathWarnings: 0, migrationBlocked: false },
+    engines: [
+      {
+        id: 'php',
+        displayName: 'PHP',
+        category: 'engine',
+        capabilities: ['installed', 'download', 'extensions', 'directives', 'env'],
+        enabled: true,
+        current: { id: 'php-8.4.5-nts-x64', engineId: 'php', version: '8.4.5', type: 'nts', arch: 'x64', isActive: true, path: 'C:\\yawps\\engines\\php\\versions\\php-8.4.5-nts-x64' },
+        installedCount: 1,
+        pathStatus: { currentLink: 'C:\\yawps\\engines\\php\\current', pathEntry: 'C:\\yawps\\engines\\php\\current', isInUserPath: true, activeLocations: [] }
+      },
+      {
+        id: 'go',
+        displayName: 'Go',
+        category: 'engine',
+        capabilities: ['installed', 'download', 'env'],
+        enabled: true,
+        current: { id: 'go-1.24.2-amd64', engineId: 'go', version: '1.24.2', type: 'stable', arch: 'amd64', isActive: true, path: 'C:\\yawps\\engines\\go\\versions\\go-1.24.2-amd64' },
+        installedCount: 1,
+        pathStatus: { currentLink: 'C:\\yawps\\engines\\go\\current', pathEntry: 'C:\\yawps\\engines\\go\\current\\bin', isInUserPath: true, activeLocations: [] }
+      }
+    ],
+    tools: [
+      { id: 'composer', displayName: 'Composer', installed: true, version: '2.8.5', enabled: true, dependsOnEngine: 'php', dependencySatisfied: true }
+    ]
+  };
+
+  const env = createMockEnvironment({ workspaceState: multiWs });
+  const { app, elements, subTabButtons } = env;
+
+  await app.refreshWorkspaceState();
+
+  // Model A sidebar: both engines under ENGINES, Composer preserved under TOOLS
+  const enginesHtml = elements.get('sidebar-engines-list').innerHTML;
+  const toolsHtml = elements.get('sidebar-tools-list').innerHTML;
+  assert.match(enginesHtml, /data-view="engine:php"/);
+  assert.match(enginesHtml, /data-view="engine:go"/);
+  assert.match(toolsHtml, /data-view="tool:composer"/);
+  assert.equal(/data-view="tool:composer"/.test(enginesHtml), false);
+
+  // PHP active: all 5 capability buttons visible
+  subTabButtons.forEach((btn) => {
+    assert.equal(btn.classList.contains('hidden'), false, `PHP should show ${btn.dataset.cap}`);
+  });
+  assert.equal(elements.get('php-download-filters').classList.contains('hidden'), false);
+  assert.equal(elements.get('go-download-filters').classList.contains('hidden'), true);
+
+  // Switch to Go engine (while on a PHP-only tab to test fallback to tab-installed)
+  app.switchEngineSubTab('tab-extensions');
+  await app.switchWorkspaceView('engine:go');
+
+  assert.equal(app.getActiveEngineId(), 'go');
+  assert.equal(app.appState.activeSubTabByEngine.go, 'tab-installed');
+  assert.equal(elements.get('engine-header-label').textContent, 'GO ENGINE');
+  assert.equal(elements.get('engine-active-version-name').textContent, 'go-1.24.2-amd64');
+
+  const capHidden = Object.fromEntries(subTabButtons.map((b) => [b.dataset.cap, b.classList.contains('hidden')]));
+  assert.deepEqual(capHidden, {
+    installed: false,
+    download: false,
+    extensions: true,
+    directives: true,
+    env: false
+  });
+  assert.equal(elements.get('php-download-filters').classList.contains('hidden'), true);
+  assert.equal(elements.get('go-download-filters').classList.contains('hidden'), false);
+  assert.equal(elements.get('go-compact-filter-bar').classList.contains('hidden'), false);
+});
+
+test('Go Download filters filter by channel (stable/all), architecture, branch, and search query', async () => {
+  const goReleases = [
+    { id: 'go-1.24.2-amd64', engineId: 'go', version: '1.24.2', branch: '1.24', type: 'stable', arch: 'amd64', compiler: 'go.dev', zipName: 'go1.24.2.windows-amd64.zip', sizeFormatted: '78 MB' },
+    { id: 'go-1.24.2-arm64', engineId: 'go', version: '1.24.2', branch: '1.24', type: 'stable', arch: 'arm64', compiler: 'go.dev', zipName: 'go1.24.2.windows-arm64.zip', sizeFormatted: '72 MB' },
+    { id: 'go-1.23.8-amd64', engineId: 'go', version: '1.23.8', branch: '1.23', type: 'stable', arch: 'amd64', compiler: 'go.dev', zipName: 'go1.23.8.windows-amd64.zip', sizeFormatted: '74 MB' },
+    { id: 'go-1.25rc1-amd64', engineId: 'go', version: '1.25rc1', branch: '1.25', type: 'unstable', arch: 'amd64', compiler: 'go.dev', zipName: 'go1.25rc1.windows-amd64.zip', sizeFormatted: '80 MB' }
+  ];
+
+  const env = createMockEnvironment({
+    apiOverrides: {
+      engineFetchReleases: async (engineId) => (engineId === 'go' ? goReleases : [])
+    }
+  });
+  const { app, elements } = env;
+
+  app.appState.activeEngineId = 'go';
+  app.appState.activeView = 'engine:go';
+  app.appState.installed = [{ id: 'go-1.24.2-amd64' }];
+
+  await app.loadRemoteReleases('go');
+  const remoteHtmlDefault = elements.get('remote-list').innerHTML;
+  assert.match(remoteHtmlDefault, /1\.24\.2/);
+  assert.match(remoteHtmlDefault, /1\.23\.8/);
+  assert.equal(/1\.25rc1/.test(remoteHtmlDefault), false, 'stable channel hides pre-releases by default');
+  assert.equal(/arm64/.test(remoteHtmlDefault), false, 'amd64 filter hides arm64 by default');
+  assert.match(remoteHtmlDefault, /Installed/);
+
+  // Include RC/Beta + filter by branch 1.25
+  app.appState.engineFilters.go.channel = 'all';
+  app.syncGoBranchSelect(goReleases);
+  app.appState.engineFilters.go.branch = '1.25';
+  app.renderRemoteList();
+  assert.match(elements.get('remote-list').innerHTML, /1\.25rc1/);
+  assert.equal(/1\.24\.2/.test(elements.get('remote-list').innerHTML), false);
+
+  // Switch to arm64 & all branches + search
+  app.appState.engineFilters.go.arch = 'arm64';
+  app.appState.engineFilters.go.branch = 'all';
+  app.appState.engineFilters.go.search = 'arm64';
+  app.renderRemoteList();
+  assert.match(elements.get('remote-list').innerHTML, /1\.24\.2/);
+  assert.match(elements.get('remote-list').innerHTML, /arm64/);
+});
+
+test('Go Environment tab renders PathEntry, GOROOT/GOPATH EnvVars, exact PATH parent matching, and Go CLI cheat sheet', () => {
+  const env = createMockEnvironment();
+  const { app, elements } = env;
+
+  app.appState.activeEngineId = 'go';
+  app.appState.activeView = 'engine:go';
+  app.appState.engineEnabled = true;
+  app.appState.osInfo = { osName: 'Windows 11', kernel: '10.0.22631', isSupported: true };
+  app.appState.current = { id: 'go-1.24.2-amd64', version: '1.24.2', path: 'C:\\yawps\\engines\\go\\versions\\go-1.24.2-amd64' };
+  app.appState.pathStatus = {
+    currentLink: 'C:\\yawps\\engines\\go\\current',
+    pathEntry: 'C:\\yawps\\engines\\go\\current\\bin',
+    isInUserPath: true,
+    isPrimary: true,
+    activeLocations: [
+      'C:\\yawps\\engines\\go\\current\\bin\\go.exe',
+      'C:\\yawps\\engines\\go\\current\\bin-shadow\\go.exe',
+      'C:\\Program Files\\Go\\bin\\go.exe'
+    ],
+    envVars: [
+      { name: 'GOROOT', value: 'C:\\yawps\\engines\\go\\current', isConfigured: true },
+      { name: 'GOPATH', value: 'C:\\Users\\dev\\go', isConfigured: true }
+    ]
+  };
+
+  app.renderEnvironmentTab();
+
+  // PathEntry shown because current\bin != currentLink
+  assert.equal(elements.get('env-path-entry-item').classList.contains('hidden'), false);
+  assert.equal(elements.get('env-path-entry').textContent, 'C:\\yawps\\engines\\go\\current\\bin');
+
+  // EnvVars card renders GOROOT & GOPATH
+  assert.equal(elements.get('env-vars-card').classList.contains('hidden'), false);
+  const envVarsHtml = elements.get('env-vars-list').innerHTML;
+  assert.match(envVarsHtml, /GOROOT/);
+  assert.match(envVarsHtml, /Configured/);
+  assert.match(envVarsHtml, /GOPATH/);
+  assert.match(envVarsHtml, /Detected/);
+
+  // Exact parent directory match (must NOT misclassify current\bin-shadow as Managed by YAWPS)
+  const rows = elements.get('detected-paths-list').children;
+  assert.equal(rows.length, 3);
+  assert.match(rows[0].innerHTML, /Managed by YAWPS/);
+  assert.match(rows[1].innerHTML, /External Go/);
+  assert.match(rows[2].innerHTML, /External Go/);
+
+  // Dynamic CLI cheat sheet switches to Go commands
+  const cheatHtml = elements.get('cli-cheat-sheet').innerHTML;
+  assert.match(cheatHtml, /yawps go list/);
+  assert.match(cheatHtml, /yawps go install 1\.24/);
+  assert.match(cheatHtml, /yawps go path fix/);
+  assert.equal(/yawps php list/.test(cheatHtml), false);
+
+  // PHP hides EnvVars & duplicate PathEntry
+  app.appState.activeEngineId = 'php';
+  app.appState.pathStatus = {
+    currentLink: 'C:\\yawps\\engines\\php\\current',
+    pathEntry: 'C:\\yawps\\engines\\php\\current',
+    isInUserPath: true,
+    activeLocations: []
+  };
+  app.renderEnvironmentTab();
+  assert.equal(elements.get('env-path-entry-item').classList.contains('hidden'), true);
+  assert.equal(elements.get('env-vars-card').classList.contains('hidden'), true);
+  assert.match(elements.get('cli-cheat-sheet').innerHTML, /yawps php list/);
+});
+
