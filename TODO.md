@@ -1121,9 +1121,9 @@ To remediate these 36 items cleanly without introducing regressions, execute the
 
 ## 5. Multi-Engine Go Toolchain Roadmap (3 Sequential OpenSpec Changes)
 
-1. **`add-golang-engine`** (Tier 1 — **Implemented on Linux; Pending Windows 10/11 Runtime Smoke Checks**)
+1. **`add-golang-engine`** (Tier 1 — **Implemented & Archived** `2026-12-10-add-golang-engine`)
    - **Scope**: Core Go engine (`pkg/engines/golang/`) with official `go.dev/dl/?mode=json&include=all` catalog + `dl.google.com/go` mirror fallback, SHA-256 verification, `StripPrefix: "go/"` ZIP extraction, `engines/go/current` NTFS junction, User `PATH` (`engines/go/current/bin`), safe `HKCU\Environment\GOROOT` management, read-only `GOPATH` detection, `yawps go ...` CLI subcommands, and capability-driven multi-engine GUI (`ENGINES -> PHP | Go`, `TOOLS -> Composer`).
-   - **Remaining before Archive**: Execute Task `5.3` on Windows 10/11 (`build.cmd`, `yawps.exe`, `go` CLI & GUI smoke checks).
+   - **Verified**: Cross-platform checks passed and GitHub Actions Windows build workflow #48568073659 succeeded.
 
 2. **`add-golang-settings`** (Tier 2 — **Planned**)
    - **Scope**: Dedicated `go-settings` capability/sub-tab inside the Go Engine Page (`ENGINES -> Go -> Go Settings`) and `yawps go config` CLI commands using `go env -json` / `go env -w` / `go env -u` for curating `GOPATH`, `GOMODCACHE`, `GOPROXY`, `GOPRIVATE`, `CGO_ENABLED`, and `GOTOOLCHAIN`.
