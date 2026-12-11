@@ -56,6 +56,7 @@ class MockElement {
     this.scrollTop = 0;
     this.scrollHeight = 100;
     this.attributes = {};
+    this.dataset = {};
   }
   get options() {
     return this.children;
@@ -96,6 +97,9 @@ class MockElement {
   remove() {
     this.removed = true;
   }
+  focus() {
+    this.focused = true;
+  }
   addEventListener(type, fn) {
     this.listeners[type] = this.listeners[type] || [];
     this.listeners[type].push(fn);
@@ -120,19 +124,49 @@ function createMockEnvironment(options = {}) {
     'workspace-health-dot', 'workspace-health-text',
     'migration-alert-banner', 'migration-alert-message', 'migration-alert-path',
     'sidebar-engines-list', 'sidebar-tools-list',
-    'php-active-version-name', 'php-active-status-dot', 'php-path-status-pill', 'php-path-status-text',
-    'php-quick-switch-select', 'php-enable-toggle', 'php-enable-label', 'installed-count-badge',
+    'view-engine', 'view-tool-composer',
+    'engine-header-label', 'engine-active-version-name', 'engine-active-status-dot',
+    'engine-path-status-pill', 'engine-path-status-text',
+    'engine-quick-switch-select', 'engine-enable-toggle', 'engine-enable-label', 'installed-count-badge',
+    'installed-pane-title', 'installed-pane-subtitle', 'installed-empty-title', 'installed-empty-desc',
     'installed-list', 'installed-empty', 'updates-alert-box', 'updates-alert-desc',
+    'download-pane-title', 'download-pane-subtitle',
+    'php-download-filters', 'branch-chips',
+    'go-download-filters', 'go-compact-filter-bar', 'go-release-search', 'go-branch-select',
     'remote-list', 'extensions-list', 'ext-search-input', 'ext-version-select', 'ext-category-chips',
     'directives-version-select', 'input-memory-limit', 'input-upload-max-filesize',
     'input-post-max-size', 'input-max-execution-time', 'switch-display-errors', 'display-errors-label',
     'switch-opcache-enable', 'opcache-enable-label', 'select-timezone',
+    'go-env-meta-bar', 'go-env-file-path', 'go-settings-active-version',
+    'go-settings-dependency-alert', 'go-settings-dependency-desc',
+    'btn-go-open-env-folder', 'btn-go-save-settings',
+    'input-go-GOPATH', 'badge-go-GOPATH', 'override-go-GOPATH', 'btn-go-open-GOPATH', 'btn-go-reset-GOPATH', 'btn-go-migrate-GOPATH',
+    'input-go-GOBIN', 'badge-go-GOBIN', 'override-go-GOBIN', 'btn-go-reset-GOBIN', 'btn-go-migrate-GOBIN',
+    'input-go-GOMODCACHE', 'badge-go-GOMODCACHE', 'override-go-GOMODCACHE', 'btn-go-open-GOMODCACHE', 'btn-go-reset-GOMODCACHE', 'btn-go-migrate-GOMODCACHE',
+    'input-go-GOPROXY', 'badge-go-GOPROXY', 'override-go-GOPROXY', 'btn-go-reset-GOPROXY', 'btn-go-migrate-GOPROXY',
+    'input-go-GOPRIVATE', 'badge-go-GOPRIVATE', 'override-go-GOPRIVATE', 'btn-go-reset-GOPRIVATE', 'btn-go-migrate-GOPRIVATE',
+    'go-cgo-group', 'btn-go-cgo-auto', 'btn-go-cgo-on', 'btn-go-cgo-off', 'badge-go-CGO_ENABLED', 'override-go-CGO_ENABLED', 'btn-go-reset-CGO_ENABLED', 'btn-go-migrate-CGO_ENABLED',
+    'input-go-GOTOOLCHAIN', 'badge-go-GOTOOLCHAIN', 'override-go-GOTOOLCHAIN', 'btn-go-reset-GOTOOLCHAIN', 'btn-go-migrate-GOTOOLCHAIN',
+    'btn-toggle-go-all-env', 'go-all-env-count', 'go-all-env-panel', 'go-env-search', 'go-env-changed-only', 'go-all-env-list',
+    'go-tools-dependency-alert', 'go-tools-dependency-desc',
+    'go-tools-bin-dir', 'go-tools-bin-path-badge', 'btn-go-tools-toggle-path',
+    'go-tools-active-go', 'go-tools-count-total', 'go-tools-count-stale', 'go-tools-count-outdated',
+    'btn-go-tools-check-updates', 'btn-go-tools-open-bin',
+    'input-go-tool-pkg', 'btn-go-tool-install',
+    'go-tools-search', 'btn-go-tools-rebuild-stale', 'btn-go-tools-update-all',
+    'go-tools-list', 'go-tools-empty',
+    'go-tools-console-drawer', 'go-tools-console-spinner', 'go-tools-console-title', 'go-tools-console-output',
+    'btn-go-tools-console-clear', 'btn-go-tools-console-close',
     'progress-banner', 'progress-stage-text', 'progress-percent-text', 'progress-fill', 'progress-sub-text',
     'toast', 'btn-theme-toggle', 'theme-toggle-icon', 'theme-toggle-label',
     'modal-confirm', 'modal-confirm-title', 'modal-confirm-desc', 'modal-confirm-list',
     'btn-modal-confirm-ok', 'btn-modal-confirm-cancel',
-    'env-os-name', 'env-os-badge', 'env-junction-path', 'env-target-path', 'detected-paths-list',
+    'env-pane-subtitle', 'env-how-desc', 'env-os-name', 'env-os-badge',
+    'env-junction-path', 'env-target-path', 'env-path-entry-item', 'env-path-entry',
+    'env-vars-card', 'env-vars-list', 'env-detected-title', 'env-detected-desc',
+    'detected-paths-list', 'cli-cheat-sheet',
     'composer-php-dependency-alert', 'composer-php-dependency-desc',
+    'input-pkg-name', 'input-pkg-version',
     'btn-composer-install', 'btn-composer-update', 'btn-composer-uninstall-modal',
     'btn-composer-update-all', 'btn-pkg-require', 'composer-not-installed-alert',
     'package-install-card', 'packages-toolbar', 'composer-packages-list', 'composer-packages-empty',
@@ -142,13 +176,74 @@ function createMockEnvironment(options = {}) {
     'composer-console-drawer', 'composer-console-title', 'composer-console-spinner', 'composer-console-output'
   ];
   ids.forEach((id) => {
-    const tag = id.includes('select') ? 'select' : (id.includes('input') || id.includes('switch') || id.includes('toggle') ? 'input' : 'div');
+    const tag = id.includes('select') ? 'select' : (id.includes('input') || id.includes('switch') || id.includes('toggle') || id.includes('search') || id === 'go-env-changed-only' ? 'input' : 'div');
     elements.set(id, new MockElement(tag, id));
   });
   elements.get('modal-confirm').classList.add('hidden');
   elements.get('toast').classList.add('hidden');
   elements.get('migration-alert-banner').classList.add('hidden');
   elements.get('composer-php-dependency-alert').classList.add('hidden');
+  elements.get('go-download-filters').classList.add('hidden');
+  elements.get('go-compact-filter-bar').classList.add('hidden');
+  elements.get('go-settings-dependency-alert').classList.add('hidden');
+  elements.get('go-all-env-panel').classList.add('hidden');
+  elements.get('go-tools-dependency-alert').classList.add('hidden');
+  elements.get('go-tools-empty').classList.add('hidden');
+  elements.get('go-tools-console-drawer').classList.add('hidden');
+  elements.get('env-path-entry-item').classList.add('hidden');
+  elements.get('env-vars-card').classList.add('hidden');
+
+  elements.get('btn-go-cgo-auto').dataset.cgo = '';
+  elements.get('btn-go-cgo-on').dataset.cgo = '1';
+  elements.get('btn-go-cgo-off').dataset.cgo = '0';
+
+  const goToolChips = [
+    'golang.org/x/tools/gopls@latest',
+    'github.com/go-delve/delve/cmd/dlv@latest',
+    'honnef.co/go/tools/cmd/staticcheck@latest',
+    'golang.org/x/vuln/cmd/govulncheck@latest',
+    'github.com/air-verse/air@latest',
+    'mvdan.cc/gofumpt@latest',
+    'golang.org/x/tools/cmd/goimports@latest',
+    'github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest'
+  ].map((pkg) => {
+    const chip = new MockElement('button');
+    chip.className = 'go-tool-chip';
+    chip.dataset.goPkg = pkg;
+    return chip;
+  });
+
+  const composerToolChips = ['laravel/installer'].map((pkg) => {
+    const chip = new MockElement('button');
+    chip.className = 'tool-chip';
+    chip.dataset.pkg = pkg;
+    return chip;
+  });
+
+  const subTabButtons = [
+    { tab: 'tab-installed', cap: 'installed' },
+    { tab: 'tab-download', cap: 'download' },
+    { tab: 'tab-extensions', cap: 'extensions' },
+    { tab: 'tab-directives', cap: 'directives' },
+    { tab: 'tab-go-settings', cap: 'go-settings' },
+    { tab: 'tab-go-tools', cap: 'go-tools' },
+    { tab: 'tab-env', cap: 'env' }
+  ].map(({ tab, cap }) => {
+    const btn = new MockElement('button');
+    btn.dataset.tab = tab;
+    btn.dataset.cap = cap;
+    if (tab === 'tab-installed') btn.classList.add('active');
+    if (cap === 'go-settings' || cap === 'go-tools') btn.classList.add('hidden');
+    return btn;
+  });
+
+  const subTabPanes = ['tab-installed', 'tab-download', 'tab-extensions', 'tab-directives', 'tab-go-settings', 'tab-go-tools', 'tab-env'].map((tab) => {
+    const pane = new MockElement('section', tab);
+    pane.classList.add('sub-tab-pane');
+    if (tab === 'tab-installed') pane.classList.add('active');
+    elements.set(tab, pane);
+    return pane;
+  });
 
   const tzSelect = elements.get('select-timezone');
   ['UTC', 'Asia/Tokyo', 'America/New_York'].forEach((tz) => {
@@ -163,8 +258,30 @@ function createMockEnvironment(options = {}) {
     documentElement,
     getElementById: (id) => elements.get(id) || null,
     createElement: (tag) => new MockElement(tag),
-    querySelector: () => new MockElement('button'),
-    querySelectorAll: () => [],
+    querySelector: (sel) => {
+      if (sel && sel.includes('.sub-tab-btn')) {
+        return subTabButtons[0];
+      }
+      return new MockElement('button');
+    },
+    querySelectorAll: (sel) => {
+      if (sel === '.sub-tab-btn[data-cap]' || sel === '.sub-tab-btn') {
+        return subTabButtons;
+      }
+      if (sel === '.sub-tab-pane') {
+        return subTabPanes;
+      }
+      if (sel === '.workspace-view') {
+        return [elements.get('view-engine'), elements.get('view-tool-composer')];
+      }
+      if (sel === '.go-tool-chip') {
+        return goToolChips;
+      }
+      if (sel === '.tool-chip') {
+        return composerToolChips;
+      }
+      return [];
+    },
     addEventListener: () => {}
   };
 
@@ -202,10 +319,11 @@ function createMockEnvironment(options = {}) {
       id: 'php',
       displayName: 'PHP',
       category: 'engine',
+      capabilities: ['installed', 'download', 'extensions', 'directives', 'env'],
       enabled: true,
       current: { id: 'php-8.4.5-nts-x64', engineId: 'php', version: '8.4.5', type: 'nts', arch: 'x64', isActive: true, path: 'C:\\yawps\\engines\\php\\versions\\php-8.4.5-nts-x64', configPath: 'C:\\yawps\\engines\\php\\versions\\php-8.4.5-nts-x64\\php.ini' },
       installedCount: 1,
-      pathStatus: { currentLink: 'C:\\yawps\\engines\\php\\current', isInUserPath: true, activeLocations: [] }
+      pathStatus: { currentLink: 'C:\\yawps\\engines\\php\\current', pathEntry: 'C:\\yawps\\engines\\php\\current', isInUserPath: true, activeLocations: [] }
     }],
     tools: [{
       id: 'composer',
@@ -226,6 +344,35 @@ function createMockEnvironment(options = {}) {
     currentLink: 'C:\\yawps\\engines\\php\\current'
   };
 
+  let openFolderCalls = [];
+  let toolLogListener = null;
+  let goEngineState = options.goEngineState || {
+    summary: {
+      id: 'go',
+      displayName: 'Go',
+      category: 'engine',
+      capabilities: ['installed', 'download', 'go-settings', 'go-tools', 'env'],
+      enabled: true,
+      current: { id: 'go-1.24.2-amd64', engineId: 'go', version: '1.24.2', type: 'stable', arch: 'amd64', isActive: true, path: 'C:\\yawps\\engines\\go\\versions\\go-1.24.2-amd64' },
+      installedCount: 1,
+      pathStatus: {
+        currentLink: 'C:\\yawps\\engines\\go\\current',
+        pathEntry: 'C:\\yawps\\engines\\go\\current\\bin',
+        isInUserPath: true,
+        activeLocations: ['C:\\yawps\\engines\\go\\current\\bin\\go.exe', 'C:\\Program Files\\Go\\bin\\go.exe'],
+        isPrimary: true,
+        envVars: [
+          { name: 'GOROOT', value: 'C:\\yawps\\engines\\go\\current', isConfigured: true },
+          { name: 'GOPATH', value: 'C:\\Users\\dev\\go', isConfigured: true }
+        ]
+      }
+    },
+    installed: [
+      { id: 'go-1.24.2-amd64', engineId: 'go', version: '1.24.2', type: 'stable', arch: 'amd64', isActive: true, path: 'C:\\yawps\\engines\\go\\versions\\go-1.24.2-amd64' }
+    ],
+    currentLink: 'C:\\yawps\\engines\\go\\current'
+  };
+
   global.window = {
     confirm: () => {
       confirmCalled = true;
@@ -240,7 +387,7 @@ function createMockEnvironment(options = {}) {
     },
     api: Object.assign({
       getWorkspaceState: async () => workspaceState,
-      engineGetState: async () => phpEngineState,
+      engineGetState: async (engineId = 'php') => (String(engineId).toLowerCase() === 'go' ? goEngineState : phpEngineState),
       retryLegacyMigration: async () => {
         retryMigrationCalls++;
         workspaceState = Object.assign({}, workspaceState, {
@@ -249,12 +396,22 @@ function createMockEnvironment(options = {}) {
         });
         return workspaceState.migrationStatus;
       },
+      openFolder: async (targetPath = '') => {
+        openFolderCalls.push(targetPath);
+        return true;
+      },
       openExternalUrl: async (url) => {
         openExternalCalls.push(url);
         return true;
       },
       engineSetEnabled: async (engineId, enabled) => {
         setEnabledCalls.push({ engineId, enabled });
+        if (String(engineId).toLowerCase() === 'go') {
+          goEngineState = Object.assign({}, goEngineState, {
+            summary: Object.assign({}, goEngineState.summary, { enabled, current: enabled ? goEngineState.summary.current : null })
+          });
+          return goEngineState;
+        }
         phpEngineState = Object.assign({}, phpEngineState, {
           summary: Object.assign({}, phpEngineState.summary, { enabled, current: enabled ? phpEngineState.summary.current : null })
         });
@@ -263,9 +420,12 @@ function createMockEnvironment(options = {}) {
         });
         return phpEngineState;
       },
-      engineFixPath: async () => {
+      engineFixPath: async (engineId = 'php') => {
         fixPathCalls++;
-        return { currentLink: 'C:\\yawps\\engines\\php\\current', isInUserPath: true, activeLocations: [] };
+        if (String(engineId).toLowerCase() === 'go') {
+          return goEngineState.summary.pathStatus;
+        }
+        return { currentLink: 'C:\\yawps\\engines\\php\\current', pathEntry: 'C:\\yawps\\engines\\php\\current', isInUserPath: true, activeLocations: [] };
       },
       engineCheckUpdates: async () => {
         checkUpdateCalls++;
@@ -275,6 +435,7 @@ function createMockEnvironment(options = {}) {
         engineUpdateCalls.push({ engineId, versionId });
         return { updated: true, oldVersion: '8.3.10', newVersion: '8.3.20', switched: true, message: 'Updated', currentVersion: '8.3.20' };
       },
+      engineGetRemoteReleases: async () => [],
       phpGetDirectives: async () => ({
         'memory_limit': '512M',
         'upload_max_filesize': '64M',
@@ -288,11 +449,53 @@ function createMockEnvironment(options = {}) {
         updateDirectivesPayloads.push(payload);
         return payload.updates;
       },
+      goGetSettings: async () => ({
+        dependencySatisfied: true,
+        engineEnabled: true,
+        activeVersion: goEngineState.summary.current,
+        goEnvPath: 'C:\\Users\\dev\\AppData\\Roaming\\go\\env',
+        curated: [],
+        entries: []
+      }),
+      goSetSettings: async () => ({ dependencySatisfied: true, engineEnabled: true, curated: [], entries: [] }),
+      goUnsetSettings: async () => ({ dependencySatisfied: true, engineEnabled: true, curated: [], entries: [] }),
+      goMigrateUserEnvOverride: async () => ({ dependencySatisfied: true, engineEnabled: true, curated: [], entries: [] }),
+      goGetTools: async () => ({
+        dependencySatisfied: true,
+        engineEnabled: true,
+        activeVersion: goEngineState.summary.current,
+        goBinDir: 'C:\\Users\\dev\\go\\bin',
+        isBinInPath: true,
+        toolsCount: 0,
+        staleCount: 0,
+        outdatedCount: 0,
+        tools: []
+      }),
+      goCheckToolUpdates: async () => ({
+        dependencySatisfied: true,
+        engineEnabled: true,
+        activeVersion: goEngineState.summary.current,
+        goBinDir: 'C:\\Users\\dev\\go\\bin',
+        isBinInPath: true,
+        toolsCount: 0,
+        staleCount: 0,
+        outdatedCount: 0,
+        tools: []
+      }),
+      goInstallTool: async () => ({ success: true, action: 'install', succeeded: [], failed: [], skipped: [] }),
+      goUpdateTools: async () => ({ success: true, action: 'update', succeeded: [], failed: [], skipped: [] }),
+      goRebuildTools: async () => ({ success: true, action: 'rebuild', succeeded: [], failed: [], skipped: [] }),
+      goRemoveTool: async () => ({ success: true, action: 'remove', succeeded: [], failed: [], skipped: [] }),
+      goToggleBinPath: async (payload) => Boolean(payload && payload.enable),
       composerGetStatus: async () => ({ installed: true, version: '2.8.5', isUpToDate: true, dependencySatisfied: true }),
       composerGetGlobalPackages: async () => [],
       composerRemoveGlobalPackage: async (payload) => {
         removeCalls.push(payload);
         return { success: true, output: 'removed' };
+      },
+      onToolLog: (cb) => {
+        toolLogListener = cb;
+        return () => { toolLogListener = null; };
       }
     }, options.apiOverrides || {})
   };
@@ -304,11 +507,18 @@ function createMockEnvironment(options = {}) {
   return {
     app,
     elements,
+    subTabButtons,
+    subTabPanes,
+    goToolChips,
+    composerToolChips,
     documentElement,
     storage,
     setSystemDark: (nextDark) => {
       prefersDark = Boolean(nextDark);
       mediaListeners.slice().forEach(fn => fn({ matches: prefersDark }));
+    },
+    emitToolLog: (payload) => {
+      if (toolLogListener) toolLogListener(payload);
     },
     getConfirmCalled: () => confirmCalled,
     getRemoveCalls: () => removeCalls,
@@ -317,6 +527,7 @@ function createMockEnvironment(options = {}) {
     getSetEnabledCalls: () => setEnabledCalls,
     getUpdateDirectivesPayloads: () => updateDirectivesPayloads,
     getOpenExternalCalls: () => openExternalCalls,
+    getOpenFolderCalls: () => openFolderCalls,
     getEngineUpdateCalls: () => engineUpdateCalls,
     getCheckUpdateCalls: () => checkUpdateCalls
   };
@@ -348,13 +559,24 @@ test('static assets enforce multi-engine shell layout, strict CLI cheat sheet, N
   assert.match(topBarHtml, /WORKSPACE HEALTH/);
   assert.match(topBarHtml, /id="btn-theme-toggle"/);
   assert.match(topBarHtml, /id="btn-refresh"/);
-  assert.equal(/php-quick-switch-select|php-path-status-pill|php-enable-toggle/.test(topBarHtml), false, 'global top bar must remain engine-agnostic');
+  assert.equal(/engine-quick-switch-select|engine-path-status-pill|engine-enable-toggle/.test(topBarHtml), false, 'global top bar must remain engine-agnostic');
 
-  // PHP Engine Header & 5 horizontal sub-tabs live inside #view-engine-php
-  assert.match(html, /id="view-engine-php"/);
-  assert.match(html, /id="php-quick-switch-select"/);
-  assert.match(html, /id="php-path-status-pill"/);
-  assert.match(html, /id="php-enable-toggle"/);
+  // Shared capability-driven Engine View & Go controls live inside #view-engine
+  assert.match(html, /id="view-engine"/);
+  assert.match(html, /id="engine-quick-switch-select"/);
+  assert.match(html, /id="engine-path-status-pill"/);
+  assert.match(html, /id="engine-enable-toggle"/);
+  assert.match(html, /data-cap="extensions"/);
+  assert.match(html, /data-cap="directives"/);
+  assert.match(html, /data-cap="go-settings"/);
+  assert.match(html, /id="tab-go-settings"/);
+  assert.match(html, /data-cap="go-tools"/);
+  assert.match(html, /id="tab-go-tools"/);
+  assert.match(html, /class="go-tool-chip"/);
+  assert.match(html, /id="go-tools-console-drawer"/);
+  assert.match(html, /id="go-download-filters"/);
+  assert.match(html, /id="env-path-entry-item"/);
+  assert.match(html, /id="env-vars-card"/);
   assert.match(html, /id="view-tool-composer"/);
   assert.match(html, /id="composer-php-dependency-alert"/);
   assert.match(html, /prefers-color-scheme:\s*dark/);
@@ -382,6 +604,11 @@ test('static assets enforce multi-engine shell layout, strict CLI cheat sheet, N
   assert.match(css, /\.console-output[\s\S]*user-select:\s*text;/);
   assert.match(css, /\.engine-header-card/);
   assert.match(css, /\.sub-tabs-bar/);
+  assert.match(css, /\.go-filter-bar/);
+  assert.match(css, /\.env-var-row/);
+  assert.match(css, /\.path-origin-tag\.warn/);
+  assert.match(css, /\.go-override-banner/);
+  assert.match(css, /\.go-cgo-segmented/);
 
   const fontRefs = [...css.matchAll(/url\(['"](\.\/fonts\/[^'"]+)['"]\)/g)].map(m => m[1]);
   assert.equal(fontRefs.length, 10);
@@ -494,9 +721,9 @@ test('workspace state renders dynamic sidebar, blocked migration retry, and PHP 
 
     await env.app.handleTogglePhpEnabled(false);
     assert.deepEqual(env.getSetEnabledCalls(), [{ engineId: 'php', enabled: false }]);
-    assert.equal(env.elements.get('php-enable-toggle').checked, false);
-    assert.equal(env.elements.get('php-enable-label').textContent, 'Disabled');
-    assert.equal(env.elements.get('php-active-version-name').textContent, 'Disabled on Workstation');
+    assert.equal(env.elements.get('engine-enable-toggle').checked, false);
+    assert.equal(env.elements.get('engine-enable-label').textContent, 'Disabled');
+    assert.equal(env.elements.get('engine-active-version-name').textContent, 'Disabled on Workstation');
   } finally {
     global.setTimeout = origSetTimeout;
     global.clearTimeout = origClearTimeout;
@@ -657,7 +884,8 @@ test('showToast cancels overlapping timers and updatePathStatusUI clears sticky 
     global.clearTimeout = origClearTimeout;
   }
 
-  const pill = elements.get('php-path-status-pill');
+  const pill = elements.get('engine-path-status-pill');
+  app.appState.engineEnabled = true;
   app.appState.phpEnabled = true;
   app.appState.pathStatus = { isInUserPath: false, currentLink: 'C:\\yawps\\engines\\php\\current' };
   app.updatePathStatusUI();
@@ -708,3 +936,646 @@ test('header 2-state theme switch initializes from OS prefers-color-scheme and p
   assert.equal(env.storage['yawps-theme'], 'light');
   assert.equal(btn.getAttribute('aria-checked'), 'false');
 });
+
+test('capability-driven engine shell gates PHP-only sub-tabs for Go while preserving Model A Composer under TOOLS', async () => {
+  const multiWs = {
+    osInfo: { osName: 'Windows 11', kernel: '10.0.22631', isSupported: true },
+    migrationStatus: { status: 'ok', migratedFromLegacy: false, lockedPath: '', message: '' },
+    health: { totalEngines: 2, enabledEngines: 2, activeEngines: 2, totalTools: 1, installedTools: 1, pathWarnings: 0, migrationBlocked: false },
+    engines: [
+      {
+        id: 'php',
+        displayName: 'PHP',
+        category: 'engine',
+        capabilities: ['installed', 'download', 'extensions', 'directives', 'env'],
+        enabled: true,
+        current: { id: 'php-8.4.5-nts-x64', engineId: 'php', version: '8.4.5', type: 'nts', arch: 'x64', isActive: true, path: 'C:\\yawps\\engines\\php\\versions\\php-8.4.5-nts-x64' },
+        installedCount: 1,
+        pathStatus: { currentLink: 'C:\\yawps\\engines\\php\\current', pathEntry: 'C:\\yawps\\engines\\php\\current', isInUserPath: true, activeLocations: [] }
+      },
+      {
+        id: 'go',
+        displayName: 'Go',
+        category: 'engine',
+        capabilities: ['installed', 'download', 'go-settings', 'go-tools', 'env'],
+        enabled: true,
+        current: { id: 'go-1.24.2-amd64', engineId: 'go', version: '1.24.2', type: 'stable', arch: 'amd64', isActive: true, path: 'C:\\yawps\\engines\\go\\versions\\go-1.24.2-amd64' },
+        installedCount: 1,
+        pathStatus: { currentLink: 'C:\\yawps\\engines\\go\\current', pathEntry: 'C:\\yawps\\engines\\go\\current\\bin', isInUserPath: true, activeLocations: [] }
+      }
+    ],
+    tools: [
+      { id: 'composer', displayName: 'Composer', installed: true, version: '2.8.5', enabled: true, dependsOnEngine: 'php', dependencySatisfied: true }
+    ]
+  };
+
+  const env = createMockEnvironment({ workspaceState: multiWs });
+  const { app, elements, subTabButtons } = env;
+
+  await app.refreshWorkspaceState();
+
+  // Model A sidebar: both engines under ENGINES, Composer preserved under TOOLS
+  const enginesHtml = elements.get('sidebar-engines-list').innerHTML;
+  const toolsHtml = elements.get('sidebar-tools-list').innerHTML;
+  assert.match(enginesHtml, /data-view="engine:php"/);
+  assert.match(enginesHtml, /data-view="engine:go"/);
+  assert.match(toolsHtml, /data-view="tool:composer"/);
+  assert.equal(/data-view="tool:composer"/.test(enginesHtml), false);
+
+  // PHP active: PHP capability buttons visible, Go Settings & Go Tools hidden
+  const phpCapHidden = Object.fromEntries(subTabButtons.map((b) => [b.dataset.cap, b.classList.contains('hidden')]));
+  assert.deepEqual(phpCapHidden, {
+    installed: false,
+    download: false,
+    extensions: false,
+    directives: false,
+    'go-settings': true,
+    'go-tools': true,
+    env: false
+  });
+  assert.equal(elements.get('php-download-filters').classList.contains('hidden'), false);
+  assert.equal(elements.get('go-download-filters').classList.contains('hidden'), true);
+
+  // Switch to Go engine (while on a PHP-only tab to test fallback to tab-installed)
+  app.switchEngineSubTab('tab-extensions');
+  await app.switchWorkspaceView('engine:go');
+
+  assert.equal(app.getActiveEngineId(), 'go');
+  assert.equal(app.appState.activeSubTabByEngine.go, 'tab-installed');
+  assert.equal(elements.get('engine-header-label').textContent, 'GO ENGINE');
+  assert.equal(elements.get('engine-active-version-name').textContent, 'go-1.24.2-amd64');
+
+  const capHidden = Object.fromEntries(subTabButtons.map((b) => [b.dataset.cap, b.classList.contains('hidden')]));
+  assert.deepEqual(capHidden, {
+    installed: false,
+    download: false,
+    extensions: true,
+    directives: true,
+    'go-settings': false,
+    'go-tools': false,
+    env: false
+  });
+  assert.equal(elements.get('php-download-filters').classList.contains('hidden'), true);
+  assert.equal(elements.get('go-download-filters').classList.contains('hidden'), false);
+  assert.equal(elements.get('go-compact-filter-bar').classList.contains('hidden'), false);
+});
+
+test('Go Download filters filter by channel (stable/all), architecture, branch, and search query', async () => {
+  const goReleases = [
+    { id: 'go-1.24.2-amd64', engineId: 'go', version: '1.24.2', branch: '1.24', type: 'stable', arch: 'amd64', compiler: 'go.dev', zipName: 'go1.24.2.windows-amd64.zip', sizeFormatted: '78 MB' },
+    { id: 'go-1.24.2-arm64', engineId: 'go', version: '1.24.2', branch: '1.24', type: 'stable', arch: 'arm64', compiler: 'go.dev', zipName: 'go1.24.2.windows-arm64.zip', sizeFormatted: '72 MB' },
+    { id: 'go-1.23.8-amd64', engineId: 'go', version: '1.23.8', branch: '1.23', type: 'stable', arch: 'amd64', compiler: 'go.dev', zipName: 'go1.23.8.windows-amd64.zip', sizeFormatted: '74 MB' },
+    { id: 'go-1.25rc1-amd64', engineId: 'go', version: '1.25rc1', branch: '1.25', type: 'unstable', arch: 'amd64', compiler: 'go.dev', zipName: 'go1.25rc1.windows-amd64.zip', sizeFormatted: '80 MB' }
+  ];
+
+  const env = createMockEnvironment({
+    apiOverrides: {
+      engineFetchReleases: async (engineId) => (engineId === 'go' ? goReleases : [])
+    }
+  });
+  const { app, elements } = env;
+
+  app.appState.activeEngineId = 'go';
+  app.appState.activeView = 'engine:go';
+  app.appState.installed = [{ id: 'go-1.24.2-amd64' }];
+
+  await app.loadRemoteReleases('go');
+  const remoteHtmlDefault = elements.get('remote-list').innerHTML;
+  assert.match(remoteHtmlDefault, /1\.24\.2/);
+  assert.match(remoteHtmlDefault, /1\.23\.8/);
+  assert.equal(/1\.25rc1/.test(remoteHtmlDefault), false, 'stable channel hides pre-releases by default');
+  assert.equal(/arm64/.test(remoteHtmlDefault), false, 'amd64 filter hides arm64 by default');
+  assert.match(remoteHtmlDefault, /Installed/);
+
+  // Include RC/Beta + filter by branch 1.25
+  app.appState.engineFilters.go.channel = 'all';
+  app.syncGoBranchSelect(goReleases);
+  app.appState.engineFilters.go.branch = '1.25';
+  app.renderRemoteList();
+  assert.match(elements.get('remote-list').innerHTML, /1\.25rc1/);
+  assert.equal(/1\.24\.2/.test(elements.get('remote-list').innerHTML), false);
+
+  // Switch to arm64 & all branches + search
+  app.appState.engineFilters.go.arch = 'arm64';
+  app.appState.engineFilters.go.branch = 'all';
+  app.appState.engineFilters.go.search = 'arm64';
+  app.renderRemoteList();
+  assert.match(elements.get('remote-list').innerHTML, /1\.24\.2/);
+  assert.match(elements.get('remote-list').innerHTML, /arm64/);
+});
+
+test('Go Environment tab renders PathEntry, GOROOT/GOPATH EnvVars, exact PATH parent matching, and Go CLI cheat sheet', () => {
+  const env = createMockEnvironment();
+  const { app, elements } = env;
+
+  app.appState.activeEngineId = 'go';
+  app.appState.activeView = 'engine:go';
+  app.appState.engineEnabled = true;
+  app.appState.osInfo = { osName: 'Windows 11', kernel: '10.0.22631', isSupported: true };
+  app.appState.current = { id: 'go-1.24.2-amd64', version: '1.24.2', path: 'C:\\yawps\\engines\\go\\versions\\go-1.24.2-amd64' };
+  app.appState.pathStatus = {
+    currentLink: 'C:\\yawps\\engines\\go\\current',
+    pathEntry: 'C:\\yawps\\engines\\go\\current\\bin',
+    isInUserPath: true,
+    isPrimary: true,
+    activeLocations: [
+      'C:\\yawps\\engines\\go\\current\\bin\\go.exe',
+      'C:\\yawps\\engines\\go\\current\\bin-shadow\\go.exe',
+      'C:\\Program Files\\Go\\bin\\go.exe'
+    ],
+    envVars: [
+      { name: 'GOROOT', value: 'C:\\yawps\\engines\\go\\current', isConfigured: true },
+      { name: 'GOPATH', value: 'C:\\Users\\dev\\go', isConfigured: true }
+    ]
+  };
+
+  app.renderEnvironmentTab();
+
+  // PathEntry shown because current\bin != currentLink
+  assert.equal(elements.get('env-path-entry-item').classList.contains('hidden'), false);
+  assert.equal(elements.get('env-path-entry').textContent, 'C:\\yawps\\engines\\go\\current\\bin');
+
+  // EnvVars card renders GOROOT & GOPATH
+  assert.equal(elements.get('env-vars-card').classList.contains('hidden'), false);
+  const envVarsHtml = elements.get('env-vars-list').innerHTML;
+  assert.match(envVarsHtml, /GOROOT/);
+  assert.match(envVarsHtml, /Configured/);
+  assert.match(envVarsHtml, /GOPATH/);
+  assert.match(envVarsHtml, /Detected/);
+
+  // Exact parent directory match (must NOT misclassify current\bin-shadow as Managed by YAWPS)
+  const rows = elements.get('detected-paths-list').children;
+  assert.equal(rows.length, 3);
+  assert.match(rows[0].innerHTML, /Managed by YAWPS/);
+  assert.match(rows[1].innerHTML, /External Go/);
+  assert.match(rows[2].innerHTML, /External Go/);
+
+  // Dynamic CLI cheat sheet switches to Go commands
+  const cheatHtml = elements.get('cli-cheat-sheet').innerHTML;
+  assert.match(cheatHtml, /yawps go list/);
+  assert.match(cheatHtml, /yawps go install 1\.24/);
+  assert.match(cheatHtml, /yawps go config/);
+  assert.match(cheatHtml, /yawps go tools/);
+  assert.match(cheatHtml, /yawps go env fix/);
+  assert.equal(/yawps php list/.test(cheatHtml), false);
+
+  // PHP hides EnvVars & duplicate PathEntry
+  app.appState.activeEngineId = 'php';
+  app.appState.pathStatus = {
+    currentLink: 'C:\\yawps\\engines\\php\\current',
+    pathEntry: 'C:\\yawps\\engines\\php\\current',
+    isInUserPath: true,
+    activeLocations: []
+  };
+  app.renderEnvironmentTab();
+  assert.equal(elements.get('env-path-entry-item').classList.contains('hidden'), true);
+  assert.equal(elements.get('env-vars-card').classList.contains('hidden'), true);
+  assert.match(elements.get('cli-cheat-sheet').innerHTML, /yawps php list/);
+});
+
+test('Go Settings shows Brutalist dependency gate when inactive or disabled', async () => {
+  const env = createMockEnvironment({
+    apiOverrides: {
+      goGetSettings: async () => ({
+        dependencySatisfied: false,
+        dependencyMessage: 'Go engine is disabled on workstation.',
+        engineEnabled: false,
+        activeVersion: null,
+        goEnvPath: '',
+        curated: [],
+        entries: []
+      })
+    }
+  });
+  const { app, elements } = env;
+
+  await app.loadGoSettings();
+  assert.equal(elements.get('go-settings-dependency-alert').classList.contains('hidden'), false);
+  assert.equal(elements.get('go-settings-dependency-desc').textContent, 'Go engine is disabled on workstation.');
+  assert.equal(elements.get('btn-go-save-settings').disabled, true);
+  assert.equal(elements.get('input-go-GOPROXY').disabled, true);
+  assert.equal(elements.get('btn-go-cgo-auto').disabled, true);
+});
+
+test('Go Settings renders 7 curated cards, saves non-overridden diffs with 3-state CGO, resets keys, and opens GOENV parent folder', async () => {
+  const setCalls = [];
+  const unsetCalls = [];
+  const snapshot = {
+    dependencySatisfied: true,
+    engineEnabled: true,
+    activeVersion: { id: 'go-1.24.2-amd64', version: '1.24.2' },
+    goEnvPath: 'C:\\Users\\dev\\AppData\\Roaming\\go\\env',
+    curated: [
+      { key: 'GOPATH', value: 'C:\\Users\\dev\\go', changed: false, overrideScope: '' },
+      { key: 'GOBIN', value: '', changed: false, overrideScope: '' },
+      { key: 'GOMODCACHE', value: 'C:\\Users\\dev\\go\\pkg\\mod', changed: false, overrideScope: '' },
+      { key: 'GOPROXY', value: 'https://proxy.golang.org,direct', changed: false, overrideScope: '' },
+      { key: 'GOPRIVATE', value: '', changed: false, overrideScope: '' },
+      { key: 'CGO_ENABLED', value: '1', changed: false, overrideScope: '' },
+      { key: 'GOTOOLCHAIN', value: 'auto', changed: true, overrideScope: '' }
+    ],
+    entries: [
+      { key: 'GOPATH', value: 'C:\\Users\\dev\\go', changed: false },
+      { key: 'GOTOOLCHAIN', value: 'auto', changed: true }
+    ]
+  };
+
+  const env = createMockEnvironment({
+    apiOverrides: {
+      goGetSettings: async () => snapshot,
+      goSetSettings: async (updates) => {
+        setCalls.push(updates);
+        return Object.assign({}, snapshot, {
+          curated: snapshot.curated.map((c) => Object.prototype.hasOwnProperty.call(updates, c.key)
+            ? Object.assign({}, c, { value: updates[c.key], changed: updates[c.key] !== '' })
+            : c)
+        });
+      },
+      goUnsetSettings: async (keys) => {
+        unsetCalls.push(keys);
+        return snapshot;
+      }
+    }
+  });
+  const { app, elements } = env;
+
+  await app.loadGoSettings();
+  assert.equal(elements.get('go-env-file-path').textContent, 'C:\\Users\\dev\\AppData\\Roaming\\go\\env');
+  assert.equal(elements.get('go-settings-active-version').textContent, 'Go 1.24.2');
+  assert.equal(elements.get('go-settings-dependency-alert').classList.contains('hidden'), true);
+  assert.equal(elements.get('input-go-GOPATH').value, 'C:\\Users\\dev\\go');
+  assert.equal(elements.get('badge-go-GOTOOLCHAIN').textContent, 'Custom');
+  assert.equal(elements.get('badge-go-GOPROXY').textContent, 'Default');
+  // Unchanged CGO_ENABLED selects Auto (Default) rather than forcing '1'
+  assert.equal(elements.get('btn-go-cgo-auto').classList.contains('active'), true);
+
+  // Edit GOTOOLCHAIN -> local and CGO_ENABLED -> 0
+  elements.get('input-go-GOTOOLCHAIN').value = 'local';
+  app.setGoCgoSelection('0', false);
+  await app.saveGoSettings();
+
+  assert.deepEqual(setCalls, [{ GOTOOLCHAIN: 'local', CGO_ENABLED: '0' }]);
+  assert.equal(elements.get('input-go-GOTOOLCHAIN').value, 'local');
+
+  await app.resetGoSetting('GOTOOLCHAIN');
+  assert.deepEqual(unsetCalls, [['GOTOOLCHAIN']]);
+
+  app.openGoEnvFolder();
+  assert.deepEqual(env.getOpenFolderCalls(), ['C:\\Users\\dev\\AppData\\Roaming\\go']);
+});
+
+test('Go Settings classifies HKCU/HKLM/Session overrides and gates HKCU migration behind #modal-confirm', async () => {
+  const migrateCalls = [];
+  const snap = {
+    dependencySatisfied: true,
+    engineEnabled: true,
+    activeVersion: { id: 'go-1.24.2-amd64', version: '1.24.2' },
+    goEnvPath: 'C:\\Users\\dev\\AppData\\Roaming\\go\\env',
+    curated: [
+      { key: 'GOPATH', value: 'D:\\work\\go', changed: true, overrideScope: 'user', overrideValue: 'D:\\work\\go', hasUserOverride: true, hasSystemOverride: false },
+      { key: 'GOBIN', value: '', changed: false, overrideScope: '' },
+      { key: 'GOMODCACHE', value: 'D:\\SysMod', changed: true, overrideScope: 'system', overrideValue: 'D:\\SysMod', hasUserOverride: false, hasSystemOverride: true },
+      { key: 'GOPROXY', value: 'https://dual.example,direct', changed: true, overrideScope: 'user', overrideValue: 'https://dual.example,direct', hasUserOverride: true, hasSystemOverride: true },
+      { key: 'GOPRIVATE', value: 'github.com/org/*', changed: true, overrideScope: 'session', overrideValue: 'github.com/org/*', hasUserOverride: false, hasSystemOverride: false },
+      { key: 'CGO_ENABLED', value: '1', changed: false, overrideScope: '' },
+      { key: 'GOTOOLCHAIN', value: 'auto', changed: false, overrideScope: '' }
+    ],
+    entries: []
+  };
+
+  const env = createMockEnvironment({
+    apiOverrides: {
+      goGetSettings: async () => snap,
+      goMigrateUserEnvOverride: async (payload) => {
+        migrateCalls.push(payload);
+        return Object.assign({}, snap, {
+          curated: snap.curated.map((c) => c.key === payload.key
+            ? Object.assign({}, c, { overrideScope: '', overrideValue: '', hasUserOverride: false })
+            : c)
+        });
+      }
+    }
+  });
+  const { app, elements } = env;
+
+  await app.loadGoSettings();
+
+  // Only HKCU-only GOPATH shows Migrate button; dual HKCU+HKLM GOPROXY and HKLM GOMODCACHE hide it
+  assert.equal(elements.get('input-go-GOPATH').disabled, true);
+  assert.equal(elements.get('btn-go-migrate-GOPATH').classList.contains('hidden'), false);
+  assert.equal(elements.get('btn-go-migrate-GOPROXY').classList.contains('hidden'), true);
+  assert.equal(elements.get('btn-go-migrate-GOMODCACHE').classList.contains('hidden'), true);
+  assert.match(elements.get('override-go-GOPROXY').innerHTML, /System \(HKLM\)/);
+  assert.match(elements.get('override-go-GOPRIVATE').innerHTML, /Overridden in Session/);
+
+  // Cancel modal does not call RPC
+  const cancelP = app.handleMigrateGoOverride('GOPATH');
+  assert.equal(elements.get('modal-confirm').classList.contains('hidden'), false);
+  app.resolveConfirmModal(false);
+  await cancelP;
+  assert.equal(migrateCalls.length, 0);
+
+  // Confirm modal invokes goMigrateUserEnvOverride and clears override UI
+  const confirmP = app.handleMigrateGoOverride('GOPATH');
+  app.resolveConfirmModal(true);
+  await confirmP;
+  assert.deepEqual(migrateCalls, [{ key: 'GOPATH', value: 'D:\\work\\go' }]);
+  assert.equal(elements.get('btn-go-migrate-GOPATH').classList.contains('hidden'), true);
+  assert.equal(elements.get('input-go-GOPATH').disabled, false);
+});
+
+test('Go Settings All go env inspector filters search/changed-only and escapes untrusted payloads', () => {
+  const env = createMockEnvironment();
+  const { app, elements } = env;
+  const xss = '<img src=x onerror=alert(1)>';
+
+  app.appState.goSettings = {
+    dependencySatisfied: true,
+    engineEnabled: true,
+    activeVersion: { id: 'go-1.24.2-amd64', version: '1.24.2' },
+    goEnvPath: `C:\\Users\\${xss}\\go\\env`,
+    curated: [],
+    entries: [
+      { key: 'GOCACHE', value: 'C:\\cache\\go-build', changed: false, readOnly: false },
+      { key: 'GOTOOLCHAIN', value: 'local', changed: true, readOnly: false },
+      { key: `CUSTOM_${xss}`, value: xss, changed: true, readOnly: false, overrideScope: 'session', overrideValue: xss }
+    ]
+  };
+  app.appState.goAllEnvExpanded = true;
+
+  app.renderGoAllEnvInspector();
+  assert.equal(elements.get('go-all-env-panel').classList.contains('hidden'), false);
+  assert.equal(elements.get('go-all-env-count').textContent, '3');
+  const htmlAll = elements.get('go-all-env-list').children.map((c) => c.innerHTML).join('\n');
+  assert.equal(htmlAll.includes('<img'), false, 'inspector must escape keys and values');
+  assert.match(htmlAll, /&lt;img src=x onerror=alert\(1\)&gt;/);
+
+  // Changed-only + search filter
+  elements.get('go-env-changed-only').checked = true;
+  elements.get('go-env-search').value = 'toolchain';
+  app.renderGoAllEnvInspector();
+  assert.equal(elements.get('go-all-env-list').children.length, 1);
+  assert.match(elements.get('go-all-env-list').children[0].innerHTML, /GOTOOLCHAIN/);
+});
+
+test('Go Tools supports degraded offline mode: shows alert, disables online actions/chips, preserves PATH toggle, Open Folder, and Remove', async () => {
+  const toggleCalls = [];
+  const removeCalls = [];
+  const degradedSnap = {
+    dependencySatisfied: false,
+    dependencyMessage: 'Go engine is disabled on workstation.',
+    engineEnabled: false,
+    activeVersion: null,
+    goBinDir: 'C:\\Users\\dev\\fallback\\bin',
+    isBinInPath: false,
+    toolsCount: 1,
+    staleCount: 0,
+    outdatedCount: 0,
+    tools: [
+      {
+        name: 'dlv',
+        binaryName: 'dlv.exe',
+        path: 'C:\\Users\\dev\\fallback\\bin\\dlv.exe',
+        packagePath: 'github.com/go-delve/delve/cmd/dlv',
+        version: 'v1.24.0',
+        goVersion: 'go1.23.6',
+        isGoBinary: true,
+        isLocalBuild: false,
+        isStaleToolchain: false,
+        canUpdate: true,
+        canRebuild: true,
+        sizeBytes: 12 * 1024 * 1024,
+        modTime: '2026-12-10 10:00'
+      }
+    ]
+  };
+
+  const env = createMockEnvironment({
+    apiOverrides: {
+      goGetTools: async () => degradedSnap,
+      goToggleBinPath: async (payload) => {
+        toggleCalls.push(payload);
+        return Boolean(payload && payload.enable);
+      },
+      goRemoveTool: async (payload) => {
+        removeCalls.push(payload);
+        return {
+          success: true,
+          action: 'remove',
+          succeeded: [payload.name],
+          failed: [],
+          skipped: [],
+          snapshot: Object.assign({}, degradedSnap, { toolsCount: 0, tools: [] })
+        };
+      }
+    }
+  });
+  const { app, elements, goToolChips } = env;
+
+  await app.loadGoTools();
+
+  assert.equal(elements.get('go-tools-dependency-alert').classList.contains('hidden'), false);
+  assert.equal(elements.get('go-tools-dependency-desc').textContent, 'Go engine is disabled on workstation.');
+  assert.equal(elements.get('go-tools-bin-dir').textContent, 'C:\\Users\\dev\\fallback\\bin');
+  assert.equal(elements.get('go-tools-active-go').textContent, 'Inactive / Disabled');
+  assert.equal(elements.get('btn-go-tools-check-updates').disabled, true);
+  assert.equal(elements.get('input-go-tool-pkg').disabled, true);
+  assert.equal(elements.get('btn-go-tool-install').disabled, true);
+  assert.equal(elements.get('btn-go-tools-update-all').disabled, true);
+  assert.equal(elements.get('btn-go-tools-rebuild-stale').disabled, true);
+  assert.equal(goToolChips.every((c) => c.disabled === true), true);
+
+  // Offline capabilities remain enabled
+  assert.equal(elements.get('btn-go-tools-open-bin').disabled, false);
+  assert.equal(elements.get('btn-go-tools-toggle-path').disabled, false);
+  app.openGoToolsBinFolder();
+  assert.deepEqual(env.getOpenFolderCalls(), ['C:\\Users\\dev\\fallback\\bin']);
+
+  await app.handleGoToggleBinPath();
+  assert.deepEqual(toggleCalls, [{ enable: true }]);
+  assert.equal(elements.get('go-tools-bin-path-badge').textContent, 'In User PATH');
+  assert.equal(elements.get('btn-go-tools-toggle-path').textContent, 'Remove from PATH');
+
+  // Offline Remove goes through #modal-confirm and deletes cleanly
+  const rmPromise = app.handleGoRemoveTool('dlv.exe');
+  assert.equal(elements.get('modal-confirm').classList.contains('hidden'), false);
+  assert.match(elements.get('modal-confirm-list').innerHTML, /dlv\.exe/);
+  app.resolveConfirmModal(true);
+  await rmPromise;
+  assert.deepEqual(removeCalls, [{ name: 'dlv.exe' }]);
+  assert.equal(elements.get('go-tools-count-total').textContent, '0');
+});
+
+test('Go Tools 8 scoped .go-tool-chip buttons fill #input-go-tool-pkg without colliding with Composer #input-pkg-name', () => {
+  const env = createMockEnvironment();
+  const { app, elements, goToolChips, composerToolChips } = env;
+
+  app.setupEventListeners();
+  assert.equal(goToolChips.length, 8);
+
+  const goInput = elements.get('input-go-tool-pkg');
+  const compInput = elements.get('input-pkg-name');
+  compInput.value = 'phpstan/phpstan';
+
+  // Click each of the 8 Go chips and verify Composer input stays isolated
+  goToolChips.forEach((chip) => {
+    (chip.listeners.click || []).forEach((fn) => fn());
+    assert.equal(goInput.value, chip.dataset.goPkg);
+    assert.equal(compInput.value, 'phpstan/phpstan');
+  });
+
+  // Verify Composer chip click updates #input-pkg-name without touching #input-go-tool-pkg
+  goInput.value = 'mvdan.cc/gofumpt@latest';
+  (composerToolChips[0].listeners.click || []).forEach((fn) => fn());
+  assert.equal(compInput.value, 'laravel/installer');
+  assert.equal(goInput.value, 'mvdan.cc/gofumpt@latest');
+});
+
+test('Go Tools renders drift/outdated/local/non-Go cards, filters search, executes Check Updates, Update All, Rebuild Stale, and escapes XSS', async () => {
+  const xss = '<img src=x onerror=alert(1)>';
+  const rebuildCalls = [];
+  const updateCalls = [];
+  let checkCalled = 0;
+
+  const initialSnap = {
+    dependencySatisfied: true,
+    engineEnabled: true,
+    activeVersion: { id: 'go-1.24.2-amd64', version: '1.24.2' },
+    goBinDir: 'C:\\Users\\dev\\go\\bin',
+    isBinInPath: true,
+    toolsCount: 4,
+    staleCount: 1,
+    outdatedCount: 0,
+    tools: [
+      {
+        name: 'dlv',
+        binaryName: 'dlv.exe',
+        path: 'C:\\Users\\dev\\go\\bin\\dlv.exe',
+        packagePath: 'github.com/go-delve/delve/cmd/dlv',
+        version: 'v1.23.1',
+        goVersion: 'go1.23.6',
+        isGoBinary: true,
+        isLocalBuild: false,
+        isStaleToolchain: true,
+        canUpdate: true,
+        canRebuild: true,
+        sizeBytes: 18 * 1024 * 1024,
+        modTime: '2026-12-01 08:00'
+      },
+      {
+        name: 'mycli',
+        binaryName: `mycli_${xss}.exe`,
+        path: 'C:\\Users\\dev\\go\\bin\\mycli.exe',
+        packagePath: xss,
+        version: '(devel)',
+        goVersion: 'go1.24.2',
+        isGoBinary: true,
+        isLocalBuild: true,
+        isStaleToolchain: false,
+        canUpdate: false,
+        canRebuild: false,
+        sizeBytes: 5 * 1024 * 1024
+      },
+      {
+        name: 'helper',
+        binaryName: 'helper.exe',
+        path: 'C:\\Users\\dev\\go\\bin\\helper.exe',
+        isGoBinary: false,
+        isLocalBuild: false,
+        isStaleToolchain: false,
+        canUpdate: false,
+        canRebuild: false,
+        sizeBytes: 1024 * 1024
+      }
+    ]
+  };
+
+  const checkedSnap = Object.assign({}, initialSnap, {
+    outdatedCount: 1,
+    tools: [
+      Object.assign({}, initialSnap.tools[0], { isOutdated: true, latestVersion: 'v1.24.2' }),
+      initialSnap.tools[1],
+      initialSnap.tools[2]
+    ]
+  });
+
+  const env = createMockEnvironment({
+    apiOverrides: {
+      goGetTools: async () => initialSnap,
+      goCheckToolUpdates: async () => {
+        checkCalled++;
+        return checkedSnap;
+      },
+      goRebuildTools: async (payload) => {
+        rebuildCalls.push(payload);
+        return { success: true, action: 'rebuild', succeeded: ['dlv.exe'], failed: [], skipped: [], snapshot: initialSnap };
+      },
+      goUpdateTools: async (payload) => {
+        updateCalls.push(payload);
+        return { success: true, action: 'update', succeeded: ['dlv.exe'], failed: [], skipped: ['mycli.exe', 'helper.exe'], snapshot: initialSnap };
+      }
+    }
+  });
+  const { app, elements } = env;
+
+  await app.loadGoTools();
+  assert.equal(elements.get('btn-go-tools-rebuild-stale').textContent, 'Rebuild All Stale (1)');
+  assert.equal(elements.get('btn-go-tools-rebuild-stale').disabled, false);
+  assert.equal(elements.get('btn-go-tools-update-all').disabled, false);
+
+  const listChildren = elements.get('go-tools-list').children;
+  assert.equal(listChildren.length, 3);
+  assert.match(listChildren[0].innerHTML, /Stale/);
+  assert.match(listChildren[0].innerHTML, /btn-go-tool-rebuild/);
+  assert.match(listChildren[0].innerHTML, /btn-go-tool-update/);
+
+  // XSS escaped cleanly & Local/Non-Go lack Update/Rebuild
+  const mycliHtml = listChildren[1].innerHTML;
+  assert.equal(mycliHtml.includes('<img'), false, 'tool row must escape XSS');
+  assert.match(mycliHtml, /&lt;img src=x onerror=alert\(1\)&gt;/);
+  assert.match(mycliHtml, /Local Build/);
+  assert.equal(/btn-go-tool-update|btn-go-tool-rebuild/.test(mycliHtml), false);
+
+  assert.match(listChildren[2].innerHTML, /Non-Go Binary/);
+  assert.equal(/btn-go-tool-update|btn-go-tool-rebuild/.test(listChildren[2].innerHTML), false);
+
+  // On-demand Check Updates adds Update: v1.24.2 badge
+  await app.handleGoToolsCheckUpdates();
+  assert.equal(checkCalled, 1);
+  assert.equal(elements.get('go-tools-count-outdated').textContent, '1');
+  assert.match(elements.get('go-tools-list').children[0].innerHTML, /Update: v1\.24\.2/);
+
+  // Search filters list
+  elements.get('go-tools-search').value = 'delve';
+  app.renderGoTools();
+  assert.equal(elements.get('go-tools-list').children.length, 1);
+  assert.match(elements.get('go-tools-list').children[0].innerHTML, /dlv\.exe/);
+  elements.get('go-tools-search').value = '';
+
+  // Batch Rebuild Stale & Update All
+  await app.handleGoRebuildTools([], true);
+  assert.deepEqual(rebuildCalls, [{ names: [], staleOnly: true }]);
+
+  await app.handleGoUpdateTools([]);
+  assert.deepEqual(updateCalls, [{ names: [] }]);
+});
+
+test('Go Tools console drawer receives toolId === go-tools logs without leaking into Composer console drawer', () => {
+  const env = createMockEnvironment();
+  const { app, elements, emitToolLog } = env;
+
+  app.setupProgressListeners();
+  app.clearGoToolsConsoleLog();
+  elements.get('composer-console-output').textContent = '';
+
+  emitToolLog({ toolId: 'go-tools', text: 'go: downloading mvdan.cc/gofumpt v0.7.0' });
+  assert.match(elements.get('go-tools-console-output').textContent, /mvdan\.cc\/gofumpt/);
+  assert.equal(elements.get('composer-console-output').textContent, '');
+
+  emitToolLog({ toolId: 'composer', text: '- Installing laravel/installer' });
+  assert.match(elements.get('composer-console-output').textContent, /laravel\/installer/);
+  assert.equal(elements.get('go-tools-console-output').textContent.includes('laravel/installer'), false);
+});
+
+
+

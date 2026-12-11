@@ -13,6 +13,7 @@ type EnvStore interface {
 	ReadUserEnvVar(name string) (value string, exists bool, err error)
 	WriteUserEnvVar(name, value string) error
 	DeleteUserEnvVar(name string) error
+	ReadSystemEnvVar(name string) (value string, exists bool, err error)
 	GetEffectivePathDirs() []string
 	BroadcastSettingChange()
 }
@@ -205,6 +206,11 @@ func (m *EnvManager) GetUserEnvVar(name string) (string, bool, error) {
 	return m.Store.ReadUserEnvVar(name)
 }
 
+// GetSystemEnvVar reads a named HKLM System environment variable strictly read-only.
+func (m *EnvManager) GetSystemEnvVar(name string) (string, bool, error) {
+	return m.Store.ReadSystemEnvVar(name)
+}
+
 // ScanExecutableLocations scans effective PATH directories in precedence order for matching executable files.
 func (m *EnvManager) ScanExecutableLocations(exeNames ...string) []string {
 	locations := make([]string, 0)
@@ -249,13 +255,33 @@ type MemoryEnvStore struct {
 	ExpandSZ          bool
 	ReadErr           error
 	WriteErr          error
+	SystemReadErr     error
 	Vars              map[string]string
+	SystemVars        map[string]string
 	EffectivePathDirs []string
 	BroadcastCount    int
 }
 
 func NewMemoryEnvStore() *MemoryEnvStore {
-	return &MemoryEnvStore{Vars: make(map[string]string)}
+	return &MemoryEnvStore{
+		Vars:       make(map[string]string),
+		SystemVars: make(map[string]string),
+	}
+}
+
+func lookupMapCaseInsensitive(m map[string]string, name string) (string, bool) {
+	if m == nil {
+		return "", false
+	}
+	if v, ok := m[name]; ok {
+		return v, true
+	}
+	for k, v := range m {
+		if strings.EqualFold(k, name) {
+			return v, true
+		}
+	}
+	return "", false
 }
 
 func (s *MemoryEnvStore) ReadUserPath() (string, bool, error) {
@@ -275,10 +301,7 @@ func (s *MemoryEnvStore) WriteUserPath(value string, asExpandSZ bool) error {
 }
 
 func (s *MemoryEnvStore) ReadUserEnvVar(name string) (string, bool, error) {
-	if s.Vars == nil {
-		return "", false, nil
-	}
-	v, ok := s.Vars[name]
+	v, ok := lookupMapCaseInsensitive(s.Vars, name)
 	return v, ok, nil
 }
 
@@ -286,15 +309,32 @@ func (s *MemoryEnvStore) WriteUserEnvVar(name, value string) error {
 	if s.Vars == nil {
 		s.Vars = make(map[string]string)
 	}
+	for k := range s.Vars {
+		if strings.EqualFold(k, name) && k != name {
+			delete(s.Vars, k)
+		}
+	}
 	s.Vars[name] = value
 	return nil
 }
 
 func (s *MemoryEnvStore) DeleteUserEnvVar(name string) error {
 	if s.Vars != nil {
-		delete(s.Vars, name)
+		for k := range s.Vars {
+			if strings.EqualFold(k, name) {
+				delete(s.Vars, k)
+			}
+		}
 	}
 	return nil
+}
+
+func (s *MemoryEnvStore) ReadSystemEnvVar(name string) (string, bool, error) {
+	if s.SystemReadErr != nil {
+		return "", false, s.SystemReadErr
+	}
+	v, ok := lookupMapCaseInsensitive(s.SystemVars, name)
+	return v, ok, nil
 }
 
 func (s *MemoryEnvStore) GetEffectivePathDirs() []string {

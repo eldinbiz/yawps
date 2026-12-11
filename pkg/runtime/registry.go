@@ -277,9 +277,11 @@ func (r *Registry) FullCleanup(purgeAll bool) (CleanupResult, error) {
 	// 1. Decouple all engines
 	pathRemovedAll := true
 	junctionRemovedAll := true
+	envVarsRemovedAll := true
 	for _, e := range r.Engines() {
 		if err := e.RemovePath(); err != nil {
 			pathRemovedAll = false
+			envVarsRemovedAll = false
 			errs = append(errs, fmt.Sprintf("%s: %v", e.ID(), err))
 		}
 		if _, err := os.Lstat(e.CurrentLink()); err == nil {
@@ -305,7 +307,6 @@ func (r *Registry) FullCleanup(purgeAll bool) (CleanupResult, error) {
 	}
 
 	// 3. Clean up all registered tools
-	envVarsRemovedAll := true
 	for _, t := range r.Tools() {
 		pRem, eRem, err := t.Cleanup()
 		if !pRem {

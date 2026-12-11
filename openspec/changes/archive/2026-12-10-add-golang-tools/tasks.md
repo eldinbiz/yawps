@@ -1,0 +1,33 @@
+# Tasks: `add-golang-tools`
+
+## 1. Go Tools Backend, Streaming Runner & Tests (`pkg/engines/golang/`)
+
+- [x] 1.1 Update `pkg/engines/golang/engine.go` to advertise `"go-tools"` in `Engine.Capabilities()` (`["installed", "download", "go-settings", "go-tools", "env"]`) and add injectable hooks (`readBuildInfo`, `streamGoCmd`, `resolveFallbackGoEnv`, `userHomeDir`) + `defaultStreamGoCmd` using `configureHiddenCmd` (`SysProcAttr{HideWindow: true}`), `GOROOT=<current>`, `GOWORK=off`, neutral `cmd.Dir = os.TempDir()`, and `sync.WaitGroup` + `sync.Mutex`-guarded stdout/stderr streaming.
+- [x] 1.2 Create `pkg/engines/golang/tools.go` defining DTOs (`GoToolInfo`, `GoToolsSnapshot`, `GoToolOpFailure`, `GoToolsOperationResult`), `goBinDir` active/degraded-offline resolution (`GOBIN` -> first `filepath.SplitList(GOPATH)` + `bin` -> fallback `go/env` / `%USERPROFILE%\go\bin`), offline `debug/buildinfo` `.exe` scanner, `(devel)`/`+dirty`/`command-line-arguments`/non-Go classification, exact toolchain drift (`bi.GoVersion != "go"+activeVersion`), and internal zero-dependency semver comparator.
+- [x] 1.3 Implement `CheckToolUpdates` (bounded worker pool running `go list -m -json <module>@latest` respecting `GOPROXY`/`GOPRIVATE`, recording per-tool `updateCheckError` on failures), `InstallTool` (`validateGoToolInstallTarget` + default `@latest` + live `tool-log`), `UpdateTools` (`@latest`, single or `Update All`), `RebuildTools` (pinned `@<currentVersion>`, single or `Rebuild All Stale`) with continue-on-error semantics, `RemoveTool` (traversal guard + Windows sharing-violation / file-lock hint), and zero-UAC `ToggleBinPath` (`HKCU\Environment\Path`).
+- [x] 1.4 Add comprehensive unit tests in `pkg/engines/golang/tools_test.go` covering real `debug/buildinfo.ReadFile(os.Executable())` inspection, active vs degraded offline `goBinDir` fallback (`GOBIN`, `GOENV`, multi-entry `GOPATH`), exact toolchain drift across patch versions, `(devel)`/non-Go handling, on-demand `CheckToolUpdates` (dedup + partial offline error resilience), target/path-traversal validation, pinned `RebuildTools` vs `@latest` `UpdateTools` continue-on-error batch runs, Windows lock hints, and `ToggleBinPath`.
+
+## 2. App Wiring, Wails Bindings & Bridge (`app.go`, `src/gui/renderer/`)
+
+- [x] 2.1 Add `GoGetTools()`, `GoCheckToolUpdates()`, `GoInstallTool(payload)`, `GoUpdateTools(payload)`, `GoRebuildTools(payload)`, `GoRemoveTool(payload)`, and `GoToggleBinPath(payload)` on `App` in `app.go` with nil `goEng` guards and `a.emitToolLog("go-tools", line)` streaming callbacks.
+- [x] 2.2 Update `src/gui/renderer/bridge.js` (`goGetTools`, `goCheckToolUpdates`, `goInstallTool`, `goUpdateTools`, `goRebuildTools`, `goRemoveTool`, `goToggleBinPath`) and keep `src/gui/renderer/wailsjs/go/main/App.js`, `src/gui/renderer/wailsjs/go/main/App.d.ts`, and `src/gui/renderer/wailsjs/go/models.ts` (`GoToolInfo`, `GoToolsSnapshot`, `GoToolOpFailure`, `GoToolsOperationResult` under `golang`) aligned with `app.go`.
+
+## 3. Go Tools CLI Subcommands & Tests (`pkg/cli/`)
+
+- [x] 3.1 Extend `pkg/cli/cli.go` (`handleGo`, `goCLIConfig`, `printHelp`) to implement `yawps go tools [list | check | install <pkg[@ver]> | update <name|--all> | rebuild <name|--stale> | remove|rm|uninstall <name...> [-y|--yes|--force] | path [status|add|remove]]`, supporting degraded offline `list`/`remove`/`path`, TTY confirmation on remove, live install/update/rebuild output, batch summary counts, and exit code `1` on failures.
+- [x] 3.2 Expand `pkg/cli/cli_test.go` covering `yawps go tools list` (active vs disabled Go), `check` (success & disabled error), `install`, `update --all`, `rebuild --stale` (pinned version + continue-on-error exit `1`), `remove` (TTY decline vs `-y` flag + traversal/lock errors), `path`, and `--help` output.
+
+## 4. Desktop GUI `Go Tools` Sub-Tab, Console Drawer & Renderer Tests (`src/gui/renderer/`, `test/`)
+
+- [x] 4.1 Update `src/gui/renderer/index.html` and `src/gui/renderer/styles.css` to add `.sub-tab-btn[data-cap="go-tools"]` (`Go Tools` between `Go Settings` and `Environment & PATH`) and `#tab-go-tools` (`#go-tools-dependency-alert`, Go Bin Dir + User `PATH` toggle + Open Bin Folder, install input + 8 scoped click-to-fill `.go-tool-chip` buttons for `gopls`, `dlv`, `staticcheck`, `govulncheck`, `air`, `gofumpt`, `goimports`, `golangci-lint`, search filter, `Check Updates`, `Rebuild All Stale`, `Update All`, tool cards list, and `#go-tools-console-drawer`), keeping `TOOLS -> Composer` untouched and using zero emojis/CDNs.
+- [x] 4.2 Refactor `src/gui/renderer/app.js` to set `ENGINE_METADATA.go.defaultCapabilities` to `['installed', 'download', 'go-settings', 'go-tools', 'env']`, trigger `loadGoTools()` on `tab-go-tools`, implement `renderGoTools()`, degraded offline UI gating, scoped `.go-tool-chip` listener, `Check Updates`, single/batch `Install`/`Update`/`Rebuild`, `#modal-confirm` `Remove`, `ToggleBinPath`, `onToolLog` routing (`toolId === 'go-tools'` vs `'composer'`), strict `escapeHtml()` sanitization, and `yawps go tools` rows in the Go CLI cheat sheet.
+- [x] 4.3 Expand `test/renderer.test.js` covering Go sub-tab capability gating (`go-tools` visible for Go, hidden for PHP, Model A `Composer` untouched), degraded offline inspection/removal/PATH behavior, 8 `.go-tool-chip` click-to-fill isolation from `#input-pkg-name`, tool card drift/outdated/local/non-Go badges & search filtering, batch `Update All` / `Rebuild All Stale` & `#modal-confirm` `goRemoveTool`, scoped `tool-log` routing (`go-tools` vs `composer`), and XSS escaping.
+
+## 5. Documentation (`README.md`, `TODO.md`)
+
+- [x] 5.1 Update `README.md` (documenting `Go Tools` sub-tab, `debug/buildinfo` drift badges, pinned rebuild vs `@latest` update, `Go Bin Dir` User `PATH` toggle, and `yawps go tools` CLI commands) and `TODO.md` (marking Tier 3 `add-golang-tools` status in Section 5).
+
+## 6. End-to-End Verification
+
+- [x] 6.1 Run Linux/cross-compilation verification from repo root: `GOOS=windows GOARCH=amd64 go vet ./...`, `GOOS=windows GOARCH=amd64 go build ./...`, `go test -race ./...`, `node --check src/gui/renderer/bridge.js src/gui/renderer/app.js test/renderer.test.js`, `node --test test/renderer.test.js`, and `npx -y @fission-ai/openspec validate add-golang-tools --strict`.
+- [x] 6.2 Run Windows 10/11 / GitHub workflow build & runtime smoke checks (`build.cmd`, `yawps.exe go tools` subcommands, GUI `ENGINES -> Go -> Go Tools` offline scan, PATH toggle, chip install, `Check Updates`, `Update All`, `Rebuild All Stale`, `#modal-confirm` remove, console streaming drawer, Light/Dark modes, zero flashed console windows).

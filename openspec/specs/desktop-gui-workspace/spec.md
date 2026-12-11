@@ -37,12 +37,12 @@ The Go/Wails desktop shell SHALL render a `1100x780` window (`minWidth: 900`, `m
 
 ### Requirement: Sidebar Navigation, Persistent Status Header, Progress Banner and Toasts
 
-The workspace SHALL render a dynamic `250px` Split Vertical Rail (`ENGINES`: `PHP`; `TOOLS`: `Composer`; footer `v0.2 (Windows x64)` + `Open YAWPS Folder`), a strictly global `68px` Top Bar (workspace health indicator, `#btn-theme-toggle`, Refresh), a migration-warning banner, `#progress-banner`, and `#toast`.
+The workspace SHALL render a dynamic `250px` Split Vertical Rail (`ENGINES`: `PHP`, `Go`, and any registered engine; `TOOLS`: `Composer`; footer `v0.2 (Windows x64)` + `Open YAWPS Folder`), a strictly global `68px` Top Bar (workspace health indicator, `#btn-theme-toggle`, Refresh), a migration-warning banner, `#progress-banner`, and `#toast`.
 
 #### Scenario: Global Top Bar Remains Strictly Engine-Agnostic
 
-- **WHEN** the user switches between `ENGINES -> PHP` and `TOOLS -> Composer` in the sidebar
-- **THEN** the `68px` global Top Bar displays only global workspace status (`WorkspaceHealth`), `#btn-theme-toggle`, and `#btn-refresh`, while per-engine active version, quick-switch `<select>`, PATH pill, and Enable/Disable switch render inside the selected Engine Page header
+- **WHEN** the user switches between `ENGINES -> PHP`, `ENGINES -> Go`, and `TOOLS -> Composer` in the sidebar
+- **THEN** the `68px` global Top Bar displays only global workspace status (`WorkspaceHealth`), `#btn-theme-toggle`, and `#btn-refresh`, while per-engine active version, quick-switch `<select>`, PATH pill, and Enable/Disable switch render inside the active Engine Page header
 
 #### Scenario: Blocked Legacy Migration Banner Supports Retry
 
@@ -66,8 +66,8 @@ The workspace SHALL render a dynamic `250px` Split Vertical Rail (`ENGINES`: `PH
 
 #### Scenario: Clickable PATH Warning Pill Fixes User PATH
 
-- **WHEN** PHP's `pathStatus.isInUserPath` is `false` and the user clicks the PHP Engine Header PATH pill (`Not in PATH (Click to Fix)`)
-- **THEN** the UI calls `window.api.engineFixPath('php')`, refreshes workspace/engine state, updates the pill to Sage success `In User PATH`, clears `onclick` and `cursor: pointer`, and shows a confirmation toast
+- **WHEN** the active engine (`php` or `go`) has `pathStatus.isInUserPath === false` and the user clicks the Engine Header PATH pill (`Not in PATH (Click to Fix)`)
+- **THEN** the UI calls `window.api.engineFixPath(activeEngineId)`, refreshes workspace/engine state, updates the pill to Sage success `In User PATH`, clears `onclick` and `cursor: pointer`, and shows a confirmation toast
 
 #### Scenario: Rapid Consecutive Toasts Respect Latest Timer
 
@@ -81,37 +81,52 @@ The workspace SHALL render a dynamic `250px` Split Vertical Rail (`ENGINES`: `PH
 
 #### Scenario: Shell Controls and Runtime UI Quirks
 
-- **WHEN** interacting with the dynamic `ENGINES` (`PHP`) and `TOOLS` (`Composer`) sidebar (`v0.2 (Windows x64)` footer) and global top bar
-- **THEN** clicking `Open YAWPS Folder` invokes `window.api.openFolder()` with no path argument (opening `<baseDir>` rather than `versions/`), and sidebar items render dynamically from `workspaceState.engines` and `workspaceState.tools` (working entries only in Milestone 1)
+- **WHEN** interacting with the dynamic `ENGINES` (`PHP`, `Go`) and `TOOLS` (`Composer`) sidebar (`v0.2 (Windows x64)` footer) and global top bar
+- **THEN** clicking `Open YAWPS Folder` invokes `window.api.openFolder()` with no path argument (opening `<baseDir>`), sidebar items render dynamically from `workspaceState.engines` and `workspaceState.tools` with `Composer` remaining under `TOOLS`, and clicking `Go` switches the active Engine Page to `engine:go`
 
 ### Requirement: Installed Versions and Download & Install Tabs
 
-Inside the **PHP Engine Page**, an Engine Header (active PHP version, quick-switch `<select>`, clickable PATH status pill, and Workstation Enable/Disable switch) and 5 horizontal sub-tabs SHALL wrap the `Installed` and `Download` sub-tabs with Neo-Raw Hybrid cards, `x64`/`x86` + `NTS`/`TS` + branch filters, and canonical `UpdateResult` handling.
+The shared **Engine Page** SHALL dynamically drive its header (active version, quick-switch `<select>`, clickable PATH pill, Workstation Enable/Disable switch), capability-gated sub-tabs (`summary.capabilities`), `Installed` cards, and `Download` release filters for the selected engine (`php` or `go`), escaping all dynamic metadata and handling canonical `UpdateResult` payloads.
+
+#### Scenario: Capability-Gated Sub-Tabs Adapt Between PHP and Go
+
+- **WHEN** the user switches between `ENGINES -> PHP` (capabilities `["installed", "download", "extensions", "directives", "env"]`) and `ENGINES -> Go` (capabilities `["installed", "download", "go-settings", "env"]`)
+- **THEN** the Engine Page shows `Installed`, `Download`, `Extensions`, `PHP Settings`, and `Environment & PATH` for `php`, and shows `Installed`, `Download`, `Go Settings`, and `Environment & PATH` for `go` (hiding PHP-only tabs while reserving sub-tab expansion for future `go-tools`)
 
 #### Scenario: Engine Header Controls Active Switching, PATH Fix and Workstation Enable Toggle
 
-- **WHEN** the user interacts with the PHP Engine Header (`#php-quick-switch-select`, `#php-path-status-pill`, or `#php-enable-toggle`)
-- **THEN** switching updates `engines/php/current` via `engineSwitch('php', id)`, clicking an unconfigured PATH pill invokes `engineFixPath('php')`, and toggling `#php-enable-toggle` invokes `engineSetEnabled('php', enabled)` to wire or cleanly unlink PHP PATH/junction without deleting installed versions
+- **WHEN** the user interacts with the active Engine Header (`quick-switch`, `path-status-pill`, or `enable-toggle`) for `php` or `go`
+- **THEN** switching updates `engines/<id>/current` via `engineSwitch(activeEngineId, id)`, clicking an unconfigured PATH pill invokes `engineFixPath(activeEngineId)`, and toggling the enable switch invokes `engineSetEnabled(activeEngineId, enabled)` to wire or cleanly unlink PATH/junction/env-vars without deleting installed versions
+
+#### Scenario: Installed Cards Adapt Metadata for Non-PHP Engines
+
+- **WHEN** `renderInstalledList()` renders installed `Go` versions vs `PHP` versions
+- **THEN** `Go` cards display `Go <version>`, stability/arch badges, folder ID, and `Executable` (`go.exe`) without PHP-only `php.ini` labels or `Extensions` buttons, while `PHP` cards retain `Config: php.ini` and `Extensions`
+
+#### Scenario: Go Download Filters Support Channel, Arch, Search and Compact Branch Filter
+
+- **WHEN** the user opens `ENGINES -> Go -> Download`
+- **THEN** the UI shows Go-specific channel toggles (`Stable` default vs `All (incl. RC & Beta)`), architecture toggles (`amd64`, `386`, `arm64`), and compact branch/search filtering suitable for `go.dev/dl/?mode=json&include=all`, while `ENGINES -> PHP -> Download` retains `NTS`/`TS`, `x64`/`x86`, and branch chips
 
 #### Scenario: One-Click Install Transitions to Installed Versions Tab
 
-- **WHEN** the user clicks `Download & Install` on a remote release card
-- **THEN** the button disables (`"Installing..."`), invokes `window.api.engineInstall('php', { release })`, refreshes workspace state and remote cards on completion, shows a success toast, and activates the PHP `Installed` sub-tab
+- **WHEN** the user clicks `Download & Install` on a remote release card for the active engine (`php` or `go`)
+- **THEN** the button disables (`"Installing..."`), invokes `window.api.engineInstall(activeEngineId, { release })`, refreshes workspace state and remote cards on completion, shows a success toast, and activates the engine's `Installed` sub-tab
 
 #### Scenario: Uninstall Confirmation Modal Flow
 
-- **WHEN** the user clicks `Uninstall` on an installed card
-- **THEN** `#modal-uninstall` opens with Brutalist `3px` borders, terracotta danger header, and `#modal-uninstall-active-warning` if `item.isActive` is true, and confirming invokes `window.api.engineUninstall('php', { versionId, cleanCache })`, refreshes state/lists, and shows the uninstall toast
+- **WHEN** the user clicks `Uninstall` on an installed card for the active engine (`php` or `go`)
+- **THEN** `#modal-uninstall` opens with Brutalist `3px` borders, terracotta danger header, engine-appropriate warning text (without referencing `php.ini` for non-PHP engines), and `#modal-uninstall-active-warning` if `item.isActive` is true, and confirming invokes `window.api.engineUninstall(activeEngineId, { versionId, cleanCache })`, refreshes state/lists, and shows the uninstall toast
 
 #### Scenario: Non-Composer Cards Escape Dynamic Strings
 
-- **WHEN** `renderInstalledList()` or `renderRemoteList()` renders version metadata, folder IDs, `configPath`, compiler tags, or release error states
+- **WHEN** `renderInstalledList()` or `renderRemoteList()` renders version metadata, folder IDs, paths, compiler tags, or release error states
 - **THEN** all dynamic fields pass through `escapeHtml()` before DOM insertion so malformed metadata cannot inject HTML
 
 #### Scenario: Runtime Parity — Post-Update Toast and Unescaped Card HTML
 
-- **WHEN** `handleUpdateVersion` runs after clicking `Update` on a PHP version card or non-Composer cards render
-- **THEN** `handleUpdateVersion` awaits `window.api.engineUpdate('php', item.id)`, evaluates canonical `res.updated` and `res.newVersion`, displays `"Updated to PHP <newVersion>"`, refreshes workspace state and updates, and sanitizes all card HTML via `escapeHtml()`
+- **WHEN** `handleUpdateVersion` runs after clicking `Update` on a version card or non-Composer cards render
+- **THEN** `handleUpdateVersion` awaits `window.api.engineUpdate(activeEngineId, item.id)`, evaluates canonical `res.updated` and `res.newVersion`, displays `"Updated to <Engine> <newVersion>"`, refreshes workspace state and updates, and sanitizes all card HTML via `escapeHtml()`
 
 ### Requirement: Extensions Manager and PHP Settings Tabs
 
@@ -163,12 +178,17 @@ When the user selects `TOOLS -> Composer` in the sidebar, the **Composer Tool Pa
 
 ### Requirement: Environment & PATH Tab
 
-Inside the **PHP Engine Page**, `Environment & PATH` SHALL be the 5th horizontal sub-tab displaying Windows compatibility, the `engines/php/current` NTFS junction diagram, escaped `PATH` `php.exe` precedence rows, `Configure User PATH` / `Remove from User PATH` buttons (`engineFixPath` / `engineRemovePath`), and the strict multi-engine CLI Cheat Sheet.
+Inside the active **Engine Page**, `Environment & PATH` SHALL adapt to the selected engine (`php` or `go`), displaying Windows compatibility, junction & `PathEntry` wiring, `PathStatus.envVars` (`GOROOT`, detected `GOPATH`), exact-directory precedence rows (`pathEntry || currentLink`), `Configure User PATH` / `Remove from User PATH` buttons (`engineFixPath` / `engineRemovePath`), and an engine-aware multi-engine CLI Cheat Sheet.
 
 #### Scenario: Configure or Remove User PATH From Environment Tab
 
-- **WHEN** the user clicks `Configure User PATH` or `Remove from User PATH`
-- **THEN** the UI calls `window.api.engineFixPath('php')` or `window.api.engineRemovePath('php')`, updates engine `pathStatus`, refreshes the PHP Engine Header PATH pill and escaped precedence list, and displays a toast notification
+- **WHEN** the user clicks `Configure User PATH` or `Remove from User PATH` on the active Engine Page (`php` or `go`)
+- **THEN** the UI calls `window.api.engineFixPath(activeEngineId)` or `window.api.engineRemovePath(activeEngineId)`, updates engine `pathStatus`, refreshes the Engine Header PATH pill and escaped precedence list, and displays a toast notification
+
+#### Scenario: Go Environment Tab Renders PathEntry, GOROOT, Detected GOPATH and Exact Precedence
+
+- **WHEN** `Environment & PATH` renders for `engine:go`
+- **THEN** it displays both `CurrentLink` (`engines/go/current`) and `PathEntry` (`engines/go/current/bin`), renders `pathStatus.envVars` entries showing `GOROOT` (`Configured` / `Not Configured`) and detected `GOPATH`, and tags `activeLocations` rows as `Managed by YAWPS` when the executable's directory matches `pathEntry || currentLink` case-insensitively (rather than `startsWith(currentLink)`)
 
 #### Scenario: Windows Unsupported OS Badge State
 
@@ -177,5 +197,55 @@ Inside the **PHP Engine Page**, `Environment & PATH` SHALL be the 5th horizontal
 
 #### Scenario: Updated Multi-Engine CLI Cheat Sheet
 
-- **WHEN** viewing the CLI Commands Cheat Sheet inside `Environment & PATH`
-- **THEN** every displayed command uses the strict multi-engine syntax (`yawps status`, `yawps php list`, `yawps php install 8.3`, `yawps php use 8.3`, `yawps php update`, `yawps php enable` / `disable`, `yawps php ext list`, `yawps php env fix`, `yawps composer status`, `yawps cleanup`, `yawps gui`) with selectable text
+- **WHEN** viewing the CLI Commands Cheat Sheet inside `Environment & PATH` for `php` or `go`
+- **THEN** every displayed command uses the strict multi-engine syntax matching the selected engine (`yawps status`, `yawps <eng> list`, `yawps <eng> install ...`, `yawps <eng> use ...`, `yawps <eng> update`, `yawps <eng> enable` / `disable`, `yawps go config`, `yawps <eng> env fix`, `yawps cleanup`, `yawps gui`) with selectable text
+
+### Requirement: Go Settings Sub-Tab and Read-Only go env Inspector
+
+Inside the active **Engine Page** when `ENGINES -> Go` is selected, `#tab-go-settings` (`data-cap="go-settings"`) SHALL render `GOENV` file metadata, an active/enabled Go gate notice, 7 curated cards with presets, OS override warnings with confirmation-gated `HKCU` migration, and a collapsible searchable read-only `All go env` inspector while keeping `TOOLS -> Composer` untouched.
+
+#### Scenario: Inactive or Disabled Go Toolchain Shows Dependency Notice
+
+- **WHEN** the user opens `ENGINES -> Go -> Go Settings` while Go is disabled or has no installed active version (`dependencySatisfied === false`)
+- **THEN** a Brutalist dependency banner explains that Go Settings require an active enabled Go version and disables `Save Settings` and mutation controls
+
+#### Scenario: Seven Curated Cards Support Presets, 3-State CGO and Per-Field Reset
+
+- **WHEN** Go Settings loads an active Go snapshot
+- **THEN** it displays `GOPATH`, `GOBIN`, `GOMODCACHE`, `GOPROXY`, `GOPRIVATE`, `CGO_ENABLED` (`Auto (Default)` | `Enabled (1)` | `Disabled (0)`), and `GOTOOLCHAIN` (with `local` and `auto` presets), allows opening `GOPATH`/`GOMODCACHE`/`GOENV` folders via `openFolder()`, saves non-overridden edits via `goSetSettings()`, and resets individual keys via `goUnsetSettings([key])`
+
+#### Scenario: Overridden Card Shows Non-Destructive Warning and Opt-In HKCU Migrate Action
+
+- **WHEN** a curated key has an active Windows OS override (`user`, `system`, or `session`)
+- **THEN** the card displays an override badge (`Overridden by User Env (HKCU)`, `Overridden by System Env (HKLM)`, or `Overridden in Session`) and skips silently mutating OS registry on `Save Settings`
+- **AND** when `overrideScope === "user"` and `hasSystemOverride === false`, clicking `Migrate to go/env` opens `#modal-confirm` before invoking `goMigrateUserEnvOverride({ key, value })` and refreshing the UI
+
+#### Scenario: Collapsible Searchable Read-Only All go env Inspector Escapes Values
+
+- **WHEN** the user expands the `All go env Variables` inspector, enters a search filter, or toggles `Changed only`
+- **THEN** the inspector filters `snapshot.entries` dynamically, highlights `changed` keys, and escapes all key names, scopes, and values through `escapeHtml()` before DOM insertion
+
+### Requirement: Go Tools Sub-Tab, Popular Tool Chips and Streaming Output Console
+
+Inside the active **Engine Page** when `ENGINES -> Go` is selected, `#tab-go-tools` (`data-cap="go-tools"`) SHALL manage global Go binaries with degraded offline safety, a `Go Bin Dir` User `PATH` toggle, 8 scoped `.go-tool-chip` presets, exact-drift `Stale` and on-demand `Outdated` badges, `Update All` / `Rebuild All Stale`, `#modal-confirm` deletion, and a streaming `#go-tools-console-drawer`.
+
+#### Scenario: Go Tools Sub-Tab Gates by Capability and Supports Degraded Offline Mode
+
+- **WHEN** switching between `ENGINES -> PHP` and `ENGINES -> Go`, or viewing `ENGINES -> Go -> Go Tools` while Go is disabled/inactive (`dependencySatisfied === false`)
+- **THEN** `.sub-tab-btn[data-cap="go-tools"]` (`Go Tools`) appears only for engines advertising `"go-tools"` (`go`, positioned between `Go Settings` and `Environment & PATH`) while keeping `TOOLS -> Composer` untouched
+- **AND** when `dependencySatisfied === false`, `#go-tools-dependency-alert` displays prominently and `Install`, `Check Updates`, `Update`, `Rebuild`, `Update All`, and `Rebuild All Stale` disable cleanly, while fallback `goBinDir`, `Open Bin Folder`, User `PATH` toggle, inspected binaries, and `Remove` remain enabled
+
+#### Scenario: Eight Scoped Popular Tool Chips Populate Go Tool Input Safely
+
+- **WHEN** the user clicks any of the 8 popular tool chips (`.go-tool-chip` for `gopls`, `dlv`, `staticcheck`, `govulncheck`, `air`, `gofumpt`, `goimports`, `golangci-lint`) inside `#tab-go-tools`
+- **THEN** `#input-go-tool-pkg` populates with that tool's canonical `@latest` install path and focuses ready for `Install Tool` without modifying `#input-pkg-name` on the Composer page
+
+#### Scenario: Installed Tool Cards Render Drift/Update Badges, Batch Actions and Escaped Metadata
+
+- **WHEN** `renderGoTools()` renders binaries returned by `goGetTools()` or `goCheckToolUpdates()` and the user deletes a tool or triggers batch `Update All` / `Rebuild All Stale`
+- **THEN** cards escape all fields via `escapeHtml()`, render `Stale` (exact `GoVersion` mismatch), `Update: vX.Y.Z`, and `Local Build`/`Non-Go Binary` badges with matching enabled buttons, clicking `Remove` confirms via Brutalist `#modal-confirm` before invoking `goRemoveTool({ name })`, and `Environment & PATH` Go CLI Cheat Sheet includes `yawps go tools` rows with zero emojis or external CDNs
+
+#### Scenario: Streaming Console Drawer Captures go-tools Log Events Exclusively
+
+- **WHEN** `goInstallTool`, `goUpdateTools`, or `goRebuildTools` runs and emits `tool-log` events with `toolId: "go-tools"`
+- **THEN** `#go-tools-console-drawer` opens with spinner visible and appends only `data.toolId === "go-tools"` lines in terminal monospace styling without leaking into `#composer-console-output`

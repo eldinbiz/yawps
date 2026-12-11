@@ -1,9 +1,50 @@
 // Frontend Application Logic for YAWPS (YAWPS Ain't a Windows PHP-only Switcher)
 
+const ENGINE_METADATA = {
+  php: {
+    id: 'php',
+    displayName: 'PHP',
+    exeName: 'php.exe',
+    exeCmd: 'php',
+    source: 'windows.php.net',
+    defaultCapabilities: ['installed', 'download', 'extensions', 'directives', 'env']
+  },
+  go: {
+    id: 'go',
+    displayName: 'Go',
+    exeName: 'go.exe',
+    exeCmd: 'go',
+    source: 'go.dev/dl/',
+    defaultCapabilities: ['installed', 'download', 'go-settings', 'go-tools', 'env']
+  }
+};
+
+function getEngineMeta(engineId) {
+  const key = String(engineId || 'php').toLowerCase();
+  return ENGINE_METADATA[key] || {
+    id: key,
+    displayName: key.toUpperCase(),
+    exeName: `${key}.exe`,
+    exeCmd: key,
+    source: 'official releases',
+    defaultCapabilities: ['installed', 'download', 'env']
+  };
+}
+
 let appState = {
   workspace: null,
+  activeEngineId: 'php',
+  engineStates: {},
+  remoteReleasesByEngine: {},
+  updatesByEngine: {},
+  activeSubTabByEngine: { php: 'tab-installed', go: 'tab-installed' },
+  engineFilters: {
+    php: { type: 'nts', arch: 'x64', branch: 'all' },
+    go: { channel: 'stable', arch: 'amd64', branch: 'all', search: '' }
+  },
   phpEngineState: null,
   phpEnabled: true,
+  engineEnabled: true,
   activeView: 'engine:php',
   activePhpSubTab: 'tab-installed',
   current: null,
@@ -15,6 +56,10 @@ let appState = {
   selectedDirectivesVersion: null,
   extensions: [],
   directives: {},
+  goSettings: null,
+  goCgoSelected: '',
+  goAllEnvExpanded: false,
+  goTools: null,
   updates: [],
   composer: null
 };
@@ -24,6 +69,7 @@ let currentArch = 'x64';
 let selectedBranch = 'all';
 let selectedCategory = 'all';
 let pendingUninstallItem = null;
+let pendingUninstallEngineId = 'php';
 let toastTimer = null;
 let progressHideTimer = null;
 let activeConfirmResolver = null;
@@ -38,13 +84,14 @@ let migrationAlertPathEl = null;
 let sidebarEnginesListEl = null;
 let sidebarToolsListEl = null;
 
-let phpActiveVersionNameEl = null;
-let phpActiveStatusDotEl = null;
-let phpPathStatusPillEl = null;
-let phpPathStatusTextEl = null;
-let phpQuickSwitchSelectEl = null;
-let phpEnableToggleEl = null;
-let phpEnableLabelEl = null;
+let engineHeaderLabelEl = null;
+let engineActiveVersionNameEl = null;
+let engineActiveStatusDotEl = null;
+let enginePathStatusPillEl = null;
+let enginePathStatusTextEl = null;
+let engineQuickSwitchSelectEl = null;
+let engineEnableToggleEl = null;
+let engineEnableLabelEl = null;
 let installedCountBadgeEl = null;
 
 let installedListEl = null;
@@ -70,13 +117,14 @@ function initDomRefs() {
   sidebarEnginesListEl = document.getElementById('sidebar-engines-list');
   sidebarToolsListEl = document.getElementById('sidebar-tools-list');
 
-  phpActiveVersionNameEl = document.getElementById('php-active-version-name');
-  phpActiveStatusDotEl = document.getElementById('php-active-status-dot');
-  phpPathStatusPillEl = document.getElementById('php-path-status-pill');
-  phpPathStatusTextEl = document.getElementById('php-path-status-text');
-  phpQuickSwitchSelectEl = document.getElementById('php-quick-switch-select');
-  phpEnableToggleEl = document.getElementById('php-enable-toggle');
-  phpEnableLabelEl = document.getElementById('php-enable-label');
+  engineHeaderLabelEl = document.getElementById('engine-header-label');
+  engineActiveVersionNameEl = document.getElementById('engine-active-version-name');
+  engineActiveStatusDotEl = document.getElementById('engine-active-status-dot');
+  enginePathStatusPillEl = document.getElementById('engine-path-status-pill');
+  enginePathStatusTextEl = document.getElementById('engine-path-status-text');
+  engineQuickSwitchSelectEl = document.getElementById('engine-quick-switch-select');
+  engineEnableToggleEl = document.getElementById('engine-enable-toggle');
+  engineEnableLabelEl = document.getElementById('engine-enable-label');
   installedCountBadgeEl = document.getElementById('installed-count-badge');
 
   installedListEl = document.getElementById('installed-list');
@@ -332,49 +380,152 @@ function resolveConfirmModal(accepted) {
   }
 }
 
-// WORKSPACE VIEW & PHP SUB-TAB NAVIGATION
+// WORKSPACE VIEW & ENGINE SUB-TAB NAVIGATION
+function getActiveEngineId() {
+  return appState.activeEngineId || 'php';
+}
+
+function getActiveEngineSummary(engineId = getActiveEngineId()) {
+  const es = appState.engineStates && appState.engineStates[engineId];
+  if (es && es.summary) return es.summary;
+  const ws = appState.workspace;
+  if (ws && Array.isArray(ws.engines)) {
+    const found = ws.engines.find((e) => e && e.id === engineId);
+    if (found) return found;
+  }
+  return null;
+}
+
+function getEngineCapabilities(engineId = getActiveEngineId()) {
+  const summary = getActiveEngineSummary(engineId);
+  if (summary && Array.isArray(summary.capabilities) && summary.capabilities.length > 0) {
+    return summary.capabilities;
+  }
+  return getEngineMeta(engineId).defaultCapabilities;
+}
+
+function getSubTabCapability(subTabId) {
+  switch (subTabId) {
+    case 'tab-installed':
+      return 'installed';
+    case 'tab-download':
+      return 'download';
+    case 'tab-extensions':
+      return 'extensions';
+    case 'tab-directives':
+      return 'directives';
+    case 'tab-go-settings':
+      return 'go-settings';
+    case 'tab-go-tools':
+      return 'go-tools';
+    case 'tab-env':
+      return 'env';
+    default:
+      return '';
+  }
+}
+
+function syncActiveEngineMirrors(engineId = getActiveEngineId()) {
+  const id = String(engineId || 'php').toLowerCase();
+  const es = (appState.engineStates && appState.engineStates[id]) || null;
+  const summary = getActiveEngineSummary(id);
+
+  const enabled = summary ? Boolean(summary.enabled) : (id === 'php' ? Boolean(appState.phpEnabled) : true);
+  appState.engineEnabled = enabled;
+  if (id === 'php') {
+    appState.phpEngineState = es;
+    appState.phpEnabled = enabled;
+  }
+
+  if (summary || es) {
+    appState.current = summary ? (summary.current || null) : null;
+    appState.installed = (es && Array.isArray(es.installed))
+      ? es.installed
+      : (summary && summary.current ? [summary.current] : []);
+    appState.pathStatus = normalizePathStatus(summary ? summary.pathStatus : null);
+  }
+
+  if (appState.remoteReleasesByEngine && Object.prototype.hasOwnProperty.call(appState.remoteReleasesByEngine, id)) {
+    appState.remoteReleases = appState.remoteReleasesByEngine[id] || [];
+  }
+  if (appState.updatesByEngine && Object.prototype.hasOwnProperty.call(appState.updatesByEngine, id)) {
+    appState.updates = appState.updatesByEngine[id] || [];
+  }
+}
+
 async function switchWorkspaceView(viewId) {
   if (!viewId) return;
   appState.activeView = viewId;
 
-  if (typeof document === 'undefined') return;
+  const isEngineView = viewId.startsWith('engine:');
+  const engineId = isEngineView ? (viewId.slice('engine:'.length) || 'php') : null;
+  if (isEngineView && engineId) {
+    appState.activeEngineId = engineId;
+    syncActiveEngineMirrors(engineId);
+  }
 
-  const navItems = document.querySelectorAll('.nav-item[data-view]');
-  navItems.forEach((btn) => {
-    const isMatch = btn.dataset && btn.dataset.view === viewId;
-    btn.classList.toggle('active', Boolean(isMatch));
-  });
+  if (typeof document !== 'undefined') {
+    const navItems = document.querySelectorAll('.nav-item[data-view]');
+    navItems.forEach((btn) => {
+      const isMatch = btn.dataset && btn.dataset.view === viewId;
+      btn.classList.toggle('active', Boolean(isMatch));
+    });
 
-  const viewMap = {
-    'engine:php': 'view-engine-php',
-    'tool:composer': 'view-tool-composer'
-  };
-  const targetDomId = viewMap[viewId] || 'view-engine-php';
-  document.querySelectorAll('.workspace-view').forEach((pane) => {
-    pane.classList.toggle('active', pane.id === targetDomId);
-  });
+    const targetDomId = viewId === 'tool:composer' ? 'view-tool-composer' : 'view-engine';
+    document.querySelectorAll('.workspace-view').forEach((pane) => {
+      pane.classList.toggle('active', pane.id === targetDomId);
+    });
+  }
 
   if (viewId === 'tool:composer') {
     await loadComposerTab();
-  } else if (viewId === 'engine:php') {
-    await switchPhpSubTab(appState.activePhpSubTab || 'tab-installed', false);
+  } else if (isEngineView && engineId) {
+    syncEngineChrome(engineId);
+    const caps = getEngineCapabilities(engineId);
+    let targetSub = (appState.activeSubTabByEngine && appState.activeSubTabByEngine[engineId]) || 'tab-installed';
+    const requiredCap = getSubTabCapability(targetSub);
+    if (requiredCap && !caps.includes(requiredCap)) {
+      targetSub = 'tab-installed';
+    }
+    await switchEngineSubTab(targetSub, false);
+
+    if (!appState.remoteReleasesByEngine || !appState.remoteReleasesByEngine[engineId]) {
+      loadRemoteReleases(engineId);
+    }
   }
 }
 
-async function switchPhpSubTab(subTabId, ensureView = true) {
+async function switchEngineSubTab(subTabId, ensureView = true) {
   if (!subTabId) return;
-  appState.activePhpSubTab = subTabId;
+  const engineId = getActiveEngineId();
+  const caps = getEngineCapabilities(engineId);
+  const reqCap = getSubTabCapability(subTabId);
+  if (reqCap && !caps.includes(reqCap)) {
+    subTabId = 'tab-installed';
+  }
+
+  if (!appState.activeSubTabByEngine) {
+    appState.activeSubTabByEngine = {};
+  }
+  appState.activeSubTabByEngine[engineId] = subTabId;
+  if (engineId === 'php') {
+    appState.activePhpSubTab = subTabId;
+  }
 
   if (typeof document === 'undefined') return;
 
-  if (ensureView && appState.activeView !== 'engine:php') {
-    appState.activeView = 'engine:php';
-    document.querySelectorAll('.nav-item[data-view]').forEach((btn) => {
-      btn.classList.toggle('active', Boolean(btn.dataset && btn.dataset.view === 'engine:php'));
-    });
-    document.querySelectorAll('.workspace-view').forEach((pane) => {
-      pane.classList.toggle('active', pane.id === 'view-engine-php');
-    });
+  if (ensureView) {
+    const expectedView = `engine:${engineId}`;
+    if (appState.activeView !== expectedView) {
+      appState.activeView = expectedView;
+      document.querySelectorAll('.nav-item[data-view]').forEach((btn) => {
+        btn.classList.toggle('active', Boolean(btn.dataset && btn.dataset.view === expectedView));
+      });
+      document.querySelectorAll('.workspace-view').forEach((pane) => {
+        pane.classList.toggle('active', pane.id === 'view-engine');
+      });
+      syncEngineChrome(engineId);
+    }
   }
 
   document.querySelectorAll('.sub-tab-btn[data-subtab]').forEach((btn) => {
@@ -390,14 +541,26 @@ async function switchPhpSubTab(subTabId, ensureView = true) {
   if (subTabId === 'tab-installed') {
     await refreshWorkspaceState();
   } else if (subTabId === 'tab-download') {
-    renderRemoteList();
+    if (!appState.remoteReleasesByEngine || !appState.remoteReleasesByEngine[engineId]) {
+      await loadRemoteReleases(engineId);
+    } else {
+      renderRemoteList();
+    }
   } else if (subTabId === 'tab-extensions') {
     await loadExtensions();
   } else if (subTabId === 'tab-directives') {
     await loadDirectives();
+  } else if (subTabId === 'tab-go-settings') {
+    await loadGoSettings();
+  } else if (subTabId === 'tab-go-tools') {
+    await loadGoTools();
   } else if (subTabId === 'tab-env') {
     renderEnvironmentTab();
   }
+}
+
+async function switchPhpSubTab(subTabId, ensureView = true) {
+  return switchEngineSubTab(subTabId, ensureView);
 }
 
 function setupNavigation() {
@@ -419,7 +582,7 @@ function setupNavigation() {
     btn.addEventListener('click', async () => {
       const subTabId = btn.dataset && btn.dataset.subtab;
       if (subTabId) {
-        await switchPhpSubTab(subTabId, false);
+        await switchEngineSubTab(subTabId, false);
       }
     });
   });
@@ -435,6 +598,8 @@ function setupEventListeners() {
       await refreshWorkspaceState();
       if (appState.activeView === 'tool:composer') {
         await loadComposerTab(true);
+      } else {
+        await loadRemoteReleases(getActiveEngineId());
       }
       showToast('Refreshed workspace status');
     });
@@ -454,17 +619,17 @@ function setupEventListeners() {
     });
   }
 
-  if (phpQuickSwitchSelectEl) {
-    phpQuickSwitchSelectEl.addEventListener('change', async (e) => {
+  if (engineQuickSwitchSelectEl) {
+    engineQuickSwitchSelectEl.addEventListener('change', async (e) => {
       if (e.target.value) {
         await handleSwitchVersion(e.target.value);
       }
     });
   }
 
-  if (phpEnableToggleEl) {
-    phpEnableToggleEl.addEventListener('change', async (e) => {
-      await handleTogglePhpEnabled(Boolean(e.target.checked));
+  if (engineEnableToggleEl) {
+    engineEnableToggleEl.addEventListener('change', async (e) => {
+      await handleToggleEngineEnabled(Boolean(e.target.checked));
     });
   }
 
@@ -478,23 +643,24 @@ function setupEventListeners() {
   const btnGoDownload = document.getElementById('btn-go-download');
   if (btnGoDownload) {
     btnGoDownload.addEventListener('click', () => {
-      switchPhpSubTab('tab-download');
+      switchEngineSubTab('tab-download');
     });
   }
 
   const btnEmptyBrowse = document.getElementById('btn-empty-browse-releases');
   if (btnEmptyBrowse) {
     btnEmptyBrowse.addEventListener('click', () => {
-      switchPhpSubTab('tab-download');
+      switchEngineSubTab('tab-download');
     });
   }
 
-  // Flavor toggle
+  // PHP Flavor toggle
   const btnNts = document.getElementById('btn-flavor-nts');
   const btnTs = document.getElementById('btn-flavor-ts');
   if (btnNts && btnTs) {
     btnNts.addEventListener('click', () => {
       currentFlavor = 'nts';
+      appState.engineFilters.php.type = 'nts';
       btnNts.classList.add('active');
       btnTs.classList.remove('active');
       renderRemoteList();
@@ -502,18 +668,20 @@ function setupEventListeners() {
 
     btnTs.addEventListener('click', () => {
       currentFlavor = 'ts';
+      appState.engineFilters.php.type = 'ts';
       btnTs.classList.add('active');
       btnNts.classList.remove('active');
       renderRemoteList();
     });
   }
 
-  // Architecture toggle (x64 / x86)
+  // PHP Architecture toggle (x64 / x86)
   const btnArchX64 = document.getElementById('btn-arch-x64');
   const btnArchX86 = document.getElementById('btn-arch-x86');
   if (btnArchX64 && btnArchX86) {
     btnArchX64.addEventListener('click', () => {
       currentArch = 'x64';
+      appState.engineFilters.php.arch = 'x64';
       btnArchX64.classList.add('active');
       btnArchX86.classList.remove('active');
       renderRemoteList();
@@ -521,13 +689,14 @@ function setupEventListeners() {
 
     btnArchX86.addEventListener('click', () => {
       currentArch = 'x86';
+      appState.engineFilters.php.arch = 'x86';
       btnArchX86.classList.add('active');
       btnArchX64.classList.remove('active');
       renderRemoteList();
     });
   }
 
-  // Branch chips (delegated so dynamically generated chips stay active)
+  // PHP Branch chips (delegated so dynamically generated chips stay active)
   const branchChipsEl = document.getElementById('branch-chips');
   if (branchChipsEl) {
     branchChipsEl.addEventListener('click', (e) => {
@@ -536,6 +705,63 @@ function setupEventListeners() {
       branchChipsEl.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
       chip.classList.add('active');
       selectedBranch = chip.dataset.branch || 'all';
+      appState.engineFilters.php.branch = selectedBranch;
+      renderRemoteList();
+    });
+  }
+
+  // Go Channel toggle (Stable Only vs All incl. RC & Beta)
+  const btnGoStable = document.getElementById('btn-go-channel-stable');
+  const btnGoAll = document.getElementById('btn-go-channel-all');
+  if (btnGoStable && btnGoAll) {
+    btnGoStable.addEventListener('click', () => {
+      appState.engineFilters.go.channel = 'stable';
+      btnGoStable.classList.add('active');
+      btnGoAll.classList.remove('active');
+      syncGoBranchSelect(appState.remoteReleasesByEngine.go || []);
+      renderRemoteList();
+    });
+    btnGoAll.addEventListener('click', () => {
+      appState.engineFilters.go.channel = 'all';
+      btnGoAll.classList.add('active');
+      btnGoStable.classList.remove('active');
+      syncGoBranchSelect(appState.remoteReleasesByEngine.go || []);
+      renderRemoteList();
+    });
+  }
+
+  // Go Architecture toggle (amd64 / 386 / arm64)
+  const goArchBtns = [
+    { id: 'btn-go-arch-amd64', arch: 'amd64' },
+    { id: 'btn-go-arch-386', arch: '386' },
+    { id: 'btn-go-arch-arm64', arch: 'arm64' }
+  ];
+  goArchBtns.forEach(({ id, arch }) => {
+    const btn = document.getElementById(id);
+    if (btn) {
+      btn.addEventListener('click', () => {
+        appState.engineFilters.go.arch = arch;
+        goArchBtns.forEach((entry) => {
+          const el = document.getElementById(entry.id);
+          if (el) el.classList.toggle('active', entry.arch === arch);
+        });
+        renderRemoteList();
+      });
+    }
+  });
+
+  // Go compact branch selector and search
+  const goSearchInput = document.getElementById('go-release-search');
+  if (goSearchInput) {
+    goSearchInput.addEventListener('input', (e) => {
+      appState.engineFilters.go.search = e.target.value || '';
+      renderRemoteList();
+    });
+  }
+  const goBranchSelect = document.getElementById('go-branch-select');
+  if (goBranchSelect) {
+    goBranchSelect.addEventListener('change', (e) => {
+      appState.engineFilters.go.branch = e.target.value || 'all';
       renderRemoteList();
     });
   }
@@ -588,7 +814,7 @@ function setupEventListeners() {
     btn.addEventListener('click', () => {
       const targetId = btn.parentElement.dataset.target;
       const input = document.getElementById(targetId);
-      if (input) {
+      if (input && !input.disabled) {
         input.value = btn.dataset.val;
       }
     });
@@ -617,34 +843,195 @@ function setupEventListeners() {
     });
   }
 
-  // Fix path
+  // Go Settings event listeners
+  const btnGoOpenEnvFolder = document.getElementById('btn-go-open-env-folder');
+  if (btnGoOpenEnvFolder) {
+    btnGoOpenEnvFolder.addEventListener('click', () => {
+      openGoEnvFolder();
+    });
+  }
+
+  const btnGoSaveSettings = document.getElementById('btn-go-save-settings');
+  if (btnGoSaveSettings) {
+    btnGoSaveSettings.addEventListener('click', async () => {
+      await saveGoSettings();
+    });
+  }
+
+  ['GOPATH', 'GOMODCACHE'].forEach((key) => {
+    const btn = document.getElementById(`btn-go-open-${key}`);
+    if (btn) {
+      btn.addEventListener('click', () => {
+        const inp = document.getElementById(`input-go-${key}`);
+        const target = inp ? inp.value.trim() : '';
+        if (target) {
+          window.api.openFolder(target);
+        }
+      });
+    }
+  });
+
+  document.querySelectorAll('#go-cgo-group button[data-cgo]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.disabled) return;
+      setGoCgoSelection(btn.dataset.cgo || '', false);
+    });
+  });
+
+  document.querySelectorAll('[data-go-reset]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (btn.disabled) return;
+      const key = btn.dataset.goReset;
+      if (key) await resetGoSetting(key);
+    });
+  });
+
+  document.querySelectorAll('[data-go-migrate]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (btn.disabled) return;
+      const key = btn.dataset.goMigrate;
+      if (key) await handleMigrateGoOverride(key);
+    });
+  });
+
+  const btnToggleGoAllEnv = document.getElementById('btn-toggle-go-all-env');
+  if (btnToggleGoAllEnv) {
+    btnToggleGoAllEnv.addEventListener('click', () => {
+      appState.goAllEnvExpanded = !appState.goAllEnvExpanded;
+      renderGoAllEnvInspector();
+    });
+  }
+
+  const goEnvSearchEl = document.getElementById('go-env-search');
+  if (goEnvSearchEl) {
+    goEnvSearchEl.addEventListener('input', () => {
+      renderGoAllEnvInspector();
+    });
+  }
+
+  const goEnvChangedOnlyEl = document.getElementById('go-env-changed-only');
+  if (goEnvChangedOnlyEl) {
+    goEnvChangedOnlyEl.addEventListener('change', () => {
+      renderGoAllEnvInspector();
+    });
+  }
+
+  // Go Global Tools handlers
+  const btnGoToolsCheckUpdates = document.getElementById('btn-go-tools-check-updates');
+  if (btnGoToolsCheckUpdates) {
+    btnGoToolsCheckUpdates.addEventListener('click', async () => {
+      await handleGoToolsCheckUpdates();
+    });
+  }
+
+  const btnGoToolsOpenBin = document.getElementById('btn-go-tools-open-bin');
+  if (btnGoToolsOpenBin) {
+    btnGoToolsOpenBin.addEventListener('click', () => {
+      openGoToolsBinFolder();
+    });
+  }
+
+  const btnGoToolsTogglePath = document.getElementById('btn-go-tools-toggle-path');
+  if (btnGoToolsTogglePath) {
+    btnGoToolsTogglePath.addEventListener('click', async () => {
+      await handleGoToggleBinPath();
+    });
+  }
+
+  const btnGoToolInstall = document.getElementById('btn-go-tool-install');
+  if (btnGoToolInstall) {
+    btnGoToolInstall.addEventListener('click', async () => {
+      await handleGoInstallTool();
+    });
+  }
+
+  const inputGoToolPkg = document.getElementById('input-go-tool-pkg');
+  if (inputGoToolPkg) {
+    inputGoToolPkg.addEventListener('keydown', async (e) => {
+      if (e.key === 'Enter') {
+        await handleGoInstallTool();
+      }
+    });
+  }
+
+  document.querySelectorAll('.go-tool-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const targetPkg = chip.dataset && chip.dataset.goPkg;
+      const input = document.getElementById('input-go-tool-pkg');
+      if (input && targetPkg) {
+        input.value = targetPkg;
+        if (typeof input.focus === 'function') input.focus();
+      }
+    });
+  });
+
+  const goToolsSearchEl = document.getElementById('go-tools-search');
+  if (goToolsSearchEl) {
+    goToolsSearchEl.addEventListener('input', () => {
+      renderGoTools();
+    });
+  }
+
+  const btnGoToolsRebuildStale = document.getElementById('btn-go-tools-rebuild-stale');
+  if (btnGoToolsRebuildStale) {
+    btnGoToolsRebuildStale.addEventListener('click', async () => {
+      await handleGoRebuildTools([], true);
+    });
+  }
+
+  const btnGoToolsUpdateAll = document.getElementById('btn-go-tools-update-all');
+  if (btnGoToolsUpdateAll) {
+    btnGoToolsUpdateAll.addEventListener('click', async () => {
+      await handleGoUpdateTools([]);
+    });
+  }
+
+  const btnGoToolsConsoleClear = document.getElementById('btn-go-tools-console-clear');
+  if (btnGoToolsConsoleClear) {
+    btnGoToolsConsoleClear.addEventListener('click', () => {
+      clearGoToolsConsoleLog();
+    });
+  }
+
+  const btnGoToolsConsoleClose = document.getElementById('btn-go-tools-console-close');
+  if (btnGoToolsConsoleClose) {
+    btnGoToolsConsoleClose.addEventListener('click', () => {
+      closeGoToolsConsoleDrawer();
+    });
+  }
+
+  // Fix path for active engine
   const btnFixPath = document.getElementById('btn-fix-path');
   if (btnFixPath) {
     btnFixPath.addEventListener('click', async () => {
+      const engineId = getActiveEngineId();
+      const meta = getEngineMeta(engineId);
       try {
-        const newStatus = await window.api.engineFixPath('php');
+        const newStatus = await window.api.engineFixPath(engineId);
         appState.pathStatus = normalizePathStatus(newStatus);
         updatePathStatusUI();
         renderEnvironmentTab();
         await refreshWorkspaceState();
-        showToast('Added YAWPS PHP directory to User PATH!');
+        showToast(`Added YAWPS ${meta.displayName} directory to User PATH!`);
       } catch (err) {
         showToast(`Error: ${err.message}`, true);
       }
     });
   }
 
-  // Remove path
+  // Remove path for active engine
   const btnRemovePath = document.getElementById('btn-remove-path');
   if (btnRemovePath) {
     btnRemovePath.addEventListener('click', async () => {
+      const engineId = getActiveEngineId();
+      const meta = getEngineMeta(engineId);
       try {
-        const newStatus = await window.api.engineRemovePath('php');
+        const newStatus = await window.api.engineRemovePath(engineId);
         appState.pathStatus = normalizePathStatus(newStatus);
         updatePathStatusUI();
         renderEnvironmentTab();
         await refreshWorkspaceState();
-        showToast('Removed PHP from User PATH and unlinked junction.');
+        showToast(`Removed ${meta.displayName} from User PATH and unlinked junction.`);
       } catch (err) {
         showToast(`Error: ${err.message}`, true);
       }
@@ -677,12 +1064,14 @@ function setupEventListeners() {
       if (!pendingUninstallItem) return;
       const cleanCache = document.getElementById('modal-uninstall-clean-cache').checked;
       const targetItem = pendingUninstallItem;
+      const targetEngineId = pendingUninstallEngineId || getActiveEngineId();
+      const meta = getEngineMeta(targetEngineId);
       modalUninstall.classList.add('hidden');
       pendingUninstallItem = null;
 
       try {
-        showToast(`Uninstalling PHP ${targetItem.version}...`);
-        const res = await window.api.engineUninstall('php', {
+        showToast(`Uninstalling ${meta.displayName} ${targetItem.version}...`);
+        const res = await window.api.engineUninstall(targetEngineId, {
           versionId: targetItem.id,
           cleanCache
         });
@@ -691,7 +1080,7 @@ function setupEventListeners() {
         renderRemoteList();
 
         const ver = (res && res.target && res.target.version) || targetItem.version || targetItem.id;
-        let msg = `Uninstalled PHP ${ver}`;
+        let msg = `Uninstalled ${meta.displayName} ${ver}`;
         if (res && res.switchedTo && res.switchedTo.version) {
           msg += ` (Switched active to ${res.switchedTo.version})`;
         }
@@ -997,7 +1386,9 @@ function setupProgressListeners() {
   if (typeof window.api.onToolLog === 'function') {
     window.api.onToolLog((data) => {
       if (!data || !data.text) return;
-      if (!data.toolId || data.toolId === 'composer') {
+      if (data.toolId === 'go-tools') {
+        appendGoToolsConsoleLog(data.text);
+      } else if (!data.toolId || data.toolId === 'composer') {
         appendConsoleLog(data.text);
       }
     });
@@ -1059,31 +1450,49 @@ function normalizePathStatus(ps) {
 // REFRESH WORKSPACE & ENGINE STATE
 async function refreshWorkspaceState() {
   try {
-    const [ws, phpEng] = await Promise.all([
-      window.api.getWorkspaceState(),
-      window.api.engineGetState('php')
-    ]);
-
+    const ws = await window.api.getWorkspaceState();
     appState.workspace = ws || null;
     appState.osInfo = ws ? ws.osInfo : null;
-    appState.phpEngineState = phpEng || null;
 
-    const phpSummary = (phpEng && phpEng.summary)
-      || (ws && Array.isArray(ws.engines) ? ws.engines.find((e) => e.id === 'php') : null);
+    const engines = (ws && Array.isArray(ws.engines) && ws.engines.length > 0)
+      ? ws.engines
+      : [{ id: getActiveEngineId() }];
 
-    appState.phpEnabled = phpSummary ? Boolean(phpSummary.enabled) : true;
-    appState.current = phpSummary ? (phpSummary.current || null) : null;
-    appState.installed = (phpEng && Array.isArray(phpEng.installed)) ? phpEng.installed : [];
-    appState.pathStatus = normalizePathStatus(phpSummary ? phpSummary.pathStatus : null);
+    const fetchedStates = await Promise.all(
+      engines.map(async (eng) => {
+        try {
+          const st = await window.api.engineGetState(eng.id);
+          return [eng.id, st];
+        } catch (_) {
+          return [eng.id, null];
+        }
+      })
+    );
+
+    if (!appState.engineStates) appState.engineStates = {};
+    fetchedStates.forEach(([id, st]) => {
+      if (st) {
+        appState.engineStates[id] = st;
+      }
+    });
+
+    const activeId = getActiveEngineId();
+    if (!engines.some((e) => e.id === activeId) && engines[0] && engines[0].id) {
+      appState.activeEngineId = engines[0].id;
+      appState.activeView = `engine:${appState.activeEngineId}`;
+    }
+
+    syncActiveEngineMirrors(getActiveEngineId());
 
     updateWorkspaceHealthUI();
     renderMigrationBanner();
     renderSidebar();
-    updatePhpEngineHeaderUI();
+    syncEngineChrome(getActiveEngineId());
     renderInstalledList();
     populateVersionDropdowns();
 
-    if (appState.activePhpSubTab === 'tab-env') {
+    const activeSub = (appState.activeSubTabByEngine && appState.activeSubTabByEngine[getActiveEngineId()]) || 'tab-installed';
+    if (activeSub === 'tab-env') {
       renderEnvironmentTab();
     }
   } catch (err) {
@@ -1239,26 +1648,109 @@ function renderSidebar() {
   }
 }
 
-// UPDATE PHP ENGINE HEADER
-function updatePhpEngineHeaderUI() {
-  if (phpActiveVersionNameEl && phpActiveStatusDotEl) {
-    if (!appState.phpEnabled) {
-      phpActiveVersionNameEl.textContent = 'Disabled on Workstation';
-      phpActiveStatusDotEl.className = 'status-indicator-dot warning';
+function syncEngineChrome(engineId = getActiveEngineId()) {
+  const id = String(engineId || 'php').toLowerCase();
+  const meta = getEngineMeta(id);
+  const caps = getEngineCapabilities(id);
+
+  updateEngineHeaderUI();
+
+  if (typeof document === 'undefined') return;
+
+  // Capability-gated sub-tabs
+  document.querySelectorAll('.sub-tab-btn[data-cap]').forEach((btn) => {
+    const cap = btn.dataset && btn.dataset.cap;
+    if (!cap) return;
+    btn.classList.toggle('hidden', !caps.includes(cap));
+  });
+
+  // Installed pane copy
+  const instTitle = document.getElementById('installed-pane-title');
+  const instSub = document.getElementById('installed-pane-subtitle');
+  const instEmptyTitle = document.getElementById('installed-empty-title');
+  const instEmptyDesc = document.getElementById('installed-empty-desc');
+  if (instTitle) instTitle.textContent = `Installed ${meta.displayName} Versions`;
+  if (instSub) instSub.innerHTML = `Switch versions instantly or manage installed instances under <code>engines/${escapeHtml(id)}</code>.`;
+  if (instEmptyTitle) instEmptyTitle.textContent = `No ${meta.displayName} Versions Installed`;
+  if (instEmptyDesc) instEmptyDesc.textContent = `You haven't installed any ${meta.displayName} versions yet. Head over to the Download sub-tab to get started with 1 click!`;
+
+  // Download pane copy & engine-specific filter bars
+  const dlTitle = document.getElementById('download-pane-title');
+  const dlSub = document.getElementById('download-pane-subtitle');
+  const phpFilters = document.getElementById('php-download-filters');
+  const phpBranchChips = document.getElementById('branch-chips');
+  const goFilters = document.getElementById('go-download-filters');
+  const goCompactBar = document.getElementById('go-compact-filter-bar');
+
+  if (dlTitle) dlTitle.textContent = `Download Official ${meta.displayName} Releases`;
+  if (dlSub) {
+    dlSub.textContent = id === 'go'
+      ? 'Official Windows toolchain archives directly from go.dev/dl/.'
+      : 'Official Windows precompiled builds directly from windows.php.net.';
+  }
+
+  const isGo = id === 'go';
+  if (phpFilters) phpFilters.classList.toggle('hidden', isGo);
+  if (phpBranchChips) phpBranchChips.classList.toggle('hidden', isGo);
+  if (goFilters) goFilters.classList.toggle('hidden', !isGo);
+  if (goCompactBar) goCompactBar.classList.toggle('hidden', !isGo);
+
+  // Updates alert banner for active engine
+  const updates = Array.isArray(appState.updates) ? appState.updates : [];
+  const alertBox = document.getElementById('updates-alert-box');
+  const alertDesc = document.getElementById('updates-alert-desc');
+  if (alertBox) {
+    alertBox.classList.toggle('hidden', updates.length === 0);
+  }
+  if (alertDesc && updates.length > 0) {
+    alertDesc.textContent = `${updates.length} update(s) available: ${updates.map((u) => `${u.currentVersion} -> ${u.latestVersion}`).join(', ')}`;
+  }
+
+  // Environment tab copy
+  const envSub = document.getElementById('env-pane-subtitle');
+  const envHowDesc = document.getElementById('env-how-desc');
+  const envDetTitle = document.getElementById('env-detected-title');
+  const envDetDesc = document.getElementById('env-detected-desc');
+  if (envSub) envSub.textContent = `Automatic Windows PATH linking and junction management for ${meta.displayName}.`;
+  if (envHowDesc) {
+    envHowDesc.innerHTML = isGo
+      ? `YAWPS uses an NTFS Directory Junction at <code>%USERPROFILE%\\.yawps\\engines\\go\\current</code>, configures User <code>GOROOT</code>, and adds <code>current\\bin</code> to your User PATH so switching Go versions works instantaneously across terminals.`
+      : `YAWPS uses an NTFS Directory Junction at <code>%USERPROFILE%\\.yawps\\engines\\php\\current</code>. When this directory is added to your User PATH, you can switch PHP versions instantaneously without restarting your IDEs or terminals!`;
+  }
+  if (envDetTitle) envDetTitle.textContent = `Detected ${meta.displayName} Executables in System`;
+  if (envDetDesc) {
+    envDetDesc.innerHTML = `The order below represents which <code>${escapeHtml(meta.exeName)}</code> Windows executes first when you run <code>${escapeHtml(meta.exeCmd)}</code> in PowerShell/CMD:`;
+  }
+}
+
+// UPDATE ENGINE HEADER
+function updateEngineHeaderUI() {
+  const engineId = getActiveEngineId();
+  const meta = getEngineMeta(engineId);
+  const enabled = Boolean(appState.engineEnabled);
+
+  if (engineHeaderLabelEl) {
+    engineHeaderLabelEl.textContent = `${meta.displayName.toUpperCase()} ENGINE`;
+  }
+
+  if (engineActiveVersionNameEl && engineActiveStatusDotEl) {
+    if (!enabled) {
+      engineActiveVersionNameEl.textContent = 'Disabled on Workstation';
+      engineActiveStatusDotEl.className = 'status-indicator-dot warning';
     } else if (appState.current) {
-      phpActiveVersionNameEl.textContent = `${appState.current.id}`;
-      phpActiveStatusDotEl.className = 'status-indicator-dot active';
+      engineActiveVersionNameEl.textContent = `${appState.current.id}`;
+      engineActiveStatusDotEl.className = 'status-indicator-dot active';
     } else {
-      phpActiveVersionNameEl.textContent = 'None Active';
-      phpActiveStatusDotEl.className = 'status-indicator-dot';
+      engineActiveVersionNameEl.textContent = 'None Active';
+      engineActiveStatusDotEl.className = 'status-indicator-dot';
     }
   }
 
-  if (phpEnableToggleEl) {
-    phpEnableToggleEl.checked = Boolean(appState.phpEnabled);
+  if (engineEnableToggleEl) {
+    engineEnableToggleEl.checked = enabled;
   }
-  if (phpEnableLabelEl) {
-    phpEnableLabelEl.textContent = appState.phpEnabled ? 'Enabled' : 'Disabled';
+  if (engineEnableLabelEl) {
+    engineEnableLabelEl.textContent = enabled ? 'Enabled' : 'Disabled';
   }
 
   const installed = Array.isArray(appState.installed) ? appState.installed : [];
@@ -1268,24 +1760,34 @@ function updatePhpEngineHeaderUI() {
 
   updatePathStatusUI();
 
-  if (phpQuickSwitchSelectEl) {
-    phpQuickSwitchSelectEl.innerHTML = '<option value="">(Switch Version)</option>';
+  if (engineQuickSwitchSelectEl) {
+    engineQuickSwitchSelectEl.innerHTML = '<option value="">(Switch Version)</option>';
     installed.forEach((item) => {
       const opt = document.createElement('option');
       opt.value = item.id;
-      opt.textContent = `${item.version} (${(item.type || '').toUpperCase()})${item.isActive && appState.phpEnabled ? ' [Active]' : ''}`;
-      if (item.isActive && appState.phpEnabled) opt.selected = true;
-      phpQuickSwitchSelectEl.appendChild(opt);
+      const qualifier = item.engineId === 'go'
+        ? `${item.arch || 'amd64'}`
+        : `${(item.type || '').toUpperCase()}`;
+      opt.textContent = `${item.version} (${qualifier})${item.isActive && enabled ? ' [Active]' : ''}`;
+      if (item.isActive && enabled) opt.selected = true;
+      engineQuickSwitchSelectEl.appendChild(opt);
     });
   }
 }
 
+function updatePhpEngineHeaderUI() {
+  return updateEngineHeaderUI();
+}
+
 function updatePathStatusUI() {
-  const pillEl = phpPathStatusPillEl || (typeof document !== 'undefined' && document.getElementById('php-path-status-pill'));
-  const textEl = phpPathStatusTextEl || (typeof document !== 'undefined' && document.getElementById('php-path-status-text'));
+  const pillEl = enginePathStatusPillEl || (typeof document !== 'undefined' && document.getElementById('engine-path-status-pill'));
+  const textEl = enginePathStatusTextEl || (typeof document !== 'undefined' && document.getElementById('engine-path-status-text'));
   if (!pillEl || !textEl) return;
 
-  if (!appState.phpEnabled) {
+  const engineId = getActiveEngineId();
+  const meta = getEngineMeta(engineId);
+
+  if (!appState.engineEnabled) {
     pillEl.className = 'path-status-pill';
     textEl.textContent = 'Disabled on Workstation';
     pillEl.style.cursor = 'default';
@@ -1306,9 +1808,9 @@ function updatePathStatusUI() {
     pillEl.style.cursor = 'pointer';
     pillEl.onclick = async () => {
       try {
-        await window.api.engineFixPath('php');
+        await window.api.engineFixPath(engineId);
         await refreshWorkspaceState();
-        showToast('Added PHP current directory to User PATH!');
+        showToast(`Added ${meta.displayName} directory to User PATH!`);
       } catch (err) {
         showToast(`Failed to update PATH: ${err.message}`, true);
       }
@@ -1316,21 +1818,27 @@ function updatePathStatusUI() {
   }
 }
 
-async function handleTogglePhpEnabled(enabled) {
+async function handleToggleEngineEnabled(enabled) {
+  const engineId = getActiveEngineId();
+  const meta = getEngineMeta(engineId);
   try {
-    await window.api.engineSetEnabled('php', Boolean(enabled));
+    await window.api.engineSetEnabled(engineId, Boolean(enabled));
     await refreshWorkspaceState();
     if (appState.activeView === 'tool:composer' || appState.composer) {
       await loadComposerTab();
     }
     showToast(enabled
-      ? 'PHP enabled on workstation!'
-      : 'PHP disabled on workstation (installed versions kept).');
+      ? `${meta.displayName} enabled on workstation!`
+      : `${meta.displayName} disabled on workstation (installed versions kept).`);
   } catch (err) {
-    if (phpEnableToggleEl) phpEnableToggleEl.checked = !enabled;
-    if (phpEnableLabelEl) phpEnableLabelEl.textContent = !enabled ? 'Enabled' : 'Disabled';
-    showToast(`Failed to toggle PHP state: ${err.message}`, true);
+    if (engineEnableToggleEl) engineEnableToggleEl.checked = !enabled;
+    if (engineEnableLabelEl) engineEnableLabelEl.textContent = !enabled ? 'Enabled' : 'Disabled';
+    showToast(`Failed to toggle ${meta.displayName} state: ${err.message}`, true);
   }
+}
+
+async function handleTogglePhpEnabled(enabled) {
+  return handleToggleEngineEnabled(enabled);
 }
 
 // RENDER INSTALLED LIST
@@ -1345,11 +1853,17 @@ function renderInstalledList() {
   }
   if (installedEmptyEl) installedEmptyEl.classList.add('hidden');
 
+  const engineId = getActiveEngineId();
+  const meta = getEngineMeta(engineId);
+  const caps = getEngineCapabilities(engineId);
+  const supportsExt = caps.includes('extensions');
+  const supportsDirectives = caps.includes('directives');
+  const enabled = Boolean(appState.engineEnabled);
   const updatesList = Array.isArray(appState.updates) ? appState.updates : [];
 
   installed.forEach((item) => {
     const card = document.createElement('div');
-    card.className = `php-card ${item.isActive && appState.phpEnabled ? 'active-version-card' : ''}`;
+    card.className = `php-card ${item.isActive && enabled ? 'active-version-card' : ''}`;
 
     const updateInfo = updatesList.find((u) => u && (u.installedId === item.id || u.currentVersion === item.id));
     const safeId = escapeHtml(item.id);
@@ -1357,40 +1871,46 @@ function renderInstalledList() {
     const safeType = escapeHtml(item.type);
     const safeArch = escapeHtml(item.arch);
     const safeIni = escapeHtml(item.configPath || item.phpIni || '');
+    const safeExe = escapeHtml(item.executablePath || meta.exeName);
     const safePath = escapeHtml(item.path);
+
+    const typeBadgeClass = (item.type === 'nts' || item.type === 'stable') ? 'badge-nts' : 'badge-ts';
 
     card.innerHTML = `
       <div class="card-top">
         <div class="card-title-group">
-          <h3>PHP ${safeVer}</h3>
-          <span class="badge-tag ${item.type === 'nts' ? 'badge-nts' : 'badge-ts'}">${safeType}</span>
+          <h3>${escapeHtml(meta.displayName)} ${safeVer}</h3>
+          <span class="badge-tag ${typeBadgeClass}">${safeType}</span>
           <span class="badge-tag badge-nts">${safeArch}</span>
-          ${item.isActive && appState.phpEnabled ? '<span class="badge-tag badge-active">Active</span>' : ''}
+          ${item.isActive && enabled ? '<span class="badge-tag badge-active">Active</span>' : ''}
         </div>
       </div>
 
       <div class="card-meta">
         <div>Folder: <code>${safeId}</code></div>
-        <div>Config: <code>${safeIni}</code></div>
+        ${supportsDirectives
+          ? `<div>Config: <code>${safeIni}</code></div>`
+          : `<div>Executable: <code>${safeExe}</code></div>`
+        }
       </div>
 
       ${updateInfo ? `
         <div class="card-update-strip">
           ${svgIcon('bolt', 'svg-icon svg-icon-sm')}
           <div style="flex: 1;">
-            Update available: <strong>PHP ${escapeHtml(updateInfo.latestVersion)}</strong>
+            Update available: <strong>${escapeHtml(meta.displayName)} ${escapeHtml(updateInfo.latestVersion)}</strong>
           </div>
           <button class="btn btn-xs btn-outline-green btn-update" data-id="${safeId}" type="button">Update</button>
         </div>
       ` : ''}
 
       <div class="card-actions">
-        ${!(item.isActive && appState.phpEnabled) ? `
+        ${!(item.isActive && enabled) ? `
           <button class="btn btn-sm btn-outline-green btn-switch" data-id="${safeId}" type="button">${svgIcon('star', 'svg-icon svg-icon-sm')}<span>Set as Active</span></button>
         ` : `
           <span class="active-inline-label">${svgIcon('check', 'svg-icon svg-icon-sm')}<span>Active</span></span>
         `}
-        <button class="btn btn-sm btn-secondary btn-exts" data-id="${safeId}" type="button">${svgIcon('puzzle', 'svg-icon svg-icon-sm')}<span>Extensions</span></button>
+        ${supportsExt ? `<button class="btn btn-sm btn-secondary btn-exts" data-id="${safeId}" type="button">${svgIcon('puzzle', 'svg-icon svg-icon-sm')}<span>Extensions</span></button>` : ''}
         <button class="btn btn-sm btn-secondary btn-folder" data-path="${safePath}" type="button">${svgIcon('folder', 'svg-icon svg-icon-sm')}<span>Folder</span></button>
         <button class="btn btn-sm btn-danger btn-uninstall" data-id="${safeId}" title="Uninstall this version" type="button">${svgIcon('trash', 'svg-icon svg-icon-sm')}<span>Uninstall</span></button>
       </div>
@@ -1405,7 +1925,7 @@ function renderInstalledList() {
     if (btnExts) {
       btnExts.addEventListener('click', () => {
         appState.selectedExtVersion = item.id;
-        switchPhpSubTab('tab-extensions');
+        switchEngineSubTab('tab-extensions');
       });
     }
 
@@ -1423,8 +1943,11 @@ function renderInstalledList() {
     if (btnUninstall) {
       btnUninstall.addEventListener('click', () => {
         pendingUninstallItem = item;
-        document.getElementById('modal-uninstall-title').textContent = `Uninstall PHP ${item.version}?`;
-        document.getElementById('modal-uninstall-desc').textContent = `Are you sure you want to uninstall ${item.id}? This will permanently remove its directory and any custom php.ini configurations.`;
+        pendingUninstallEngineId = engineId;
+        document.getElementById('modal-uninstall-title').textContent = `Uninstall ${meta.displayName} ${item.version}?`;
+        document.getElementById('modal-uninstall-desc').textContent = supportsDirectives
+          ? `Are you sure you want to uninstall ${item.id}? This will permanently remove its directory and any custom php.ini configurations.`
+          : `Are you sure you want to uninstall ${item.id}? This will permanently remove its toolchain directory.`;
 
         const activeWarning = document.getElementById('modal-uninstall-active-warning');
         if (activeWarning) {
@@ -1442,57 +1965,73 @@ function renderInstalledList() {
 
 // SWITCH VERSION
 async function handleSwitchVersion(versionId) {
+  const engineId = getActiveEngineId();
+  const meta = getEngineMeta(engineId);
   try {
-    await window.api.engineSwitch('php', versionId);
+    await window.api.engineSwitch(engineId, versionId);
     await refreshWorkspaceState();
-    showToast(`Switched active PHP to ${versionId}!`);
+    showToast(`Switched active ${meta.displayName} to ${versionId}!`);
   } catch (err) {
     showToast(`Failed to switch: ${err.message}`, true);
   }
 }
 
 // CHECK UPDATES
-async function checkForUpdates(notifyIfClean = false) {
+async function checkForUpdates(notifyIfClean = false, targetEngineId = getActiveEngineId()) {
+  const engineId = targetEngineId || getActiveEngineId();
+  const meta = getEngineMeta(engineId);
+  const isCurrent = engineId === getActiveEngineId();
   const alertBox = typeof document !== 'undefined' ? document.getElementById('updates-alert-box') : null;
   const alertDesc = typeof document !== 'undefined' ? document.getElementById('updates-alert-desc') : null;
 
   try {
-    const updates = await window.api.engineCheckUpdates('php');
-    appState.updates = Array.isArray(updates) ? updates : [];
+    const updates = await window.api.engineCheckUpdates(engineId);
+    const list = Array.isArray(updates) ? updates : [];
+    if (!appState.updatesByEngine) appState.updatesByEngine = {};
+    appState.updatesByEngine[engineId] = list;
 
-    if (appState.updates.length > 0) {
-      if (alertBox) alertBox.classList.remove('hidden');
-      if (alertDesc) {
-        alertDesc.textContent = `${appState.updates.length} update(s) available: ${appState.updates.map((u) => `${u.currentVersion} -> ${u.latestVersion}`).join(', ')}`;
-      }
-      renderInstalledList();
-      showToast(`${appState.updates.length} PHP update(s) available!`);
-    } else {
-      if (alertBox) alertBox.classList.add('hidden');
-      renderInstalledList();
-      if (notifyIfClean) {
-        showToast('All installed PHP versions are up to date!');
+    if (isCurrent) {
+      appState.updates = list;
+      if (list.length > 0) {
+        if (alertBox) alertBox.classList.remove('hidden');
+        if (alertDesc) {
+          alertDesc.textContent = `${list.length} update(s) available: ${list.map((u) => `${u.currentVersion} -> ${u.latestVersion}`).join(', ')}`;
+        }
+        renderInstalledList();
+        showToast(`${list.length} ${meta.displayName} update(s) available!`);
+      } else {
+        if (alertBox) alertBox.classList.add('hidden');
+        renderInstalledList();
+        if (notifyIfClean) {
+          showToast(`All installed ${meta.displayName} versions are up to date!`);
+        }
       }
     }
   } catch (err) {
     console.error('Check updates error:', err);
-    appState.updates = [];
-    if (alertBox) alertBox.classList.add('hidden');
-    if (notifyIfClean) {
-      showToast(`Failed to check updates: ${err.message}`, true);
+    if (!appState.updatesByEngine) appState.updatesByEngine = {};
+    appState.updatesByEngine[engineId] = [];
+    if (isCurrent) {
+      appState.updates = [];
+      if (alertBox) alertBox.classList.add('hidden');
+      if (notifyIfClean) {
+        showToast(`Failed to check updates: ${err.message}`, true);
+      }
     }
   }
 }
 
 // UPDATE VERSION
 async function handleUpdateVersion(versionId) {
+  const engineId = getActiveEngineId();
+  const meta = getEngineMeta(engineId);
   try {
-    showToast(`Updating PHP ${versionId}...`);
-    const res = await window.api.engineUpdate('php', versionId);
+    showToast(`Updating ${meta.displayName} ${versionId}...`);
+    const res = await window.api.engineUpdate(engineId, versionId);
     if (res && res.updated) {
-      showToast(`Updated to PHP ${res.newVersion}!`);
+      showToast(`Updated to ${meta.displayName} ${res.newVersion}!`);
       await refreshWorkspaceState();
-      await checkForUpdates(false);
+      await checkForUpdates(false, engineId);
       return res;
     }
     if (res && res.message) {
@@ -1515,6 +2054,9 @@ function syncBranchChips(releases) {
 
   if (selectedBranch !== 'all' && !branches.includes(selectedBranch)) {
     selectedBranch = 'all';
+    if (appState.engineFilters && appState.engineFilters.php) {
+      appState.engineFilters.php.branch = 'all';
+    }
   }
 
   branchChipsEl.innerHTML = [
@@ -1523,16 +2065,56 @@ function syncBranchChips(releases) {
   ].join('');
 }
 
+function syncGoBranchSelect(releases) {
+  if (typeof document === 'undefined') return;
+  const selectEl = document.getElementById('go-branch-select');
+  if (!selectEl) return;
+
+  const filter = (appState.engineFilters && appState.engineFilters.go) || { channel: 'stable', branch: 'all' };
+  const visible = (Array.isArray(releases) ? releases : []).filter((r) => filter.channel === 'all' || r.type === 'stable');
+  const branches = Array.from(new Set(visible.map((r) => r && r.branch).filter(Boolean)));
+  branches.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+
+  if (filter.branch !== 'all' && !branches.includes(filter.branch)) {
+    filter.branch = 'all';
+  }
+
+  selectEl.innerHTML = '';
+  const allOpt = document.createElement('option');
+  allOpt.value = 'all';
+  allOpt.textContent = 'All Branches';
+  selectEl.appendChild(allOpt);
+
+  branches.forEach((b) => {
+    const opt = document.createElement('option');
+    opt.value = b;
+    opt.textContent = `Go ${b}`;
+    selectEl.appendChild(opt);
+  });
+  selectEl.value = filter.branch;
+}
+
 // LOAD REMOTE RELEASES
-async function loadRemoteReleases() {
+async function loadRemoteReleases(targetEngineId = getActiveEngineId()) {
+  const engineId = targetEngineId || getActiveEngineId();
   try {
-    const releases = await window.api.engineFetchReleases('php');
-    appState.remoteReleases = Array.isArray(releases) ? releases : [];
-    syncBranchChips(appState.remoteReleases);
-    renderRemoteList();
-    await checkForUpdates(false);
+    const releases = await window.api.engineFetchReleases(engineId);
+    const list = Array.isArray(releases) ? releases : [];
+    if (!appState.remoteReleasesByEngine) appState.remoteReleasesByEngine = {};
+    appState.remoteReleasesByEngine[engineId] = list;
+
+    if (engineId === getActiveEngineId()) {
+      appState.remoteReleases = list;
+      if (engineId === 'go') {
+        syncGoBranchSelect(list);
+      } else {
+        syncBranchChips(list);
+      }
+      renderRemoteList();
+    }
+    await checkForUpdates(false, engineId);
   } catch (err) {
-    if (remoteListEl) {
+    if (engineId === getActiveEngineId() && remoteListEl) {
       remoteListEl.innerHTML = `<div class="loading-state is-error">Failed to load releases: ${escapeHtml(err.message)}</div>`;
     }
   }
@@ -1543,13 +2125,32 @@ function renderRemoteList() {
   if (!remoteListEl) return;
   remoteListEl.innerHTML = '';
 
+  const engineId = getActiveEngineId();
+  const meta = getEngineMeta(engineId);
   const remoteReleases = Array.isArray(appState.remoteReleases) ? appState.remoteReleases : [];
-  const filtered = remoteReleases.filter((r) => {
-    const matchFlavor = r.type === currentFlavor;
-    const matchArch = (r.arch || 'x64') === currentArch;
-    const matchBranch = selectedBranch === 'all' || r.branch === selectedBranch;
-    return matchFlavor && matchArch && matchBranch;
-  });
+
+  let filtered = [];
+  if (engineId === 'go') {
+    const filter = (appState.engineFilters && appState.engineFilters.go) || { channel: 'stable', arch: 'amd64', branch: 'all', search: '' };
+    const q = String(filter.search || '').toLowerCase().trim();
+    filtered = remoteReleases.filter((r) => {
+      const matchChannel = filter.channel === 'all' || r.type === 'stable';
+      const matchArch = (r.arch || 'amd64') === filter.arch;
+      const matchBranch = filter.branch === 'all' || r.branch === filter.branch;
+      const matchSearch = !q ||
+        (r.version || '').toLowerCase().includes(q) ||
+        (r.id || '').toLowerCase().includes(q) ||
+        (r.zipName || '').toLowerCase().includes(q);
+      return matchChannel && matchArch && matchBranch && matchSearch;
+    });
+  } else {
+    filtered = remoteReleases.filter((r) => {
+      const matchFlavor = r.type === currentFlavor;
+      const matchArch = (r.arch || 'x64') === currentArch;
+      const matchBranch = selectedBranch === 'all' || r.branch === selectedBranch;
+      return matchFlavor && matchArch && matchBranch;
+    });
+  }
 
   if (filtered.length === 0) {
     remoteListEl.innerHTML = '<div class="loading-state">No releases found matching current filters.</div>';
@@ -1570,14 +2171,15 @@ function renderRemoteList() {
     const safeCompiler = escapeHtml(rel.compiler);
     const safeSize = escapeHtml(rel.size);
     const safeZip = escapeHtml(rel.zipName);
+    const typeBadgeClass = (rel.type === 'nts' || rel.type === 'stable') ? 'badge-nts' : 'badge-ts';
 
     card.innerHTML = `
       <div class="card-top">
         <div class="card-title-group">
-          <h3>PHP ${safeVer}</h3>
-          <span class="badge-tag ${rel.type === 'nts' ? 'badge-nts' : 'badge-ts'}">${safeType}</span>
+          <h3>${escapeHtml(meta.displayName)} ${safeVer}</h3>
+          <span class="badge-tag ${typeBadgeClass}">${safeType}</span>
           <span class="badge-tag badge-nts">${safeArch}</span>
-          <span class="badge-tag badge-compiler">${safeCompiler}</span>
+          ${safeCompiler ? `<span class="badge-tag badge-compiler">${safeCompiler}</span>` : ''}
         </div>
       </div>
 
@@ -1601,11 +2203,11 @@ function renderRemoteList() {
         btnInstall.disabled = true;
         btnInstall.textContent = 'Installing...';
         try {
-          await window.api.engineInstall('php', { release: rel });
-          showToast(`PHP ${rel.version} installed!`);
+          await window.api.engineInstall(engineId, { release: rel });
+          showToast(`${meta.displayName} ${rel.version} installed!`);
           await refreshWorkspaceState();
           renderRemoteList();
-          await switchPhpSubTab('tab-installed');
+          await switchEngineSubTab('tab-installed');
         } catch (err) {
           showToast(`Install failed: ${err.message}`, true);
           btnInstall.disabled = false;
@@ -1878,8 +2480,741 @@ async function saveDirectives() {
   }
 }
 
+// GO SETTINGS & ENVIRONMENT (go env -w / -u + HKCU Migration)
+const GO_CURATED_KEYS = ['GOPATH', 'GOBIN', 'GOMODCACHE', 'GOPROXY', 'GOPRIVATE', 'CGO_ENABLED', 'GOTOOLCHAIN'];
+
+function getGoSettingEntry(key) {
+  const snap = appState.goSettings;
+  if (!snap) return null;
+  const upper = String(key || '').toUpperCase();
+  const inCurated = Array.isArray(snap.curated) ? snap.curated.find((e) => e && String(e.key).toUpperCase() === upper) : null;
+  if (inCurated) return inCurated;
+  const inAll = Array.isArray(snap.entries) ? snap.entries.find((e) => e && String(e.key).toUpperCase() === upper) : null;
+  return inAll || null;
+}
+
+function setGoCgoSelection(val, disabled = false) {
+  const norm = val === '1' || val === '0' ? val : '';
+  appState.goCgoSelected = norm;
+  ['btn-go-cgo-auto', 'btn-go-cgo-on', 'btn-go-cgo-off'].forEach((id) => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    const btnVal = (btn.dataset && btn.dataset.cgo !== undefined) ? btn.dataset.cgo : '';
+    btn.classList.toggle('active', btnVal === norm);
+    btn.disabled = Boolean(disabled);
+  });
+}
+
+function openGoEnvFolder() {
+  const goEnvPath = appState.goSettings && appState.goSettings.goEnvPath ? String(appState.goSettings.goEnvPath).trim() : '';
+  const dir = goEnvPath.replace(/[\\/]+[^\\/]+$/, '');
+  window.api.openFolder(dir || '');
+}
+
+async function loadGoSettings() {
+  try {
+    const snap = await window.api.goGetSettings();
+    appState.goSettings = snap || null;
+    renderGoSettings();
+    return snap;
+  } catch (err) {
+    appState.goSettings = {
+      dependencySatisfied: false,
+      dependencyMessage: err && err.message ? err.message : 'Failed to load Go settings.',
+      curated: [],
+      entries: []
+    };
+    renderGoSettings();
+    return appState.goSettings;
+  }
+}
+
+function renderGoAllEnvInspector() {
+  const snap = appState.goSettings;
+  const countEl = document.getElementById('go-all-env-count');
+  const listEl = document.getElementById('go-all-env-list');
+  const panelEl = document.getElementById('go-all-env-panel');
+  const toggleBtnEl = document.getElementById('btn-toggle-go-all-env');
+
+  if (panelEl) panelEl.classList.toggle('hidden', !appState.goAllEnvExpanded);
+  if (toggleBtnEl) toggleBtnEl.textContent = appState.goAllEnvExpanded ? 'Hide All go env' : 'Show All go env';
+
+  const entries = (snap && snap.dependencySatisfied && Array.isArray(snap.entries)) ? snap.entries : [];
+  if (countEl) countEl.textContent = String(entries.length);
+  if (!listEl) return;
+
+  listEl.innerHTML = '';
+  if (entries.length === 0) {
+    listEl.innerHTML = '<div style="color: var(--text-muted); font-size: 12.5px;">No Go environment variables available.</div>';
+    return;
+  }
+
+  const searchEl = document.getElementById('go-env-search');
+  const changedEl = document.getElementById('go-env-changed-only');
+  const query = searchEl ? String(searchEl.value || '').toLowerCase().trim() : '';
+  const changedOnly = Boolean(changedEl && changedEl.checked);
+
+  const filtered = entries.filter((entry) => {
+    if (!entry) return false;
+    if (changedOnly && !entry.changed) return false;
+    if (!query) return true;
+    return String(entry.key || '').toLowerCase().includes(query) ||
+           String(entry.value || '').toLowerCase().includes(query);
+  });
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<div style="color: var(--text-muted); font-size: 12.5px;">No Go variables match the current filter.</div>';
+    return;
+  }
+
+  filtered.forEach((entry) => {
+    const row = document.createElement('div');
+    row.className = `go-all-env-row${entry.changed ? ' is-changed' : ''}`;
+
+    let tagsHtml = '';
+    if (entry.changed) {
+      tagsHtml += '<span class="path-origin-tag ours">Custom</span> ';
+    }
+    if (entry.readOnly) {
+      tagsHtml += '<span class="path-origin-tag external">Protected</span> ';
+    }
+    if (entry.overrideScope === 'user') {
+      tagsHtml += `<span class="path-origin-tag warn">${entry.hasSystemOverride ? 'HKCU + HKLM' : 'User Env'}</span>`;
+    } else if (entry.overrideScope === 'system') {
+      tagsHtml += '<span class="path-origin-tag external">System Env</span>';
+    } else if (entry.overrideScope === 'session') {
+      tagsHtml += '<span class="path-origin-tag warn">Session</span>';
+    }
+
+    row.innerHTML = `
+      <div class="go-all-env-main">
+        <span class="go-all-env-key">${escapeHtml(entry.key)}</span>
+        <code class="go-all-env-val">${escapeHtml(entry.value || '(unset)')}</code>
+      </div>
+      <div>${tagsHtml}</div>
+    `;
+    listEl.appendChild(row);
+  });
+}
+
+function renderGoSettings() {
+  const snap = appState.goSettings;
+  const depSatisfied = Boolean(snap && snap.dependencySatisfied);
+
+  const envFileEl = document.getElementById('go-env-file-path');
+  const activeVerEl = document.getElementById('go-settings-active-version');
+  const depAlertEl = document.getElementById('go-settings-dependency-alert');
+  const depDescEl = document.getElementById('go-settings-dependency-desc');
+  const saveBtnEl = document.getElementById('btn-go-save-settings');
+  const openEnvBtnEl = document.getElementById('btn-go-open-env-folder');
+
+  if (envFileEl) envFileEl.textContent = (depSatisfied && snap.goEnvPath) ? snap.goEnvPath : '—';
+  if (activeVerEl) {
+    activeVerEl.textContent = (depSatisfied && snap.activeVersion && snap.activeVersion.version)
+      ? `Go ${snap.activeVersion.version}`
+      : 'Inactive / Disabled';
+  }
+  if (depAlertEl) depAlertEl.classList.toggle('hidden', depSatisfied);
+  if (depDescEl && !depSatisfied) {
+    depDescEl.textContent = (snap && snap.dependencyMessage) || 'Go Settings require an active enabled Go version.';
+  }
+  if (saveBtnEl) saveBtnEl.disabled = !depSatisfied;
+  if (openEnvBtnEl) openEnvBtnEl.disabled = !(depSatisfied && snap && snap.goEnvPath);
+
+  GO_CURATED_KEYS.forEach((key) => {
+    const entry = depSatisfied ? getGoSettingEntry(key) : null;
+    const scope = (entry && entry.overrideScope) || '';
+    const isOverridden = Boolean(scope);
+    const hasSys = Boolean(entry && entry.hasSystemOverride);
+
+    const badgeEl = document.getElementById(`badge-go-${key}`);
+    if (badgeEl) {
+      if (!depSatisfied || !entry) {
+        badgeEl.className = 'go-state-badge hidden';
+      } else if (entry.changed) {
+        badgeEl.className = 'go-state-badge is-changed';
+        badgeEl.textContent = 'Custom';
+      } else {
+        badgeEl.className = 'go-state-badge';
+        badgeEl.textContent = 'Default';
+      }
+    }
+
+    const overrideEl = document.getElementById(`override-go-${key}`);
+    if (overrideEl) {
+      if (!depSatisfied || !isOverridden) {
+        overrideEl.className = 'go-override-banner hidden';
+        overrideEl.innerHTML = '';
+      } else {
+        overrideEl.className = `go-override-banner${scope === 'system' || hasSys ? ' is-system' : ''}`;
+        const safeVal = escapeHtml(entry.overrideValue || '');
+        if (scope === 'user' && hasSys) {
+          overrideEl.innerHTML = `<strong>Overridden by User Env (HKCU) + System Env (HKLM)</strong> System (HKLM) override blocks one-click HKCU migration; remove System variable first. (<code>${safeVal}</code>)`;
+        } else if (scope === 'user') {
+          overrideEl.innerHTML = `<strong>Overridden by User Env (HKCU)</strong> Windows User variable shadows <code>go env -w</code>. (<code>${safeVal}</code>)`;
+        } else if (scope === 'system') {
+          overrideEl.innerHTML = `<strong>Overridden by System Env (HKLM)</strong> Administrator-managed System variable cannot be modified with zero UAC. (<code>${safeVal}</code>)`;
+        } else {
+          overrideEl.innerHTML = `<strong>Overridden in Session</strong> Inherited from parent shell environment. (<code>${safeVal}</code>)`;
+        }
+      }
+    }
+
+    if (key === 'CGO_ENABLED') {
+      let cgoVal = '';
+      if (entry && (entry.changed || isOverridden)) {
+        cgoVal = (entry.value === '1' || entry.value === '0') ? entry.value : '';
+      }
+      setGoCgoSelection(cgoVal, !depSatisfied || isOverridden);
+    } else {
+      const inputEl = document.getElementById(`input-go-${key}`);
+      if (inputEl) {
+        inputEl.value = entry ? (entry.value || '') : '';
+        inputEl.disabled = !depSatisfied || isOverridden;
+      }
+    }
+
+    const resetBtn = document.getElementById(`btn-go-reset-${key}`);
+    if (resetBtn) resetBtn.disabled = !depSatisfied || isOverridden;
+
+    const migrateBtn = document.getElementById(`btn-go-migrate-${key}`);
+    if (migrateBtn) {
+      const canMigrate = depSatisfied && scope === 'user' && !hasSys;
+      migrateBtn.classList.toggle('hidden', !canMigrate);
+      migrateBtn.disabled = !canMigrate;
+    }
+
+    if (key === 'GOPATH' || key === 'GOMODCACHE') {
+      const openBtn = document.getElementById(`btn-go-open-${key}`);
+      if (openBtn) {
+        openBtn.disabled = !(depSatisfied && entry && String(entry.value || '').trim());
+      }
+    }
+  });
+
+  renderGoAllEnvInspector();
+}
+
+async function saveGoSettings() {
+  const snap = appState.goSettings;
+  if (!snap || !snap.dependencySatisfied) return;
+
+  const updates = {};
+  GO_CURATED_KEYS.forEach((key) => {
+    const entry = getGoSettingEntry(key);
+    if (entry && entry.overrideScope) return;
+
+    if (key === 'CGO_ENABLED') {
+      const baseCgo = entry && entry.changed ? (entry.value || '') : '';
+      const curCgo = appState.goCgoSelected || '';
+      if (curCgo !== baseCgo) {
+        updates[key] = curCgo;
+      }
+      return;
+    }
+
+    const inputEl = document.getElementById(`input-go-${key}`);
+    if (!inputEl || inputEl.disabled) return;
+    const curVal = String(inputEl.value || '').trim();
+    const baseVal = entry ? String(entry.value || '').trim() : '';
+    if (curVal !== baseVal) {
+      updates[key] = curVal;
+    }
+  });
+
+  if (Object.keys(updates).length === 0) {
+    showToast('No Go setting changes to save.');
+    return;
+  }
+
+  try {
+    const refreshed = await window.api.goSetSettings(updates);
+    appState.goSettings = refreshed || snap;
+    renderGoSettings();
+    showToast('Go settings saved via go env -w!');
+  } catch (err) {
+    showToast(`Failed to save Go settings: ${err.message}`, true);
+  }
+}
+
+async function resetGoSetting(key) {
+  const snap = appState.goSettings;
+  if (!snap || !snap.dependencySatisfied) return;
+
+  try {
+    const refreshed = await window.api.goUnsetSettings([key]);
+    appState.goSettings = refreshed || snap;
+    renderGoSettings();
+    showToast(`Reset ${key} to Go default.`);
+  } catch (err) {
+    showToast(`Failed to reset ${key}: ${err.message}`, true);
+  }
+}
+
+async function handleMigrateGoOverride(key) {
+  const snap = appState.goSettings;
+  if (!snap || !snap.dependencySatisfied) return;
+  const entry = getGoSettingEntry(key);
+  if (!entry || entry.overrideScope !== 'user' || entry.hasSystemOverride) return;
+
+  const val = String(entry.overrideValue || '').trim();
+  const confirmed = await showConfirmModal({
+    title: `Migrate ${key} to go/env?`,
+    message: `Remove Windows User (HKCU) variable "${key}" and save its value in Go's shared go/env file? Already-open terminals may need a restart to pick up the change.`,
+    items: [`${key}=${val || '(empty)'}`],
+    confirmLabel: 'Migrate to go/env'
+  });
+  if (!confirmed) return;
+
+  try {
+    const refreshed = await window.api.goMigrateUserEnvOverride({ key, value: val });
+    appState.goSettings = refreshed || snap;
+    renderGoSettings();
+    showToast(`Migrated ${key} to go/env! Restart open terminals if needed.`);
+  } catch (err) {
+    showToast(`Failed to migrate ${key}: ${err.message}`, true);
+  }
+}
+
+// ==========================================
+// GO GLOBAL TOOLS LOGIC
+// ==========================================
+
+function openGoToolsConsoleDrawer(title = 'Go Tools Command') {
+  const drawer = document.getElementById('go-tools-console-drawer');
+  if (!drawer) return;
+  const titleEl = document.getElementById('go-tools-console-title');
+  if (titleEl) titleEl.textContent = title;
+  const spinner = document.getElementById('go-tools-console-spinner');
+  if (spinner) spinner.classList.remove('hidden');
+  drawer.classList.remove('hidden');
+}
+
+function finishGoToolsConsoleDrawer() {
+  const spinner = document.getElementById('go-tools-console-spinner');
+  if (spinner) spinner.classList.add('hidden');
+}
+
+function closeGoToolsConsoleDrawer() {
+  const drawer = document.getElementById('go-tools-console-drawer');
+  if (drawer) drawer.classList.add('hidden');
+}
+
+function appendGoToolsConsoleLog(line) {
+  const output = document.getElementById('go-tools-console-output');
+  if (output) {
+    output.textContent += line + '\n';
+    output.scrollTop = output.scrollHeight;
+  }
+}
+
+function clearGoToolsConsoleLog() {
+  const output = document.getElementById('go-tools-console-output');
+  if (output) output.textContent = '';
+}
+
+function openGoToolsBinFolder() {
+  const snap = appState.goTools;
+  const dir = snap && snap.goBinDir ? String(snap.goBinDir).trim() : '';
+  if (window.api && typeof window.api.openFolder === 'function') {
+    window.api.openFolder(dir);
+  }
+}
+
+async function loadGoTools() {
+  if (!window.api || typeof window.api.goGetTools !== 'function') return;
+  try {
+    appState.goTools = await window.api.goGetTools();
+  } catch (err) {
+    appState.goTools = null;
+    showToast(`Failed to scan Go tools: ${err.message}`, true);
+  }
+  renderGoTools();
+}
+
+function renderGoTools() {
+  const snap = appState.goTools;
+  const depSatisfied = Boolean(snap && snap.dependencySatisfied);
+
+  const depAlertEl = document.getElementById('go-tools-dependency-alert');
+  const depDescEl = document.getElementById('go-tools-dependency-desc');
+  if (depAlertEl) {
+    depAlertEl.classList.toggle('hidden', !snap || depSatisfied);
+  }
+  if (depDescEl && snap && snap.dependencyMessage) {
+    depDescEl.textContent = snap.dependencyMessage;
+  }
+
+  const binDirEl = document.getElementById('go-tools-bin-dir');
+  if (binDirEl) binDirEl.textContent = (snap && snap.goBinDir) ? snap.goBinDir : '—';
+
+  const activeGoEl = document.getElementById('go-tools-active-go');
+  if (activeGoEl) {
+    activeGoEl.textContent = (depSatisfied && snap && snap.activeVersion)
+      ? `Go ${snap.activeVersion.version}`
+      : 'Inactive / Disabled';
+  }
+
+  const tools = (snap && Array.isArray(snap.tools)) ? snap.tools : [];
+  const totalCountEl = document.getElementById('go-tools-count-total');
+  const staleCountEl = document.getElementById('go-tools-count-stale');
+  const outdatedCountEl = document.getElementById('go-tools-count-outdated');
+  if (totalCountEl) totalCountEl.textContent = String((snap && typeof snap.toolsCount === 'number') ? snap.toolsCount : tools.length);
+  if (staleCountEl) staleCountEl.textContent = String((snap && typeof snap.staleCount === 'number') ? snap.staleCount : 0);
+  if (outdatedCountEl) outdatedCountEl.textContent = String((snap && typeof snap.outdatedCount === 'number') ? snap.outdatedCount : 0);
+
+  const pathBadgeEl = document.getElementById('go-tools-bin-path-badge');
+  const togglePathBtn = document.getElementById('btn-go-tools-toggle-path');
+  const inPath = Boolean(snap && snap.isBinInPath);
+  if (pathBadgeEl) {
+    pathBadgeEl.textContent = snap ? (inPath ? 'In User PATH' : 'Not in PATH') : 'Checking...';
+    pathBadgeEl.className = snap ? (inPath ? 'badge-pill in-path' : 'badge-pill not-in-path') : 'badge-pill';
+  }
+  if (togglePathBtn) {
+    togglePathBtn.textContent = inPath ? 'Remove from PATH' : 'Add Bin to PATH';
+    togglePathBtn.disabled = !(snap && snap.goBinDir);
+  }
+
+  const openBinBtn = document.getElementById('btn-go-tools-open-bin');
+  if (openBinBtn) openBinBtn.disabled = !(snap && snap.goBinDir);
+
+  const checkBtn = document.getElementById('btn-go-tools-check-updates');
+  if (checkBtn) checkBtn.disabled = !depSatisfied;
+
+  const pkgInput = document.getElementById('input-go-tool-pkg');
+  const installBtn = document.getElementById('btn-go-tool-install');
+  if (pkgInput) pkgInput.disabled = !depSatisfied;
+  if (installBtn) installBtn.disabled = !depSatisfied;
+  if (typeof document !== 'undefined') {
+    document.querySelectorAll('.go-tool-chip').forEach((chip) => {
+      chip.disabled = !depSatisfied;
+    });
+  }
+
+  const updatableCount = tools.filter((t) => t.canUpdate).length;
+  const staleRebuildCount = tools.filter((t) => t.isStaleToolchain && t.canRebuild).length;
+  const btnRebuildStale = document.getElementById('btn-go-tools-rebuild-stale');
+  const btnUpdateAll = document.getElementById('btn-go-tools-update-all');
+  if (btnRebuildStale) {
+    btnRebuildStale.textContent = `Rebuild All Stale (${staleRebuildCount})`;
+    btnRebuildStale.disabled = !depSatisfied || staleRebuildCount === 0;
+  }
+  if (btnUpdateAll) {
+    btnUpdateAll.disabled = !depSatisfied || updatableCount === 0;
+  }
+
+  const listEl = document.getElementById('go-tools-list');
+  const emptyEl = document.getElementById('go-tools-empty');
+  if (!listEl) return;
+  listEl.innerHTML = '';
+
+  const searchInput = document.getElementById('go-tools-search');
+  const filter = (searchInput && searchInput.value ? searchInput.value : '').toLowerCase().trim();
+  const visible = tools.filter((t) => {
+    if (!filter) return true;
+    return [t.binaryName, t.name, t.packagePath, t.modulePath, t.version, t.goVersion]
+      .some((f) => String(f || '').toLowerCase().includes(filter));
+  });
+
+  if (emptyEl) {
+    emptyEl.classList.toggle('hidden', visible.length > 0);
+  }
+
+  visible.forEach((tool) => {
+    const row = document.createElement('div');
+    row.className = 'go-tool-row';
+
+    const badges = [];
+    if (tool.version) {
+      badges.push(`<span class="go-tool-badge-ver">${escapeHtml(tool.version)}</span>`);
+    }
+    if (tool.goVersion) {
+      badges.push(`<span class="go-tool-badge-go">Built w/ ${escapeHtml(tool.goVersion)}</span>`);
+    }
+    if (tool.isStaleToolchain) {
+      badges.push(`<span class="go-tool-badge-stale">Stale</span>`);
+    }
+    if (tool.isOutdated && tool.latestVersion) {
+      badges.push(`<span class="go-tool-badge-outdated">Update: ${escapeHtml(tool.latestVersion)}</span>`);
+    }
+    if (!tool.isGoBinary) {
+      badges.push(`<span class="go-tool-badge-nongo">Non-Go Binary</span>`);
+    } else if (tool.isLocalBuild) {
+      badges.push(`<span class="go-tool-badge-local">Local Build</span>`);
+    }
+    if (tool.updateCheckError) {
+      badges.push(`<span class="go-tool-badge-err" title="${escapeHtml(tool.updateCheckError)}">Check Error</span>`);
+    }
+
+    const metaParts = [];
+    if (tool.packagePath) metaParts.push(escapeHtml(tool.packagePath));
+    else if (tool.path) metaParts.push(escapeHtml(tool.path));
+    if (tool.sizeBytes > 0) {
+      const mb = (tool.sizeBytes / (1024 * 1024)).toFixed(1);
+      metaParts.push(`${mb} MB`);
+    }
+    if (tool.modTime) metaParts.push(escapeHtml(tool.modTime));
+
+    row.innerHTML = `
+      <div class="go-tool-row-main">
+        <div class="go-tool-row-top">
+          <span class="go-tool-row-title">${escapeHtml(tool.binaryName || tool.name)}</span>
+          ${badges.join('')}
+        </div>
+        <div class="go-tool-row-meta">${metaParts.join(' | ')}</div>
+      </div>
+      <div class="go-tool-row-actions">
+        ${tool.canRebuild ? '<button class="btn btn-xs btn-secondary btn-go-tool-rebuild" type="button">Rebuild</button>' : ''}
+        ${tool.canUpdate ? '<button class="btn btn-xs btn-primary btn-go-tool-update" type="button">Update</button>' : ''}
+        <button class="btn btn-xs btn-danger btn-go-tool-remove" type="button">Remove</button>
+      </div>
+    `;
+
+    const rebuildBtn = row.querySelector('.btn-go-tool-rebuild');
+    if (rebuildBtn) {
+      rebuildBtn.disabled = !depSatisfied;
+      rebuildBtn.addEventListener('click', async () => {
+        await handleGoRebuildTools([tool.binaryName || tool.name], false);
+      });
+    }
+
+    const updateBtn = row.querySelector('.btn-go-tool-update');
+    if (updateBtn) {
+      updateBtn.disabled = !depSatisfied;
+      updateBtn.addEventListener('click', async () => {
+        await handleGoUpdateTools([tool.binaryName || tool.name]);
+      });
+    }
+
+    const removeBtn = row.querySelector('.btn-go-tool-remove');
+    if (removeBtn) {
+      removeBtn.addEventListener('click', async () => {
+        await handleGoRemoveTool(tool.binaryName || tool.name);
+      });
+    }
+
+    listEl.appendChild(row);
+  });
+}
+
+async function handleGoToggleBinPath() {
+  const snap = appState.goTools;
+  if (!snap || !snap.goBinDir) return;
+  try {
+    const enable = !Boolean(snap.isBinInPath);
+    const updatedInPath = await window.api.goToggleBinPath({ enable });
+    snap.isBinInPath = Boolean(updatedInPath);
+    renderGoTools();
+    showToast(updatedInPath ? 'Added Go bin directory to User PATH!' : 'Removed Go bin directory from User PATH.');
+  } catch (err) {
+    showToast(`Failed updating Go bin User PATH: ${err.message}`, true);
+  }
+}
+
+async function handleGoToolsCheckUpdates() {
+  const snap = appState.goTools;
+  if (!snap || !snap.dependencySatisfied) {
+    showToast('Checking updates requires an active enabled Go version.', true);
+    return;
+  }
+  const btn = document.getElementById('btn-go-tools-check-updates');
+  if (btn) btn.disabled = true;
+  try {
+    showToast('Checking remote Go tool versions...');
+    appState.goTools = await window.api.goCheckToolUpdates();
+    renderGoTools();
+    const outdated = appState.goTools ? appState.goTools.outdatedCount : 0;
+    showToast(outdated > 0 ? `${outdated} Go tool update(s) available.` : 'All updatable Go tools are up to date.');
+  } catch (err) {
+    showToast(`Failed checking Go tool updates: ${err.message}`, true);
+  } finally {
+    if (btn) btn.disabled = !(appState.goTools && appState.goTools.dependencySatisfied);
+  }
+}
+
+async function handleGoInstallTool(rawTarget) {
+  const snap = appState.goTools;
+  if (snap && !snap.dependencySatisfied) {
+    showToast('Installing Go tools requires an active enabled Go version.', true);
+    return;
+  }
+  const input = document.getElementById('input-go-tool-pkg');
+  const target = String(rawTarget !== undefined ? rawTarget : (input ? input.value : '')).trim();
+  if (!target) {
+    showToast('Please enter a Go package path (e.g. golang.org/x/tools/gopls@latest)', true);
+    return;
+  }
+
+  clearGoToolsConsoleLog();
+  openGoToolsConsoleDrawer(`Installing Go tool: ${target}`);
+  try {
+    const res = await window.api.goInstallTool({ target });
+    if (res && res.snapshot) {
+      appState.goTools = res.snapshot;
+    } else {
+      await loadGoTools();
+    }
+    renderGoTools();
+    if (res && res.success) {
+      if (input) input.value = '';
+      showToast(`Installed ${target}!`);
+    } else {
+      showToast(`Install failed: ${res && res.error ? res.error : 'Unknown error'}`, true);
+    }
+  } catch (err) {
+    appendGoToolsConsoleLog(`[ERROR] ${err.message}`);
+    showToast(`Install error: ${err.message}`, true);
+  } finally {
+    finishGoToolsConsoleDrawer();
+  }
+}
+
+async function handleGoUpdateTools(names = []) {
+  const snap = appState.goTools;
+  if (snap && !snap.dependencySatisfied) {
+    showToast('Updating Go tools requires an active enabled Go version.', true);
+    return;
+  }
+  const list = Array.isArray(names) ? names.filter(Boolean) : [];
+  const label = list.length > 0 ? `Updating ${list.join(', ')}` : 'Updating All Global Go Tools (@latest)';
+
+  clearGoToolsConsoleLog();
+  openGoToolsConsoleDrawer(label);
+  try {
+    const res = await window.api.goUpdateTools({ names: list });
+    if (res && res.snapshot) {
+      appState.goTools = res.snapshot;
+    } else {
+      await loadGoTools();
+    }
+    renderGoTools();
+    if (res && res.success) {
+      const okCount = (res.succeeded || []).length;
+      const skipCount = (res.skipped || []).length;
+      showToast(skipCount > 0 ? `Updated ${okCount} tool(s) (${skipCount} local/non-Go skipped).` : `Updated ${okCount} Go tool(s)!`);
+    } else {
+      const failSummary = res && Array.isArray(res.failed) && res.failed.length > 0
+        ? res.failed.map((f) => `${f.name}: ${f.error}`).join('; ')
+        : (res && res.error) || 'Update failed';
+      showToast(`Update completed with errors: ${failSummary}`, true);
+    }
+  } catch (err) {
+    appendGoToolsConsoleLog(`[ERROR] ${err.message}`);
+    showToast(`Update error: ${err.message}`, true);
+  } finally {
+    finishGoToolsConsoleDrawer();
+  }
+}
+
+async function handleGoRebuildTools(names = [], staleOnly = true) {
+  const snap = appState.goTools;
+  if (snap && !snap.dependencySatisfied) {
+    showToast('Rebuilding Go tools requires an active enabled Go version.', true);
+    return;
+  }
+  const list = Array.isArray(names) ? names.filter(Boolean) : [];
+  const label = list.length > 0
+    ? `Pinned Rebuild: ${list.join(', ')}`
+    : (staleOnly ? 'Rebuilding All Stale Go Tools (Pinned)' : 'Rebuilding All Go Tools (Pinned)');
+
+  clearGoToolsConsoleLog();
+  openGoToolsConsoleDrawer(label);
+  try {
+    const res = await window.api.goRebuildTools({ names: list, staleOnly: Boolean(staleOnly) });
+    if (res && res.snapshot) {
+      appState.goTools = res.snapshot;
+    } else {
+      await loadGoTools();
+    }
+    renderGoTools();
+    if (res && res.success) {
+      const okCount = (res.succeeded || []).length;
+      const skipCount = (res.skipped || []).length;
+      showToast(skipCount > 0 ? `Rebuilt ${okCount} tool(s) (${skipCount} skipped).` : `Rebuilt ${okCount} Go tool(s) with active toolchain!`);
+    } else {
+      const failSummary = res && Array.isArray(res.failed) && res.failed.length > 0
+        ? res.failed.map((f) => `${f.name}: ${f.error}`).join('; ')
+        : (res && res.error) || 'Rebuild failed';
+      showToast(`Rebuild completed with errors: ${failSummary}`, true);
+    }
+  } catch (err) {
+    appendGoToolsConsoleLog(`[ERROR] ${err.message}`);
+    showToast(`Rebuild error: ${err.message}`, true);
+  } finally {
+    finishGoToolsConsoleDrawer();
+  }
+}
+
+async function handleGoRemoveTool(binaryName) {
+  const target = String(binaryName || '').trim();
+  if (!target) return;
+
+  const confirmed = await showConfirmModal({
+    title: 'Remove Global Go Tool?',
+    message: 'Delete this compiled binary from your Go bin directory? This works offline even when Go is disabled.',
+    items: [target],
+    confirmLabel: 'Remove Binary'
+  });
+  if (!confirmed) return;
+
+  try {
+    const res = await window.api.goRemoveTool({ name: target });
+    if (res && res.snapshot) {
+      appState.goTools = res.snapshot;
+    } else {
+      await loadGoTools();
+    }
+    renderGoTools();
+    showToast(`Removed ${target}!`);
+  } catch (err) {
+    showToast(`Failed to remove ${target}: ${err.message}`, true);
+  }
+}
+
+function renderCliCheatSheet(engineId = getActiveEngineId()) {
+  const sheetEl = document.getElementById('cli-cheat-sheet');
+  if (!sheetEl) return;
+
+  const id = String(engineId || 'php').toLowerCase();
+  const rows = id === 'go'
+    ? [
+        { cmd: 'yawps status', desc: 'Show status across all engines & tools' },
+        { cmd: 'yawps go list', desc: 'List installed Go versions and active version' },
+        { cmd: 'yawps go install 1.24', desc: 'Download and install Go 1.24 (amd64)' },
+        { cmd: 'yawps go use 1.24', desc: 'Switch active version to Go 1.24' },
+        { cmd: 'yawps go update', desc: 'Check or install latest Go patch updates' },
+        { cmd: 'yawps go enable', desc: 'Restore Go workstation PATH, junction & GOROOT' },
+        { cmd: 'yawps go disable', desc: 'Disable Go on workstation without deleting versions' },
+        { cmd: 'yawps go config', desc: 'Inspect or update go env settings (GOPROXY, GOTOOLCHAIN, HKCU migration)' },
+        { cmd: 'yawps go tools', desc: 'Inspect, install, update, or rebuild global Go CLI tools' },
+        { cmd: 'yawps go env fix', desc: 'Wire Go junction, GOROOT, and User PATH' }
+      ]
+    : [
+        { cmd: 'yawps status', desc: 'Show status across all engines & tools' },
+        { cmd: 'yawps php list', desc: 'List installed PHP versions and active version' },
+        { cmd: 'yawps php install 8.3', desc: 'Download and install PHP 8.3 (NTS x64)' },
+        { cmd: 'yawps php use 8.3', desc: 'Switch active version to PHP 8.3' },
+        { cmd: 'yawps php update', desc: 'Check or install latest branch patch updates' },
+        { cmd: 'yawps php enable', desc: 'Restore PHP workstation PATH & junction' },
+        { cmd: 'yawps php disable', desc: 'Disable PHP on workstation without deleting versions' },
+        { cmd: 'yawps php ext list', desc: 'List extensions for active PHP' },
+        { cmd: 'yawps php ext enable mbstring', desc: 'Enable extension in php.ini' },
+        { cmd: 'yawps composer list', desc: 'List global Composer packages' }
+      ];
+
+  sheetEl.innerHTML = rows.map((row) => `
+    <div class="cli-row">
+      <code>${escapeHtml(row.cmd)}</code>
+      <span>${escapeHtml(row.desc)}</span>
+    </div>
+  `).join('');
+}
+
 // ENVIRONMENT TAB
 function renderEnvironmentTab() {
+  const engineId = getActiveEngineId();
+  const meta = getEngineMeta(engineId);
+
   if (appState.osInfo) {
     const osNameEl = document.getElementById('env-os-name');
     const osBadgeEl = document.getElementById('env-os-badge');
@@ -1895,33 +3230,100 @@ function renderEnvironmentTab() {
     }
   }
 
-  if (!appState.pathStatus) return;
+  renderCliCheatSheet(engineId);
+
+  const ps = appState.pathStatus;
+  if (!ps) return;
 
   const junctionEl = document.getElementById('env-junction-path');
   const targetEl = document.getElementById('env-target-path');
-  if (junctionEl) junctionEl.textContent = appState.pathStatus.currentLink || '';
+  if (junctionEl) junctionEl.textContent = ps.currentLink || '';
   if (targetEl) {
-    targetEl.textContent = (appState.current && appState.phpEnabled)
+    targetEl.textContent = (appState.current && appState.engineEnabled)
       ? appState.current.path
-      : (!appState.phpEnabled ? 'Disabled on Workstation' : 'None (No active version)');
+      : (!appState.engineEnabled ? 'Disabled on Workstation' : 'None (No active version)');
+  }
+
+  // Show User PATH Entry when it differs from the junction path (e.g. Go uses current\bin)
+  const pathEntryItemEl = document.getElementById('env-path-entry-item');
+  const pathEntryEl = document.getElementById('env-path-entry');
+  const normCurrent = String(ps.currentLink || '').trim().replace(/[\\/]+$/, '').toLowerCase();
+  const normEntry = String(ps.pathEntry || '').trim().replace(/[\\/]+$/, '').toLowerCase();
+  if (pathEntryEl) pathEntryEl.textContent = ps.pathEntry || '—';
+  if (pathEntryItemEl) {
+    pathEntryItemEl.classList.toggle('hidden', !normEntry || normEntry === normCurrent);
+  }
+
+  // Render engine environment variables card (e.g., GOROOT & GOPATH for Go)
+  const envVarsCardEl = document.getElementById('env-vars-card');
+  const envVarsListEl = document.getElementById('env-vars-list');
+  const rawEnvVars = Array.isArray(ps.envVars)
+    ? ps.envVars
+    : (ps.envVars && typeof ps.envVars === 'object'
+        ? Object.entries(ps.envVars).map(([name, value]) => ({
+            name,
+            value: String(value || ''),
+            isConfigured: Boolean(value)
+          }))
+        : []);
+
+  if (envVarsCardEl && envVarsListEl) {
+    if (rawEnvVars.length === 0) {
+      envVarsCardEl.classList.add('hidden');
+      envVarsListEl.innerHTML = '';
+    } else {
+      envVarsCardEl.classList.remove('hidden');
+      envVarsListEl.innerHTML = '';
+      rawEnvVars.forEach((ev) => {
+        const name = String(ev.name || '');
+        const upperName = name.toUpperCase();
+        const isConfigured = Boolean(ev.isConfigured);
+        const value = String(ev.value || '');
+
+        let statusText = isConfigured ? 'Configured' : 'Not Configured';
+        let tagClass = isConfigured ? 'ours' : 'warn';
+        if (upperName === 'GOPATH') {
+          statusText = isConfigured ? 'Detected' : 'Not Set';
+          tagClass = isConfigured ? 'ours' : 'external';
+        }
+
+        const row = document.createElement('div');
+        row.className = 'env-var-row';
+        row.innerHTML = `
+          <div>
+            <span class="env-var-name">${escapeHtml(name)}</span>
+            <code class="env-var-value">${escapeHtml(value || 'Not Set')}</code>
+          </div>
+          <div>
+            <span class="path-origin-tag ${tagClass}">${escapeHtml(statusText)}</span>
+          </div>
+        `;
+        envVarsListEl.appendChild(row);
+      });
+    }
   }
 
   const detectedListEl = document.getElementById('detected-paths-list');
   if (!detectedListEl) return;
   detectedListEl.innerHTML = '';
 
-  const locations = Array.isArray(appState.pathStatus.activeLocations)
-    ? appState.pathStatus.activeLocations
-    : (Array.isArray(appState.pathStatus.activePhpLocations) ? appState.pathStatus.activePhpLocations : []);
+  const locations = Array.isArray(ps.activeLocations)
+    ? ps.activeLocations
+    : (Array.isArray(ps.activePhpLocations) ? ps.activePhpLocations : []);
 
   if (locations.length === 0) {
-    detectedListEl.innerHTML = '<div style="color: var(--text-muted); font-size: 13px;">No php.exe detected in system PATH yet.</div>';
+    detectedListEl.innerHTML = `<div style="color: var(--text-muted); font-size: 13px;">No ${escapeHtml(meta.exeName)} detected in system PATH yet.</div>`;
     return;
   }
 
-  const currentLinkLower = (appState.pathStatus.currentLink || '').toLowerCase();
+  const managedDirLower = normEntry || normCurrent;
   locations.forEach((loc, idx) => {
-    const isOurs = currentLinkLower && loc.toLowerCase().startsWith(currentLinkLower);
+    const parentDirLower = String(loc || '')
+      .trim()
+      .replace(/[\\/]+[^\\/]+$/, '')
+      .replace(/[\\/]+$/, '')
+      .toLowerCase();
+    const isOurs = Boolean(managedDirLower && parentDirLower === managedDirLower);
     const row = document.createElement('div');
     row.className = `path-item-row ${isOurs ? 'is-ours' : ''}`;
     row.innerHTML = `
@@ -1930,7 +3332,7 @@ function renderEnvironmentTab() {
         <code>${escapeHtml(loc)}</code>
       </div>
       <div>
-        ${isOurs ? '<span class="path-origin-tag ours">Managed by YAWPS</span>' : '<span class="path-origin-tag external">External PHP</span>'}
+        ${isOurs ? '<span class="path-origin-tag ours">Managed by YAWPS</span>' : `<span class="path-origin-tag external">External ${escapeHtml(meta.displayName)}</span>`}
       </div>
     `;
     detectedListEl.appendChild(row);
@@ -2503,6 +3905,8 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     appState,
     initDomRefs,
+    setupEventListeners,
+    setupProgressListeners,
     svgIcon,
     escapeHtml,
     buildPackagistUrl,
@@ -2514,25 +3918,58 @@ if (typeof module !== 'undefined' && module.exports) {
     showToast,
     showConfirmModal,
     resolveConfirmModal,
+    getActiveEngineId,
+    getEngineMeta,
+    getEngineCapabilities,
     switchWorkspaceView,
+    switchEngineSubTab,
     switchPhpSubTab,
     refreshWorkspaceState,
     refreshAppState,
+    syncEngineChrome,
     updateWorkspaceHealthUI,
     renderMigrationBanner,
     handleRetryMigration,
     renderSidebar,
+    updateEngineHeaderUI,
     updatePhpEngineHeaderUI,
     updatePathStatusUI,
+    handleToggleEngineEnabled,
     handleTogglePhpEnabled,
     renderInstalledList,
+    handleSwitchVersion,
     handleUpdateVersion,
+    syncGoBranchSelect,
+    loadRemoteReleases,
     renderRemoteList,
     populateVersionDropdowns,
     loadExtensions,
     renderExtensionsList,
     loadDirectives,
     saveDirectives,
+    loadGoSettings,
+    renderGoSettings,
+    renderGoAllEnvInspector,
+    saveGoSettings,
+    resetGoSetting,
+    handleMigrateGoOverride,
+    setGoCgoSelection,
+    openGoEnvFolder,
+    loadGoTools,
+    renderGoTools,
+    openGoToolsBinFolder,
+    handleGoToggleBinPath,
+    handleGoToolsCheckUpdates,
+    handleGoInstallTool,
+    handleGoUpdateTools,
+    handleGoRebuildTools,
+    handleGoRemoveTool,
+    openGoToolsConsoleDrawer,
+    finishGoToolsConsoleDrawer,
+    closeGoToolsConsoleDrawer,
+    appendGoToolsConsoleLog,
+    clearGoToolsConsoleLog,
+    renderCliCheatSheet,
     renderEnvironmentTab,
     loadComposerTab,
     renderComposerPackages,
