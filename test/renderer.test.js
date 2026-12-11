@@ -76,6 +76,7 @@ class MockElement {
   }
   set innerHTML(val) {
     this._innerHTML = String(val || '');
+    this._queried = {};
     if (this._innerHTML === '') this.children = [];
   }
   get innerHTML() {
@@ -105,13 +106,17 @@ class MockElement {
     this.listeners[type].push(fn);
   }
   querySelector(selector) {
-    if (selector === 'h3' || selector === 'p') {
-      return new MockElement(selector);
+    this._queried = this._queried || {};
+    if (!this._queried[selector]) {
+      if (selector === 'h3' || selector === 'p') {
+        this._queried[selector] = new MockElement(selector);
+      } else if (selector === 'input[type="checkbox"]') {
+        this._queried[selector] = new MockElement('input');
+      } else {
+        this._queried[selector] = new MockElement('button');
+      }
     }
-    if (selector === 'input[type="checkbox"]') {
-      return new MockElement('input');
-    }
-    return new MockElement('button');
+    return this._queried[selector];
   }
   closest() {
     return null;
@@ -1575,6 +1580,251 @@ test('Go Tools console drawer receives toolId === go-tools logs without leaking 
   emitToolLog({ toolId: 'composer', text: '- Installing laravel/installer' });
   assert.match(elements.get('composer-console-output').textContent, /laravel\/installer/);
   assert.equal(elements.get('go-tools-console-output').textContent.includes('laravel/installer'), false);
+});
+
+test('INSTALLED sub-tab click and PHP <-> Go sidebar switches use engineGetState without polling getWorkspaceState', async () => {
+  let wsCalls = 0;
+  const engineGetCalls = [];
+  let composerStatusCalls = 0;
+
+  let phpSummary = {
+    id: 'php',
+    displayName: 'PHP',
+    category: 'language',
+    capabilities: ['installed', 'download', 'extensions', 'directives', 'env'],
+    enabled: true,
+    current: { id: 'php-8.3.10-nts-x64', engineId: 'php', version: '8.3.10', type: 'nts', arch: 'x64', isActive: true, path: 'C:\\yawps\\engines\\php\\versions\\php-8.3.10-nts-x64' },
+    installedCount: 1,
+    pathStatus: { currentLink: 'C:\\yawps\\engines\\php\\current', pathEntry: 'C:\\yawps\\engines\\php\\current', isInUserPath: true, isPrimary: true, activeLocations: [] }
+  };
+  let goSummary = {
+    id: 'go',
+    displayName: 'Go',
+    category: 'language',
+    capabilities: ['installed', 'download', 'go-settings', 'go-tools', 'env'],
+    enabled: true,
+    current: { id: 'go-1.24.2-amd64', engineId: 'go', version: '1.24.2', type: 'stable', arch: 'amd64', isActive: true, path: 'C:\\yawps\\engines\\go\\versions\\go-1.24.2-amd64' },
+    installedCount: 1,
+    pathStatus: { currentLink: 'C:\\yawps\\engines\\go\\current', pathEntry: 'C:\\yawps\\engines\\go\\current\\bin', isInUserPath: true, isPrimary: true, activeLocations: [] }
+  };
+
+  const multiWs = {
+    osInfo: { isSupported: true, osName: 'Windows 11' },
+    migrationStatus: { status: 'ok' },
+    health: { totalEngines: 2, enabledEngines: 2, activeEngines: 2, totalTools: 1, installedTools: 1, pathWarnings: 0, migrationBlocked: false },
+    engines: [phpSummary, goSummary],
+    tools: [{ id: 'composer', displayName: 'Composer', installed: true, version: '2.8.5', enabled: true, dependsOnEngine: 'php', dependencySatisfied: true }]
+  };
+
+  const env = createMockEnvironment({
+    workspaceState: multiWs,
+    apiOverrides: {
+      getWorkspaceState: async () => {
+        wsCalls++;
+        return JSON.parse(JSON.stringify(multiWs));
+      },
+      engineGetState: async (engineId) => {
+        engineGetCalls.push(engineId);
+        if (engineId === 'go') {
+          return {
+            summary: Object.assign({}, goSummary),
+            installed: goSummary.current ? [goSummary.current] : [],
+            currentLink: 'C:\\yawps\\engines\\go\\current'
+          };
+        }
+        return {
+          summary: Object.assign({}, phpSummary),
+          installed: phpSummary.current ? [phpSummary.current] : [],
+          currentLink: 'C:\\yawps\\engines\\php\\current'
+        };
+      },
+      composerGetStatus: async () => {
+        composerStatusCalls++;
+        return { installed: true, version: '2.8.5', isUpToDate: true, dependencySatisfied: true };
+      }
+    }
+  });
+  const { app, elements } = env;
+
+  await app.refreshWorkspaceState();
+  assert.equal(wsCalls, 1);
+  wsCalls = 0;
+  engineGetCalls.length = 0;
+
+  // Clicking INSTALLED on PHP refreshes only PHP without calling getWorkspaceState
+  await app.switchEngineSubTab('tab-installed', false);
+  assert.equal(wsCalls, 0);
+  assert.deepEqual(engineGetCalls, ['php']);
+
+  // Simulate Go becoming disabled/missing PATH and switch sidebar to Go
+  goSummary = Object.assign({}, goSummary, {
+    enabled: true,
+    current: null,
+    pathStatus: { currentLink: 'C:\\yawps\\engines\\go\\current', pathEntry: 'C:\\yawps\\engines\\go\\current\\bin', isInUserPath: false, isPrimary: false, activeLocations: [] }
+  });
+  await app.switchWorkspaceView('engine:go');
+  assert.equal(wsCalls, 0, 'switching sidebar to Go must not invoke getWorkspaceState');
+  assert.deepEqual(engineGetCalls, ['php', 'go']);
+  assert.equal(app.appState.workspace.health.activeEngines, 1);
+  assert.equal(app.appState.workspace.health.pathWarnings, 1);
+  assert.equal(app.appState.workspace.health.installedTools, 1, 'tool counters preserved during engine refresh');
+  assert.equal(app.appState.workspace.health.totalTools, 1);
+  assert.match(elements.get('workspace-health-text').textContent, /1\/2 Active Engine.*1\/1 Tool Installed.*1 PATH Warning/);
+
+  // Clicking INSTALLED on Go and switching back to PHP never polls getWorkspaceState or Composer
+  await app.switchEngineSubTab('tab-installed', false);
+  await app.switchWorkspaceView('engine:php');
+  assert.equal(wsCalls, 0);
+  assert.equal(composerStatusCalls, 0);
+  assert.deepEqual(engineGetCalls, ['php', 'go', 'go', 'php']);
+});
+
+test('refreshEngineState falls back to refreshWorkspaceState when workspace is not yet initialized', async () => {
+  let wsCalls = 0;
+  let engineCalls = 0;
+  const env = createMockEnvironment({
+    apiOverrides: {
+      getWorkspaceState: async () => {
+        wsCalls++;
+        return {
+          osInfo: { isSupported: true, osName: 'Windows 11' },
+          migrationStatus: { status: 'ok' },
+          health: { totalEngines: 1, enabledEngines: 1, activeEngines: 1, totalTools: 0, installedTools: 0, pathWarnings: 0 },
+          engines: [{ id: 'php', displayName: 'PHP', enabled: true, capabilities: ['installed'], current: null, installedCount: 0, pathStatus: { isInUserPath: true, activeLocations: [] } }],
+          tools: []
+        };
+      },
+      engineGetState: async () => {
+        engineCalls++;
+        return { summary: { id: 'php', enabled: true, pathStatus: { isInUserPath: true, activeLocations: [] } }, installed: [] };
+      }
+    }
+  });
+  const { app } = env;
+
+  assert.equal(app.appState.workspace, null);
+  await app.refreshEngineState('php');
+  assert.equal(wsCalls, 1);
+  assert.equal(engineCalls, 1);
+  assert.ok(app.appState.workspace);
+});
+
+test('concurrent refreshWorkspaceState calls coalesce onto a single getWorkspaceState request', async () => {
+  let wsCalls = 0;
+  let resolveWs;
+  const env = createMockEnvironment({
+    apiOverrides: {
+      getWorkspaceState: () => {
+        wsCalls++;
+        return new Promise((resolve) => {
+          resolveWs = resolve;
+        });
+      }
+    }
+  });
+  const { app } = env;
+
+  const p1 = app.refreshWorkspaceState();
+  const p2 = app.refreshWorkspaceState();
+  assert.equal(wsCalls, 1, 'second concurrent call should join in-flight request');
+
+  resolveWs({
+    osInfo: { isSupported: true, osName: 'Windows 11' },
+    migrationStatus: { status: 'ok' },
+    health: { totalEngines: 1, enabledEngines: 1, activeEngines: 1, totalTools: 0, installedTools: 0, pathWarnings: 0 },
+    engines: [{ id: 'php', displayName: 'PHP', enabled: true, capabilities: ['installed'], current: null, installedCount: 0, pathStatus: { isInUserPath: true, activeLocations: [] } }],
+    tools: []
+  });
+  await Promise.all([p1, p2]);
+  assert.equal(wsCalls, 1);
+
+  // Subsequent call after settlement starts a new fetch cleanly
+  const p3 = app.refreshWorkspaceState();
+  assert.equal(wsCalls, 2);
+  resolveWs({
+    osInfo: { isSupported: true, osName: 'Windows 11' },
+    migrationStatus: { status: 'ok' },
+    health: { totalEngines: 1, enabledEngines: 1, activeEngines: 1, totalTools: 0, installedTools: 0, pathWarnings: 0 },
+    engines: [{ id: 'php', displayName: 'PHP', enabled: true, capabilities: ['installed'], current: null, installedCount: 0, pathStatus: { isInUserPath: true, activeLocations: [] } }],
+    tools: []
+  });
+  await p3;
+  assert.equal(wsCalls, 2);
+});
+
+test('install completion coalesces progress and post-install refreshes without redundant INSTALLED tab reload', async () => {
+  let installProgressCb = null;
+  let wsCalls = 0;
+  const engineStateCalls = [];
+
+  const wsPayload = {
+    osInfo: { isSupported: true, osName: 'Windows 11' },
+    migrationStatus: { status: 'ok' },
+    health: { totalEngines: 1, enabledEngines: 1, activeEngines: 1, totalTools: 1, installedTools: 1, pathWarnings: 0 },
+    engines: [{
+      id: 'php',
+      displayName: 'PHP',
+      enabled: true,
+      capabilities: ['installed', 'download', 'extensions', 'directives', 'env'],
+      current: { id: 'php-8.4.5-nts-x64', engineId: 'php', version: '8.4.5', type: 'nts', arch: 'x64', isActive: true, path: 'C:\\yawps\\engines\\php\\versions\\php-8.4.5-nts-x64' },
+      installedCount: 1,
+      pathStatus: { currentLink: 'C:\\yawps\\engines\\php\\current', pathEntry: 'C:\\yawps\\engines\\php\\current', isInUserPath: true, isPrimary: true, activeLocations: [] }
+    }],
+    tools: [{ id: 'composer', displayName: 'Composer', installed: true, version: '2.8.5', enabled: true, dependsOnEngine: 'php', dependencySatisfied: true }]
+  };
+
+  const env = createMockEnvironment({
+    workspaceState: wsPayload,
+    apiOverrides: {
+      onInstallProgress: (cb) => {
+        installProgressCb = cb;
+        return () => { installProgressCb = null; };
+      },
+      getWorkspaceState: async () => {
+        wsCalls++;
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        return JSON.parse(JSON.stringify(wsPayload));
+      },
+      engineGetState: async (engineId) => {
+        engineStateCalls.push(engineId);
+        return {
+          summary: wsPayload.engines[0],
+          installed: [wsPayload.engines[0].current],
+          currentLink: 'C:\\yawps\\engines\\php\\current'
+        };
+      },
+      engineInstall: async () => {
+        if (installProgressCb) {
+          installProgressCb({ engineId: 'php', stage: 'completed', percent: 100, message: 'Installed' });
+        }
+        return { targetDir: 'C:\\yawps\\engines\\php\\versions\\php-8.4.5-nts-x64', alreadyInstalled: false };
+      }
+    }
+  });
+  const { app, elements } = env;
+
+  app.setupProgressListeners();
+  await app.refreshWorkspaceState();
+  wsCalls = 0;
+  engineStateCalls.length = 0;
+
+  app.appState.activeEngineId = 'php';
+  app.appState.remoteReleases = [
+    { id: 'php-8.4.5-nts-x64', branch: '8.4', version: '8.4.5', type: 'nts', arch: 'x64', compiler: 'vs17', size: '30 MB', zipName: 'php-8.4.5-nts-Win32-vs17-x64.zip' }
+  ];
+  app.appState.installed = [];
+  app.renderRemoteList();
+
+  const remoteListEl = elements.get('remote-list');
+  assert.equal(remoteListEl.children.length, 1);
+  const btnInstall = remoteListEl.children[0].querySelector('.btn-install');
+  assert.equal(typeof btnInstall.listeners.click?.[0], 'function');
+
+  await btnInstall.listeners.click[0]();
+
+  assert.equal(wsCalls, 1, 'install completion and install-progress should coalesce to 1 getWorkspaceState call');
+  assert.deepEqual(engineStateCalls, ['php'], 'skipRefresh transition to tab-installed must not trigger an extra engineGetState call');
+  assert.equal(app.appState.activeSubTabByEngine.php, 'tab-installed');
 });
 
 

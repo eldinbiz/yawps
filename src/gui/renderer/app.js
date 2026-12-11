@@ -73,6 +73,7 @@ let pendingUninstallEngineId = 'php';
 let toastTimer = null;
 let progressHideTimer = null;
 let activeConfirmResolver = null;
+let workspaceRefreshPromise = null;
 const selectedComposerPackages = new Set();
 
 // DOM Element references (resolved lazily on DOMContentLoaded / test init)
@@ -495,7 +496,7 @@ async function switchWorkspaceView(viewId) {
   }
 }
 
-async function switchEngineSubTab(subTabId, ensureView = true) {
+async function switchEngineSubTab(subTabId, ensureView = true, options = {}) {
   if (!subTabId) return;
   const engineId = getActiveEngineId();
   const caps = getEngineCapabilities(engineId);
@@ -539,7 +540,9 @@ async function switchEngineSubTab(subTabId, ensureView = true) {
   });
 
   if (subTabId === 'tab-installed') {
-    await refreshWorkspaceState();
+    if (!options || !options.skipRefresh) {
+      await refreshEngineState(engineId);
+    }
   } else if (subTabId === 'tab-download') {
     if (!appState.remoteReleasesByEngine || !appState.remoteReleasesByEngine[engineId]) {
       await loadRemoteReleases(engineId);
@@ -559,8 +562,8 @@ async function switchEngineSubTab(subTabId, ensureView = true) {
   }
 }
 
-async function switchPhpSubTab(subTabId, ensureView = true) {
-  return switchEngineSubTab(subTabId, ensureView);
+async function switchPhpSubTab(subTabId, ensureView = true, options = {}) {
+  return switchEngineSubTab(subTabId, ensureView, options);
 }
 
 function setupNavigation() {
@@ -1449,54 +1452,137 @@ function normalizePathStatus(ps) {
 
 // REFRESH WORKSPACE & ENGINE STATE
 async function refreshWorkspaceState() {
-  try {
-    const ws = await window.api.getWorkspaceState();
-    appState.workspace = ws || null;
-    appState.osInfo = ws ? ws.osInfo : null;
+  if (workspaceRefreshPromise) {
+    return workspaceRefreshPromise;
+  }
 
-    const engines = (ws && Array.isArray(ws.engines) && ws.engines.length > 0)
-      ? ws.engines
-      : [{ id: getActiveEngineId() }];
+  workspaceRefreshPromise = (async () => {
+    try {
+      const ws = await window.api.getWorkspaceState();
+      appState.workspace = ws || null;
+      appState.osInfo = ws ? ws.osInfo : null;
 
-    const fetchedStates = await Promise.all(
-      engines.map(async (eng) => {
-        try {
-          const st = await window.api.engineGetState(eng.id);
-          return [eng.id, st];
-        } catch (_) {
-          return [eng.id, null];
+      const engines = (ws && Array.isArray(ws.engines) && ws.engines.length > 0)
+        ? ws.engines
+        : [{ id: getActiveEngineId() }];
+
+      const fetchedStates = await Promise.all(
+        engines.map(async (eng) => {
+          try {
+            const st = await window.api.engineGetState(eng.id);
+            return [eng.id, st];
+          } catch (_) {
+            return [eng.id, null];
+          }
+        })
+      );
+
+      if (!appState.engineStates) appState.engineStates = {};
+      fetchedStates.forEach(([id, st]) => {
+        if (st) {
+          appState.engineStates[id] = st;
         }
-      })
-    );
+      });
+
+      const activeId = getActiveEngineId();
+      if (!engines.some((e) => e.id === activeId) && engines[0] && engines[0].id) {
+        appState.activeEngineId = engines[0].id;
+        appState.activeView = `engine:${appState.activeEngineId}`;
+      }
+
+      syncActiveEngineMirrors(getActiveEngineId());
+
+      updateWorkspaceHealthUI();
+      renderMigrationBanner();
+      renderSidebar();
+      syncEngineChrome(getActiveEngineId());
+      renderInstalledList();
+      populateVersionDropdowns();
+
+      const activeSub = (appState.activeSubTabByEngine && appState.activeSubTabByEngine[getActiveEngineId()]) || 'tab-installed';
+      if (activeSub === 'tab-env') {
+        renderEnvironmentTab();
+      }
+    } catch (err) {
+      console.error('Failed to get workspace state:', err);
+    } finally {
+      workspaceRefreshPromise = null;
+    }
+  })();
+
+  return workspaceRefreshPromise;
+}
+
+async function refreshEngineState(targetEngineId = getActiveEngineId()) {
+  if (!appState.workspace) {
+    return refreshWorkspaceState();
+  }
+
+  const engineId = String(targetEngineId || getActiveEngineId() || 'php').toLowerCase();
+  try {
+    const st = await window.api.engineGetState(engineId);
+    if (!st) return;
 
     if (!appState.engineStates) appState.engineStates = {};
-    fetchedStates.forEach(([id, st]) => {
-      if (st) {
-        appState.engineStates[id] = st;
-      }
-    });
+    appState.engineStates[engineId] = st;
 
-    const activeId = getActiveEngineId();
-    if (!engines.some((e) => e.id === activeId) && engines[0] && engines[0].id) {
-      appState.activeEngineId = engines[0].id;
-      appState.activeView = `engine:${appState.activeEngineId}`;
+    if (st.summary && appState.workspace) {
+      const engines = Array.isArray(appState.workspace.engines)
+        ? appState.workspace.engines.slice()
+        : [];
+      const idx = engines.findIndex((e) => e && String(e.id || '').toLowerCase() === engineId);
+      if (idx >= 0) {
+        engines[idx] = st.summary;
+      } else {
+        engines.push(st.summary);
+      }
+      appState.workspace.engines = engines;
+
+      const existingHealth = appState.workspace.health || {};
+      let enabledEngines = 0;
+      let activeEngines = 0;
+      let pathWarnings = 0;
+      engines.forEach((sum) => {
+        if (!sum) return;
+        if (sum.enabled) {
+          enabledEngines++;
+          if (sum.current) {
+            activeEngines++;
+          }
+          if (Number(sum.installedCount || 0) > 0) {
+            const ps = sum.pathStatus || {};
+            const locs = Array.isArray(ps.activeLocations)
+              ? ps.activeLocations
+              : (Array.isArray(ps.activePhpLocations) ? ps.activePhpLocations : []);
+            if (!ps.isInUserPath || (locs.length > 0 && !ps.isPrimary)) {
+              pathWarnings++;
+            }
+          }
+        }
+      });
+      appState.workspace.health = Object.assign({}, existingHealth, {
+        totalEngines: engines.length,
+        enabledEngines,
+        activeEngines,
+        pathWarnings
+      });
     }
 
-    syncActiveEngineMirrors(getActiveEngineId());
+    const activeId = getActiveEngineId();
+    syncActiveEngineMirrors(activeId);
 
     updateWorkspaceHealthUI();
-    renderMigrationBanner();
     renderSidebar();
-    syncEngineChrome(getActiveEngineId());
+    syncEngineChrome(activeId);
     renderInstalledList();
     populateVersionDropdowns();
 
-    const activeSub = (appState.activeSubTabByEngine && appState.activeSubTabByEngine[getActiveEngineId()]) || 'tab-installed';
+    const activeSub = (appState.activeSubTabByEngine && appState.activeSubTabByEngine[activeId]) || 'tab-installed';
     if (activeSub === 'tab-env') {
       renderEnvironmentTab();
     }
   } catch (err) {
-    console.error('Failed to get workspace state:', err);
+    console.error(`Failed to refresh engine state (${engineId}):`, err);
   }
 }
 
@@ -2207,7 +2293,7 @@ function renderRemoteList() {
           showToast(`${meta.displayName} ${rel.version} installed!`);
           await refreshWorkspaceState();
           renderRemoteList();
-          await switchEngineSubTab('tab-installed');
+          await switchEngineSubTab('tab-installed', true, { skipRefresh: true });
         } catch (err) {
           showToast(`Install failed: ${err.message}`, true);
           btnInstall.disabled = false;
@@ -3925,6 +4011,7 @@ if (typeof module !== 'undefined' && module.exports) {
     switchEngineSubTab,
     switchPhpSubTab,
     refreshWorkspaceState,
+    refreshEngineState,
     refreshAppState,
     syncEngineChrome,
     updateWorkspaceHealthUI,

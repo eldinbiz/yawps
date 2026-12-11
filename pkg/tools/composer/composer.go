@@ -86,6 +86,16 @@ var (
 	composerVersionRegex = regexp.MustCompile(`(?i)Composer (?:version )?([0-9]+\.[0-9]+(?:\.[0-9]+)?(?:-[a-zA-Z0-9.]+)?)(?: \(([^\)]+)\))?(?: ([0-9]{4}-[0-9]{2}-[0-9]{2}))?`)
 )
 
+type composerVersionCache struct {
+	valid           bool
+	pharPath        string
+	size            int64
+	modTimeUnixNano int64
+	phpExe          string
+	version         string
+	releaseDate     string
+}
+
 // Tool implements runtime.Tool for Composer under <baseDir>/tools/composer/bin/.
 type Tool struct {
 	registry        *runtime.Registry
@@ -98,6 +108,8 @@ type Tool struct {
 	getenv          func(string) string
 	lookPath        func(string) (string, error)
 	makeCmd         func(name string, args ...string) *exec.Cmd
+	versionCacheMu  sync.Mutex
+	versionCache    composerVersionCache
 }
 
 var _ runtime.Tool = (*Tool)(nil)
@@ -328,14 +340,102 @@ func (t *Tool) phpDependency() (bool, *runtime.VersionInfo, string) {
 	return t.registry.CheckDependency("php")
 }
 
+func (t *Tool) newCmd(name string, args ...string) *exec.Cmd {
+	cmd := t.makeCmd(name, args...)
+	platform.ConfigureHiddenCmd(cmd)
+	return cmd
+}
+
 func (t *Tool) buildVersionCmd(cur *runtime.VersionInfo, composerBat, composerPhar string) *exec.Cmd {
 	if cur != nil && cur.ExecutablePath != "" && composerPhar != "" {
-		return t.makeCmd(cur.ExecutablePath, composerPhar, "--version", "--no-ansi")
+		return t.newCmd(cur.ExecutablePath, composerPhar, "--version", "--no-ansi")
 	}
 	if composerBat != "" {
-		return t.makeCmd("cmd.exe", "/c", composerBat, "--version", "--no-ansi")
+		return t.newCmd("cmd.exe", "/c", composerBat, "--version", "--no-ansi")
 	}
 	return nil
+}
+
+func (t *Tool) invalidateVersionCache() {
+	t.versionCacheMu.Lock()
+	t.versionCache = composerVersionCache{}
+	t.versionCacheMu.Unlock()
+}
+
+func (t *Tool) detectInstalledVersion(cur *runtime.VersionInfo, composerBat, composerPhar string) (string, string) {
+	activePhpExe := ""
+	if cur != nil && strings.TrimSpace(cur.ExecutablePath) != "" {
+		activePhpExe = filepath.Clean(cur.ExecutablePath)
+	}
+
+	cacheable := false
+	cleanPhar := ""
+	var pharSize int64
+	var pharMtime int64
+
+	if composerPhar != "" {
+		if fi, err := os.Stat(composerPhar); err == nil && !fi.IsDir() {
+			cacheable = true
+			cleanPhar = filepath.Clean(composerPhar)
+			pharSize = fi.Size()
+			pharMtime = fi.ModTime().UnixNano()
+		}
+	}
+
+	if cacheable {
+		t.versionCacheMu.Lock()
+		c := t.versionCache
+		if c.valid &&
+			c.pharPath == cleanPhar &&
+			c.size == pharSize &&
+			c.modTimeUnixNano == pharMtime &&
+			c.phpExe == activePhpExe &&
+			c.version != "" {
+			t.versionCacheMu.Unlock()
+			return c.version, c.releaseDate
+		}
+		t.versionCacheMu.Unlock()
+	}
+
+	cmd := t.buildVersionCmd(cur, composerBat, composerPhar)
+	if cmd == nil {
+		return "", ""
+	}
+
+	phpLink := t.paths.EngineCurrentLink("php")
+	cmd.Env = append(os.Environ(), "PATH="+phpLink+";"+t.BinDir()+";"+t.getenv("PATH"))
+
+	out, err := cmd.Output()
+	if err != nil {
+		return "", ""
+	}
+
+	cleanOut := ansiRegex.ReplaceAllString(string(out), "")
+	matches := composerVersionRegex.FindStringSubmatch(cleanOut)
+	var version string
+	var releaseDate string
+	if len(matches) > 1 {
+		version = matches[1]
+	}
+	if len(matches) > 3 && matches[3] != "" {
+		releaseDate = matches[3]
+	}
+
+	if cacheable && version != "" {
+		t.versionCacheMu.Lock()
+		t.versionCache = composerVersionCache{
+			valid:           true,
+			pharPath:        cleanPhar,
+			size:            pharSize,
+			modTimeUnixNano: pharMtime,
+			phpExe:          activePhpExe,
+			version:         version,
+			releaseDate:     releaseDate,
+		}
+		t.versionCacheMu.Unlock()
+	}
+
+	return version, releaseDate
 }
 
 func (t *Tool) Summary(reg *runtime.Registry) runtime.ToolSummary {
@@ -350,14 +450,7 @@ func (t *Tool) Summary(reg *runtime.Registry) runtime.ToolSummary {
 	installed := composerBat != "" || composerPhar != ""
 	ver := ""
 	if installed {
-		if cmd := t.buildVersionCmd(cur, composerBat, composerPhar); cmd != nil {
-			if out, err := cmd.Output(); err == nil {
-				cleanOut := ansiRegex.ReplaceAllString(string(out), "")
-				if m := composerVersionRegex.FindStringSubmatch(cleanOut); len(m) > 1 {
-					ver = m[1]
-				}
-			}
-		}
+		ver, _ = t.detectInstalledVersion(cur, composerBat, composerPhar)
 	}
 
 	cfg, _ := platform.LoadConfig(t.paths)
@@ -409,21 +502,7 @@ func (t *Tool) GetStatus() (*ComposerStatus, error) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			cmd := t.buildVersionCmd(cur, composerBat, composerPhar)
-			if cmd != nil {
-				phpLink := t.paths.EngineCurrentLink("php")
-				cmd.Env = append(os.Environ(), "PATH="+phpLink+";"+t.BinDir()+";"+t.getenv("PATH"))
-				if out, err := cmd.Output(); err == nil {
-					cleanOut := ansiRegex.ReplaceAllString(string(out), "")
-					matches := composerVersionRegex.FindStringSubmatch(cleanOut)
-					if len(matches) > 1 {
-						version = matches[1]
-					}
-					if len(matches) > 3 && matches[3] != "" {
-						releaseDate = matches[3]
-					}
-				}
-			}
+			version, releaseDate = t.detectInstalledVersion(cur, composerBat, composerPhar)
 		}()
 	}
 
@@ -462,6 +541,8 @@ func (t *Tool) Install(onProgress platform.ProgressCallback) (*ComposerOperation
 	if !depOK || cur == nil || cur.ExecutablePath == "" {
 		return nil, fmt.Errorf("%s", depMsg)
 	}
+	t.invalidateVersionCache()
+	defer t.invalidateVersionCache()
 
 	binDir := t.BinDir()
 	if err := os.MkdirAll(binDir, 0755); err != nil {
@@ -588,7 +669,7 @@ func (t *Tool) Install(onProgress platform.ProgressCallback) (*ComposerOperation
 		_ = t.env.AddDirectoryToUserPath(globalBin)
 	}
 
-	cmd := t.makeCmd(cur.ExecutablePath, pharPath, "--version")
+	cmd := t.newCmd(cur.ExecutablePath, pharPath, "--version")
 	cmd.Env = append(os.Environ(), "PATH="+t.paths.EngineCurrentLink("php")+";"+binDir+";"+t.getenv("PATH"))
 	cmdOut, err := cmd.CombinedOutput()
 	outputStr := strings.TrimSpace(string(cmdOut))
@@ -615,13 +696,15 @@ func (t *Tool) Update(onProgress platform.ProgressCallback) (*ComposerOperationR
 	if !depOK {
 		return nil, fmt.Errorf("%s", depMsg)
 	}
+	t.invalidateVersionCache()
+	defer t.invalidateVersionCache()
 
 	_, composerPhar, isYawpsManaged := t.FindExecutable()
 	if isYawpsManaged || composerPhar != "" {
 		return t.Install(onProgress)
 	}
 
-	cmd := t.makeCmd("cmd.exe", "/c", "composer", "self-update")
+	cmd := t.newCmd("cmd.exe", "/c", "composer", "self-update")
 	cmd.Env = append(os.Environ(), "PATH="+t.paths.EngineCurrentLink("php")+";"+t.BinDir()+";"+t.getenv("PATH"))
 	out, err := cmd.CombinedOutput()
 	outStr := strings.TrimSpace(string(out))
@@ -640,6 +723,9 @@ func (t *Tool) Update(onProgress platform.ProgressCallback) (*ComposerOperationR
 }
 
 func (t *Tool) Uninstall(opts ComposerUninstallOptions) (*ComposerUninstallResult, error) {
+	t.invalidateVersionCache()
+	defer t.invalidateVersionCache()
+
 	result := &ComposerUninstallResult{
 		Success:      true,
 		DeletedPaths: []string{},
@@ -865,9 +951,9 @@ func (t *Tool) RunCommand(args []string, onLine func(string)) (*ComposerOperatio
 	var cmd *exec.Cmd
 	if composerPhar != "" {
 		cmdArgs := append([]string{composerPhar}, args...)
-		cmd = t.makeCmd(cur.ExecutablePath, cmdArgs...)
+		cmd = t.newCmd(cur.ExecutablePath, cmdArgs...)
 	} else {
-		cmd = t.makeCmd("cmd.exe", append([]string{"/c", "composer"}, args...)...)
+		cmd = t.newCmd("cmd.exe", append([]string{"/c", "composer"}, args...)...)
 	}
 
 	cmd.Env = append(os.Environ(),
