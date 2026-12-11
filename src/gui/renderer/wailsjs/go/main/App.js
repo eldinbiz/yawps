@@ -86,6 +86,50 @@ export function GetWorkspaceState() {
   return window['go']['main']['App']['GetWorkspaceState']();
 }
 
+export function GoCheckToolUpdates() {
+  return window['go']['main']['App']['GoCheckToolUpdates']();
+}
+
+export function GoGetSettings() {
+  return window['go']['main']['App']['GoGetSettings']();
+}
+
+export function GoGetTools() {
+  return window['go']['main']['App']['GoGetTools']();
+}
+
+export function GoInstallTool(arg1) {
+  return window['go']['main']['App']['GoInstallTool'](arg1);
+}
+
+export function GoMigrateUserEnvOverride(arg1) {
+  return window['go']['main']['App']['GoMigrateUserEnvOverride'](arg1);
+}
+
+export function GoRebuildTools(arg1) {
+  return window['go']['main']['App']['GoRebuildTools'](arg1);
+}
+
+export function GoRemoveTool(arg1) {
+  return window['go']['main']['App']['GoRemoveTool'](arg1);
+}
+
+export function GoSetSettings(arg1) {
+  return window['go']['main']['App']['GoSetSettings'](arg1);
+}
+
+export function GoToggleBinPath(arg1) {
+  return window['go']['main']['App']['GoToggleBinPath'](arg1);
+}
+
+export function GoUnsetSettings(arg1) {
+  return window['go']['main']['App']['GoUnsetSettings'](arg1);
+}
+
+export function GoUpdateTools(arg1) {
+  return window['go']['main']['App']['GoUpdateTools'](arg1);
+}
+
 export function OpenExternalURL(arg1) {
   return window['go']['main']['App']['OpenExternalURL'](arg1);
 }

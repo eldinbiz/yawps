@@ -121,7 +121,7 @@ On startup or workspace state initialization, the platform layer MUST detect leg
 
 ### Requirement: Zero-UAC Named Environment Variables and Safe PATH Registry Mutations
 
-The platform environment module SHALL inspect and mutate `HKCU\Environment` (`Path` plus named user environment variables such as `GOROOT` or `JAVA_HOME` for future engines) without administrator elevation, preserving `REG_EXPAND_SZ` for `Path` and aborting safely on registry read errors.
+The platform environment module SHALL inspect and mutate `HKCU\Environment` (`Path` plus named user environment variables such as `GOROOT` or `JAVA_HOME`), perform read-only `HKLM` System environment queries under `registry.QUERY_VALUE` without administrator elevation, preserve `REG_EXPAND_SZ` for `Path`, and abort safely on registry read errors.
 
 #### Scenario: Existing REG_EXPAND_SZ Path Value Type Is Preserved
 
@@ -132,6 +132,11 @@ The platform environment module SHALL inspect and mutate `HKCU\Environment` (`Pa
 
 - **WHEN** an engine or cleanup routine invokes `SetUserEnvVar("JAVA_HOME", targetDir)` or `DeleteUserEnvVar("JAVA_HOME")`
 - **THEN** the value is written to or deleted from `HKCU\Environment` under standard-user permissions and `WM_SETTINGCHANGE` is broadcast immediately
+
+#### Scenario: Read-Only System Environment Variable Inspection Runs Without Elevation
+
+- **WHEN** YAWPS calls `GetSystemEnvVar("GOPROXY")` via `EnvStore.ReadSystemEnvVar` on Windows 10+
+- **THEN** it opens `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment` strictly with `registry.QUERY_VALUE` under a standard user account, returning `(value, exists, err)` without attempting any `HKLM` registry write
 
 ### Requirement: Generic Zip and NuGet Portable Archive Extraction
 
@@ -149,7 +154,7 @@ The shared platform archive module SHALL provide streaming HTTP download with pr
 
 ### Requirement: Unified Frontend window.api IPC and Event Bridge
 
-The Wails desktop frontend MUST communicate exclusively with Go `App` bindings via `src/gui/renderer/bridge.js` (`window.api`), exposing workspace, generic engine, PHP-specific, and Composer RPC methods alongside multi-entity progress/log event subscriptions and external URL delegation.
+The Wails desktop frontend MUST communicate exclusively with Go `App` bindings via `src/gui/renderer/bridge.js` (`window.api`), exposing workspace, generic engine, PHP-specific, Go-settings, and Composer RPC methods alongside multi-entity progress/log event subscriptions and external URL delegation.
 
 #### Scenario: Electron Preload Short-Circuit
 
@@ -158,7 +163,7 @@ The Wails desktop frontend MUST communicate exclusively with Go `App` bindings v
 
 #### Scenario: Wails Binding Injection Delay
 
-- **WHEN** the Wails frontend invokes any `window.api` RPC (`getWorkspaceState`, `retryLegacyMigration`, `openFolder`, `openExternalUrl`, `fullCleanup`, `engineGetState`, `engineFetchReleases`, `engineInstall`, `engineSwitch`, `engineCheckUpdates`, `engineUpdate`, `engineUninstall`, `engineSetEnabled`, `engineFixPath`, `engineRemovePath`, `phpGetExtensions`, `phpSetExtensionStatus`, `phpGetDirectives`, `phpUpdateDirectives`, and the 9 `composer*` RPCs) while `window.go.main.App` is still initializing
+- **WHEN** the Wails frontend invokes any `window.api` RPC (`getWorkspaceState`, `retryLegacyMigration`, `openFolder`, `openExternalUrl`, `fullCleanup`, `engineGetState`, `engineFetchReleases`, `engineInstall`, `engineSwitch`, `engineCheckUpdates`, `engineUpdate`, `engineUninstall`, `engineSetEnabled`, `engineFixPath`, `engineRemovePath`, `phpGetExtensions`, `phpSetExtensionStatus`, `phpGetDirectives`, `phpUpdateDirectives`, `goGetSettings`, `goSetSettings`, `goUnsetSettings`, `goMigrateUserEnvOverride`, and the 9 `composer*` RPCs) while `window.go.main.App` is still initializing
 - **THEN** `bridge.js` polls every `50ms` up to `20` times (`1000ms` max) and invokes `window.go.main.App.<Method>` once available, or throws `"Go backend method App.<method> not found"` if still missing
 
 #### Scenario: Real-Time Event Channel Subscriptions

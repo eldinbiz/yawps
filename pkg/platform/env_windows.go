@@ -97,6 +97,26 @@ func (w *WindowsEnvStore) DeleteUserEnvVar(name string) error {
 	return err
 }
 
+func (w *WindowsEnvStore) ReadSystemEnvVar(name string) (string, bool, error) {
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\Session Manager\Environment`, registry.QUERY_VALUE)
+	if err != nil {
+		if errors.Is(err, registry.ErrNotExist) {
+			return "", false, nil
+		}
+		return "", false, err
+	}
+	defer k.Close()
+
+	val, _, err := k.GetStringValue(name)
+	if err != nil {
+		if errors.Is(err, registry.ErrNotExist) {
+			return "", false, nil
+		}
+		return "", false, err
+	}
+	return val, true, nil
+}
+
 func expandRegistryPath(raw string) string {
 	if raw == "" {
 		return ""

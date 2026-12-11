@@ -1116,3 +1116,20 @@ To remediate these 36 items cleanly without introducing regressions, execute the
 8. **`fix-nsis-builds-wrappers-and-docs`** (`TODO-031`, `TODO-032`, `TODO-033`)
    - **Scope**: Fix `build/installer.nsh` PowerShell 5.1 junction removal, NSIS escaping, `YAWPS_HOME` awareness, and `.win-php` prompt; sync `package-lock.json` (remove orphaned `chalk`); fix `build.sh`/`build.cmd` (`go 1.27.0`, `GOBIN`, `-clean -trimpath`, `build.cmd` quoting), add `asInvoker` to `wails.exe.manifest`, propagate `$LASTEXITCODE` in `.ps1` wrappers, and comprehensively update `README.md` + GUI CLI Cheat Sheet.
    - **Capabilities**: `portable-build-and-packaging`, `cli-interface`, `desktop-gui-workspace`.
+
+---
+
+## 5. Multi-Engine Go Toolchain Roadmap (3 Sequential OpenSpec Changes)
+
+1. **`add-golang-engine`** (Tier 1 — **Implemented & Archived** `2026-12-10-add-golang-engine`)
+   - **Scope**: Core Go engine (`pkg/engines/golang/`) with official `go.dev/dl/?mode=json&include=all` catalog + `dl.google.com/go` mirror fallback, SHA-256 verification, `StripPrefix: "go/"` ZIP extraction, `engines/go/current` NTFS junction, User `PATH` (`engines/go/current/bin`), safe `HKCU\Environment\GOROOT` management, read-only `GOPATH` detection, `yawps go ...` CLI subcommands, and capability-driven multi-engine GUI (`ENGINES -> PHP | Go`, `TOOLS -> Composer`).
+   - **Verified**: Cross-platform checks passed and GitHub Actions Windows build workflow #48568073659 succeeded.
+
+2. **`add-golang-settings`** (Tier 2 — **Implemented & Archived** `2026-12-10-add-golang-settings`)
+   - **Scope**: Dedicated `go-settings` capability/sub-tab inside the Go Engine Page (`ENGINES -> Go -> Go Settings`) with 7 curated cards (`GOPATH`, `GOBIN`, `GOMODCACHE`, `GOPROXY`, `GOPRIVATE`, `CGO_ENABLED` 3-state, `GOTOOLCHAIN=local`), collapsible searchable read-only `All go env` inspector, multi-scope `HKCU`/`HKLM`/Session override detection, zero-UAC opt-in `HKCU` -> `go/env` migration, and `yawps go config` CLI commands.
+   - **Verified**: Cross-platform checks passed, GitHub Actions Windows build workflow succeeded, and runtime smoke checks passed on Windows.
+
+3. **`add-golang-tools`** (Tier 3 — **Implemented & Archived** `2026-12-10-add-golang-tools`)
+   - **Scope**: Dedicated `go-tools` capability/sub-tab inside the Go Engine Page (`ENGINES -> Go -> Go Tools`) and `yawps go tools` CLI commands (`list`, `check`, `install`, `update`, `rebuild`, `remove`, `path`) using offline `debug/buildinfo` scanning, exact toolchain drift detection, on-demand `@latest` checks, `Update All` / pinned `Rebuild All Stale` with continue-on-error, degraded offline inspection/removal/`PATH` toggle, and live `tool-log` console streaming.
+   - **Verified**: Cross-platform checks passed, GitHub Actions Windows build workflow succeeded, and runtime smoke checks passed on Windows.
+

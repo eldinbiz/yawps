@@ -74,6 +74,19 @@
     phpGetDirectives: (versionId = '') => callGo('PhpGetDirectives', versionId),
     phpUpdateDirectives: (payload) => callGo('PhpUpdateDirectives', payload),
 
+    // Go-Specific
+    goGetSettings: () => callGo('GoGetSettings'),
+    goSetSettings: (updates = {}) => callGo('GoSetSettings', updates),
+    goUnsetSettings: (keys = []) => callGo('GoUnsetSettings', keys),
+    goMigrateUserEnvOverride: (payload) => callGo('GoMigrateUserEnvOverride', payload),
+    goGetTools: () => callGo('GoGetTools'),
+    goCheckToolUpdates: () => callGo('GoCheckToolUpdates'),
+    goInstallTool: (payload) => callGo('GoInstallTool', payload),
+    goUpdateTools: (payload = {}) => callGo('GoUpdateTools', payload),
+    goRebuildTools: (payload = {}) => callGo('GoRebuildTools', payload),
+    goRemoveTool: (payload) => callGo('GoRemoveTool', payload),
+    goToggleBinPath: (payload) => callGo('GoToggleBinPath', payload),
+
     // Composer Tool
     composerGetStatus: () => callGo('ComposerGetStatus'),
     composerInstall: () => callGo('ComposerInstall'),
