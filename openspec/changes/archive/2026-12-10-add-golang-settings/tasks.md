@@ -32,4 +32,4 @@
 
 - [x] 6.1 Update `README.md` (documenting `Go Settings` sub-tab, `yawps go config` CLI commands, and zero-UAC `HKCU` override migration) and `TODO.md` (recording Tier 2 `add-golang-settings` progress and remaining Tier 3 `add-golang-tools`).
 - [x] 6.2 Run Linux/cross-compilation checks from repo root: `GOOS=windows GOARCH=amd64 go vet ./...`, `GOOS=windows GOARCH=amd64 go build ./...`, `go test -race ./...`, `node --check src/gui/renderer/bridge.js src/gui/renderer/app.js test/renderer.test.js`, `node --test test/renderer.test.js`, and `npx -y @fission-ai/openspec validate add-golang-settings --strict`.
-- [ ] 6.3 Run Windows 10/11 / GitHub workflow build & runtime smoke checks (`build.cmd`, `yawps.exe go config` subcommands, GUI `ENGINES -> Go -> Go Settings` load/save/reset/migrate-override & inspector, Light/Dark modes, zero flashed console windows).
+- [x] 6.3 Run Windows 10/11 / GitHub workflow build & runtime smoke checks (`build.cmd`, `yawps.exe go config` subcommands, GUI `ENGINES -> Go -> Go Settings` load/save/reset/migrate-override & inspector, Light/Dark modes, zero flashed console windows).

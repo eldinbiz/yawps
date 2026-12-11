@@ -90,8 +90,8 @@ The shared **Engine Page** SHALL dynamically drive its header (active version, q
 
 #### Scenario: Capability-Gated Sub-Tabs Adapt Between PHP and Go
 
-- **WHEN** the user switches between `ENGINES -> PHP` (capabilities `["installed", "download", "extensions", "directives", "env"]`) and `ENGINES -> Go` (capabilities `["installed", "download", "env"]`)
-- **THEN** the Engine Page shows `Installed`, `Download`, `Extensions`, `PHP Settings`, and `Environment & PATH` for `php`, and shows `Installed`, `Download`, and `Environment & PATH` for `go` (hiding PHP-only tabs and leaving sub-tab registration extensible for future `go-settings` and `go-tools` capabilities)
+- **WHEN** the user switches between `ENGINES -> PHP` (capabilities `["installed", "download", "extensions", "directives", "env"]`) and `ENGINES -> Go` (capabilities `["installed", "download", "go-settings", "env"]`)
+- **THEN** the Engine Page shows `Installed`, `Download`, `Extensions`, `PHP Settings`, and `Environment & PATH` for `php`, and shows `Installed`, `Download`, `Go Settings`, and `Environment & PATH` for `go` (hiding PHP-only tabs while reserving sub-tab expansion for future `go-tools`)
 
 #### Scenario: Engine Header Controls Active Switching, PATH Fix and Workstation Enable Toggle
 
@@ -198,4 +198,54 @@ Inside the active **Engine Page**, `Environment & PATH` SHALL adapt to the selec
 #### Scenario: Updated Multi-Engine CLI Cheat Sheet
 
 - **WHEN** viewing the CLI Commands Cheat Sheet inside `Environment & PATH` for `php` or `go`
-- **THEN** every displayed command uses the strict multi-engine syntax matching the selected engine (`yawps status`, `yawps <eng> list`, `yawps <eng> install ...`, `yawps <eng> use ...`, `yawps <eng> update`, `yawps <eng> enable` / `disable`, `yawps <eng> env fix`, `yawps cleanup`, `yawps gui`) with selectable text
+- **THEN** every displayed command uses the strict multi-engine syntax matching the selected engine (`yawps status`, `yawps <eng> list`, `yawps <eng> install ...`, `yawps <eng> use ...`, `yawps <eng> update`, `yawps <eng> enable` / `disable`, `yawps go config`, `yawps <eng> env fix`, `yawps cleanup`, `yawps gui`) with selectable text
+
+### Requirement: Go Settings Sub-Tab and Read-Only go env Inspector
+
+Inside the active **Engine Page** when `ENGINES -> Go` is selected, `#tab-go-settings` (`data-cap="go-settings"`) SHALL render `GOENV` file metadata, an active/enabled Go gate notice, 7 curated cards with presets, OS override warnings with confirmation-gated `HKCU` migration, and a collapsible searchable read-only `All go env` inspector while keeping `TOOLS -> Composer` untouched.
+
+#### Scenario: Inactive or Disabled Go Toolchain Shows Dependency Notice
+
+- **WHEN** the user opens `ENGINES -> Go -> Go Settings` while Go is disabled or has no installed active version (`dependencySatisfied === false`)
+- **THEN** a Brutalist dependency banner explains that Go Settings require an active enabled Go version and disables `Save Settings` and mutation controls
+
+#### Scenario: Seven Curated Cards Support Presets, 3-State CGO and Per-Field Reset
+
+- **WHEN** Go Settings loads an active Go snapshot
+- **THEN** it displays `GOPATH`, `GOBIN`, `GOMODCACHE`, `GOPROXY`, `GOPRIVATE`, `CGO_ENABLED` (`Auto (Default)` | `Enabled (1)` | `Disabled (0)`), and `GOTOOLCHAIN` (with `local` and `auto` presets), allows opening `GOPATH`/`GOMODCACHE`/`GOENV` folders via `openFolder()`, saves non-overridden edits via `goSetSettings()`, and resets individual keys via `goUnsetSettings([key])`
+
+#### Scenario: Overridden Card Shows Non-Destructive Warning and Opt-In HKCU Migrate Action
+
+- **WHEN** a curated key has an active Windows OS override (`user`, `system`, or `session`)
+- **THEN** the card displays an override badge (`Overridden by User Env (HKCU)`, `Overridden by System Env (HKLM)`, or `Overridden in Session`) and skips silently mutating OS registry on `Save Settings`
+- **AND** when `overrideScope === "user"` and `hasSystemOverride === false`, clicking `Migrate to go/env` opens `#modal-confirm` before invoking `goMigrateUserEnvOverride({ key, value })` and refreshing the UI
+
+#### Scenario: Collapsible Searchable Read-Only All go env Inspector Escapes Values
+
+- **WHEN** the user expands the `All go env Variables` inspector, enters a search filter, or toggles `Changed only`
+- **THEN** the inspector filters `snapshot.entries` dynamically, highlights `changed` keys, and escapes all key names, scopes, and values through `escapeHtml()` before DOM insertion
+
+### Requirement: Go Tools Sub-Tab, Popular Tool Chips and Streaming Output Console
+
+Inside the active **Engine Page** when `ENGINES -> Go` is selected, `#tab-go-tools` (`data-cap="go-tools"`) SHALL manage global Go binaries with degraded offline safety, a `Go Bin Dir` User `PATH` toggle, 8 scoped `.go-tool-chip` presets, exact-drift `Stale` and on-demand `Outdated` badges, `Update All` / `Rebuild All Stale`, `#modal-confirm` deletion, and a streaming `#go-tools-console-drawer`.
+
+#### Scenario: Go Tools Sub-Tab Gates by Capability and Supports Degraded Offline Mode
+
+- **WHEN** switching between `ENGINES -> PHP` and `ENGINES -> Go`, or viewing `ENGINES -> Go -> Go Tools` while Go is disabled/inactive (`dependencySatisfied === false`)
+- **THEN** `.sub-tab-btn[data-cap="go-tools"]` (`Go Tools`) appears only for engines advertising `"go-tools"` (`go`, positioned between `Go Settings` and `Environment & PATH`) while keeping `TOOLS -> Composer` untouched
+- **AND** when `dependencySatisfied === false`, `#go-tools-dependency-alert` displays prominently and `Install`, `Check Updates`, `Update`, `Rebuild`, `Update All`, and `Rebuild All Stale` disable cleanly, while fallback `goBinDir`, `Open Bin Folder`, User `PATH` toggle, inspected binaries, and `Remove` remain enabled
+
+#### Scenario: Eight Scoped Popular Tool Chips Populate Go Tool Input Safely
+
+- **WHEN** the user clicks any of the 8 popular tool chips (`.go-tool-chip` for `gopls`, `dlv`, `staticcheck`, `govulncheck`, `air`, `gofumpt`, `goimports`, `golangci-lint`) inside `#tab-go-tools`
+- **THEN** `#input-go-tool-pkg` populates with that tool's canonical `@latest` install path and focuses ready for `Install Tool` without modifying `#input-pkg-name` on the Composer page
+
+#### Scenario: Installed Tool Cards Render Drift/Update Badges, Batch Actions and Escaped Metadata
+
+- **WHEN** `renderGoTools()` renders binaries returned by `goGetTools()` or `goCheckToolUpdates()` and the user deletes a tool or triggers batch `Update All` / `Rebuild All Stale`
+- **THEN** cards escape all fields via `escapeHtml()`, render `Stale` (exact `GoVersion` mismatch), `Update: vX.Y.Z`, and `Local Build`/`Non-Go Binary` badges with matching enabled buttons, clicking `Remove` confirms via Brutalist `#modal-confirm` before invoking `goRemoveTool({ name })`, and `Environment & PATH` Go CLI Cheat Sheet includes `yawps go tools` rows with zero emojis or external CDNs
+
+#### Scenario: Streaming Console Drawer Captures go-tools Log Events Exclusively
+
+- **WHEN** `goInstallTool`, `goUpdateTools`, or `goRebuildTools` runs and emits `tool-log` events with `toolId: "go-tools"`
+- **THEN** `#go-tools-console-drawer` opens with spinner visible and appends only `data.toolId === "go-tools"` lines in terminal monospace styling without leaking into `#composer-console-output`

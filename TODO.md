@@ -1125,11 +1125,11 @@ To remediate these 36 items cleanly without introducing regressions, execute the
    - **Scope**: Core Go engine (`pkg/engines/golang/`) with official `go.dev/dl/?mode=json&include=all` catalog + `dl.google.com/go` mirror fallback, SHA-256 verification, `StripPrefix: "go/"` ZIP extraction, `engines/go/current` NTFS junction, User `PATH` (`engines/go/current/bin`), safe `HKCU\Environment\GOROOT` management, read-only `GOPATH` detection, `yawps go ...` CLI subcommands, and capability-driven multi-engine GUI (`ENGINES -> PHP | Go`, `TOOLS -> Composer`).
    - **Verified**: Cross-platform checks passed and GitHub Actions Windows build workflow #48568073659 succeeded.
 
-2. **`add-golang-settings`** (Tier 2 — **Implemented on Linux; Pending Windows 10/11 / GitHub Workflow Smoke Checks**)
+2. **`add-golang-settings`** (Tier 2 — **Implemented & Archived** `2026-12-10-add-golang-settings`)
    - **Scope**: Dedicated `go-settings` capability/sub-tab inside the Go Engine Page (`ENGINES -> Go -> Go Settings`) with 7 curated cards (`GOPATH`, `GOBIN`, `GOMODCACHE`, `GOPROXY`, `GOPRIVATE`, `CGO_ENABLED` 3-state, `GOTOOLCHAIN=local`), collapsible searchable read-only `All go env` inspector, multi-scope `HKCU`/`HKLM`/Session override detection, zero-UAC opt-in `HKCU` -> `go/env` migration, and `yawps go config` CLI commands.
-   - **Remaining before Archive**: Execute Task `6.3` on Windows 10/11 or via GitHub Actions workflow + runtime smoke checks.
+   - **Verified**: Cross-platform checks passed, GitHub Actions Windows build workflow succeeded, and runtime smoke checks passed on Windows.
 
-3. **`add-golang-tools`** (Tier 3 — **Implemented on Linux; Pending Windows 10/11 / GitHub Workflow Smoke Checks**)
+3. **`add-golang-tools`** (Tier 3 — **Implemented & Archived** `2026-12-10-add-golang-tools`)
    - **Scope**: Dedicated `go-tools` capability/sub-tab inside the Go Engine Page (`ENGINES -> Go -> Go Tools`) and `yawps go tools` CLI commands (`list`, `check`, `install`, `update`, `rebuild`, `remove`, `path`) using offline `debug/buildinfo` scanning, exact toolchain drift detection, on-demand `@latest` checks, `Update All` / pinned `Rebuild All Stale` with continue-on-error, degraded offline inspection/removal/`PATH` toggle, and live `tool-log` console streaming.
-   - **Remaining before Archive**: Execute Task `6.2` on Windows 10/11 or via GitHub Actions workflow + runtime smoke checks.
+   - **Verified**: Cross-platform checks passed, GitHub Actions Windows build workflow succeeded, and runtime smoke checks passed on Windows.
 

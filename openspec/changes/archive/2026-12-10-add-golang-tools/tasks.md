@@ -30,4 +30,4 @@
 ## 6. End-to-End Verification
 
 - [x] 6.1 Run Linux/cross-compilation verification from repo root: `GOOS=windows GOARCH=amd64 go vet ./...`, `GOOS=windows GOARCH=amd64 go build ./...`, `go test -race ./...`, `node --check src/gui/renderer/bridge.js src/gui/renderer/app.js test/renderer.test.js`, `node --test test/renderer.test.js`, and `npx -y @fission-ai/openspec validate add-golang-tools --strict`.
-- [ ] 6.2 Run Windows 10/11 / GitHub workflow build & runtime smoke checks (`build.cmd`, `yawps.exe go tools` subcommands, GUI `ENGINES -> Go -> Go Tools` offline scan, PATH toggle, chip install, `Check Updates`, `Update All`, `Rebuild All Stale`, `#modal-confirm` remove, console streaming drawer, Light/Dark modes, zero flashed console windows).
+- [x] 6.2 Run Windows 10/11 / GitHub workflow build & runtime smoke checks (`build.cmd`, `yawps.exe go tools` subcommands, GUI `ENGINES -> Go -> Go Tools` offline scan, PATH toggle, chip install, `Check Updates`, `Update All`, `Rebuild All Stale`, `#modal-confirm` remove, console streaming drawer, Light/Dark modes, zero flashed console windows).

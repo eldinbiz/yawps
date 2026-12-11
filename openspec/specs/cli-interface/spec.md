@@ -105,7 +105,7 @@ The CLI SHALL provide `yawps composer` subcommands (`status`, `install`, `update
 
 ### Requirement: Go Engine CLI Subcommands
 
-The CLI SHALL provide engine-scoped `yawps go` subcommands (`list`/`ls`, `list-remote`/`available`, `install`, `use`, `current`, `update`, `enable`, `disable`, `env`, `cache clean`, `uninstall`/`remove`/`rm`) backed by shared multi-engine dispatch and Go-specific flags and environment output.
+The CLI SHALL provide engine-scoped `yawps go` subcommands (`list`/`ls`, `list-remote`/`available`, `install`, `use`, `current`, `update`, `enable`, `disable`, `env`, `config`, `cache clean`, `uninstall`/`remove`/`rm`) backed by shared multi-engine dispatch, Go settings `config` management, and Go-specific flags and environment output.
 
 #### Scenario: List Remote and Install Go Releases via CLI
 
@@ -123,3 +123,30 @@ The CLI SHALL provide engine-scoped `yawps go` subcommands (`list`/`ls`, `list-r
 
 - **WHEN** a user runs `yawps go list`, `yawps go update [version]`, `yawps go enable`, `yawps go disable`, `yawps go cache clean [version]`, or `yawps go uninstall|remove|rm <version> [--clean-cache] [--no-switch] [-y]`
 - **THEN** each subcommand executes the corresponding `golang.Engine` / `Registry` operation, prompts before uninstall in interactive TTYs unless `-y`/`--yes`/`--force`, and exits `0` on success or `1` on error
+
+#### Scenario: Inspect, Set, Unset and Migrate Go Settings via CLI
+
+- **WHEN** a user runs `yawps go config [list [--all]|get <KEY>|set <KEY> <VAL>|set <KEY=VAL>|unset <KEY...>|migrate-override <KEY> [-y|--yes]]`
+- **THEN** `list` displays the `GOENV` path, curated keys (or all keys with `--all`), and any Windows OS override annotations (`User Env`, `System Env`, `Session`)
+- **AND** `set` and `unset` invoke `SetSettings`/`UnsetSettings` for any non-protected key (exiting `1` for `GOROOT`/`GOENV` or missing Go toolchain), while `migrate-override` confirms in TTYs unless `-y`/`--yes`/`--force` and runs `MigrateUserEnvOverride`
+
+### Requirement: Go Global Tools CLI Subcommands
+
+The CLI SHALL provide `yawps go tools` subcommands (`list`, `check`, `install`, `update`, `rebuild`, `remove`/`rm`/`uninstall`, `path`) with live `go install` output, continue-on-error batch summaries, degraded offline inspection/removal/`PATH` support, and accurate non-zero exit codes.
+
+#### Scenario: List Installed Tools Offline and Run On-Demand Check
+
+- **WHEN** a user runs `yawps go tools` (or `list`) vs `yawps go tools check`
+- **THEN** `list` scans `goBinDir` offline via `debug/buildinfo`, displays `goBinDir`, User `PATH` status, each binary's version, `GoVersion`, `[stale]` exact-drift tag, and `[local]`/`[non-go]` indicators (working cleanly even when Go is disabled)
+- **AND** `check` runs on-demand `@latest` checks and exits `0` with `[outdated -> vX.Y.Z]` annotations, or exits `1` with an error if Go is inactive/disabled
+
+#### Scenario: Install, Update All and Pinned Rebuild Stale via CLI
+
+- **WHEN** a user runs `yawps go tools install golang.org/x/tools/gopls`, `yawps go tools update --all`, or `yawps go tools rebuild --stale`
+- **THEN** `install` runs `go install` (defaulting to `@latest`) streaming output lines cleanly, `update --all` updates updatable binaries to `@latest`, and `rebuild --stale` runs pinned `@<currentVersion>` rebuilds on stale binaries, printing `Succeeded`/`Failed`/`Skipped` counts and exiting `1` if any target fails
+
+#### Scenario: Remove Tools With Confirmation Flag and Toggle Go Bin User PATH
+
+- **WHEN** a user runs `yawps go tools remove dlv.exe -y` (or `rm`/`uninstall`) or `yawps go tools path [status|add|remove]`
+- **THEN** `remove` prompts `[y/N]` in interactive TTYs unless `-y`/`--yes`/`--force` is set and deletes the binary from `goBinDir` even when Go is disabled (exiting `1` on lock or missing errors), while `path` inspects or adds/removes `goBinDir` in `HKCU\Environment\Path`
+- **AND** `yawps --help` and `yawps go` usage output document the `tools` subcommand cleanly
