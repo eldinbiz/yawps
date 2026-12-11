@@ -212,6 +212,12 @@
             <button class="sub-tab-btn" data-subtab="tab-directives" data-cap="directives" role="tab" aria-selected="false" type="button">
               <span>PHP Settings</span>
             </button>
+            <button class="sub-tab-btn hidden" data-subtab="tab-go-settings" data-cap="go-settings" role="tab" aria-selected="false" type="button">
+              <span>Go Settings</span>
+            </button>
+            <button class="sub-tab-btn hidden" data-subtab="tab-go-tools" data-cap="go-tools" role="tab" aria-selected="false" type="button">
+              <span>Go Tools</span>
+            </button>
             <button class="sub-tab-btn" data-subtab="tab-env" data-cap="env" role="tab" aria-selected="false" type="button">
               <span>Environment &amp; PATH</span>
             </button>
@@ -542,6 +548,385 @@
                   <option value="Australia/Sydney">Australia/Sydney (AEST/AEDT)</option>
                 </select>
               </div>
+            </div>
+          </section>
+
+          <!-- 4B. GO SETTINGS SUB-TAB -->
+          <section id="tab-go-settings" class="sub-tab-pane" role="tabpanel">
+            <div class="pane-header">
+              <div>
+                <h2>Go Settings &amp; Environment</h2>
+                <p class="subtitle">Inspect and persist shared Go configuration via <code>go env -w</code> across all installed versions.</p>
+              </div>
+              <div class="pane-actions">
+                <button id="btn-go-open-env-folder" class="btn btn-secondary" type="button">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                  </svg>
+                  <span>Open go/env Folder</span>
+                </button>
+                <button id="btn-go-save-settings" class="btn btn-primary" type="button">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                    <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                    <polyline points="7 3 7 8 15 8"></polyline>
+                  </svg>
+                  <span>Save Settings</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="go-env-meta-bar" class="go-env-meta-bar">
+              <div class="go-env-meta-path">
+                <span class="junction-label">GOENV File:</span>
+                <code id="go-env-file-path">—</code>
+              </div>
+              <span class="badge-tag badge-nts" id="go-settings-active-version">No Active Go</span>
+            </div>
+
+            <!-- ACTIVE GO ENGINE DEPENDENCY ALERT -->
+            <div id="go-settings-dependency-alert" class="alert-box alert-box-warning hidden" role="alert">
+              <div class="alert-icon" aria-hidden="true">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                  <line x1="12" y1="9" x2="12" y2="13"></line>
+                  <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+              </div>
+              <div class="alert-content">
+                <div class="alert-title">Active Go Engine Required</div>
+                <div class="alert-desc" id="go-settings-dependency-desc">Go Settings require an active enabled Go version.</div>
+              </div>
+            </div>
+
+            <div id="go-curated-grid" class="directives-form-grid">
+              <!-- 1. GOPATH -->
+              <div class="form-card" data-go-card="GOPATH">
+                <div class="card-header">
+                  <h3>Go Workspace</h3>
+                  <div class="go-card-badges">
+                    <span class="go-state-badge hidden" id="badge-go-GOPATH">Default</span>
+                    <span class="directive-code">GOPATH</span>
+                  </div>
+                </div>
+                <p class="card-desc">Workspace directory for Go source, packages, and default binary folder.</p>
+                <div id="override-go-GOPATH" class="go-override-banner hidden"></div>
+                <div class="input-with-presets">
+                  <input type="text" id="input-go-GOPATH" placeholder="e.g. C:\Users\dev\go">
+                </div>
+                <div class="go-card-footer-actions">
+                  <button type="button" id="btn-go-open-GOPATH" class="btn btn-sm btn-secondary">Open Folder</button>
+                  <button type="button" id="btn-go-reset-GOPATH" class="btn btn-sm btn-secondary" data-go-reset="GOPATH">Reset to Default</button>
+                  <button type="button" id="btn-go-migrate-GOPATH" class="btn btn-sm btn-primary hidden" data-go-migrate="GOPATH">Migrate to go/env</button>
+                </div>
+              </div>
+
+              <!-- 2. GOBIN -->
+              <div class="form-card" data-go-card="GOBIN">
+                <div class="card-header">
+                  <h3>Go Binary Output</h3>
+                  <div class="go-card-badges">
+                    <span class="go-state-badge hidden" id="badge-go-GOBIN">Default</span>
+                    <span class="directive-code">GOBIN</span>
+                  </div>
+                </div>
+                <p class="card-desc">Directory where <code>go install</code> installs executables (empty defaults to <code>GOPATH\bin</code>).</p>
+                <div id="override-go-GOBIN" class="go-override-banner hidden"></div>
+                <div class="input-with-presets">
+                  <input type="text" id="input-go-GOBIN" placeholder="(Empty uses GOPATH\bin)">
+                  <div class="preset-buttons" data-target="input-go-GOBIN">
+                    <button type="button" data-val="">Empty (GOPATH\bin)</button>
+                  </div>
+                </div>
+                <div class="go-card-footer-actions">
+                  <button type="button" id="btn-go-reset-GOBIN" class="btn btn-sm btn-secondary" data-go-reset="GOBIN">Reset to Default</button>
+                  <button type="button" id="btn-go-migrate-GOBIN" class="btn btn-sm btn-primary hidden" data-go-migrate="GOBIN">Migrate to go/env</button>
+                </div>
+              </div>
+
+              <!-- 3. GOMODCACHE -->
+              <div class="form-card" data-go-card="GOMODCACHE">
+                <div class="card-header">
+                  <h3>Module Cache Directory</h3>
+                  <div class="go-card-badges">
+                    <span class="go-state-badge hidden" id="badge-go-GOMODCACHE">Default</span>
+                    <span class="directive-code">GOMODCACHE</span>
+                  </div>
+                </div>
+                <p class="card-desc">Directory where downloaded Go module dependencies are cached on disk.</p>
+                <div id="override-go-GOMODCACHE" class="go-override-banner hidden"></div>
+                <div class="input-with-presets">
+                  <input type="text" id="input-go-GOMODCACHE" placeholder="e.g. C:\Users\dev\go\pkg\mod">
+                </div>
+                <div class="go-card-footer-actions">
+                  <button type="button" id="btn-go-open-GOMODCACHE" class="btn btn-sm btn-secondary">Open Folder</button>
+                  <button type="button" id="btn-go-reset-GOMODCACHE" class="btn btn-sm btn-secondary" data-go-reset="GOMODCACHE">Reset to Default</button>
+                  <button type="button" id="btn-go-migrate-GOMODCACHE" class="btn btn-sm btn-primary hidden" data-go-migrate="GOMODCACHE">Migrate to go/env</button>
+                </div>
+              </div>
+
+              <!-- 4. GOPROXY -->
+              <div class="form-card" data-go-card="GOPROXY">
+                <div class="card-header">
+                  <h3>Module Proxy Mirrors</h3>
+                  <div class="go-card-badges">
+                    <span class="go-state-badge hidden" id="badge-go-GOPROXY">Default</span>
+                    <span class="directive-code">GOPROXY</span>
+                  </div>
+                </div>
+                <p class="card-desc">Comma-separated proxy URLs used for resolving Go module downloads.</p>
+                <div id="override-go-GOPROXY" class="go-override-banner hidden"></div>
+                <div class="input-with-presets">
+                  <input type="text" id="input-go-GOPROXY" placeholder="https://proxy.golang.org,direct">
+                  <div class="preset-buttons" data-target="input-go-GOPROXY">
+                    <button type="button" data-val="https://proxy.golang.org,direct">Official</button>
+                    <button type="button" data-val="https://goproxy.cn,direct">goproxy.cn</button>
+                    <button type="button" data-val="direct">direct</button>
+                    <button type="button" data-val="off">off</button>
+                  </div>
+                </div>
+                <div class="go-card-footer-actions">
+                  <button type="button" id="btn-go-reset-GOPROXY" class="btn btn-sm btn-secondary" data-go-reset="GOPROXY">Reset to Default</button>
+                  <button type="button" id="btn-go-migrate-GOPROXY" class="btn btn-sm btn-primary hidden" data-go-migrate="GOPROXY">Migrate to go/env</button>
+                </div>
+              </div>
+
+              <!-- 5. GOPRIVATE -->
+              <div class="form-card" data-go-card="GOPRIVATE">
+                <div class="card-header">
+                  <h3>Private Module Globs</h3>
+                  <div class="go-card-badges">
+                    <span class="go-state-badge hidden" id="badge-go-GOPRIVATE">Default</span>
+                    <span class="directive-code">GOPRIVATE</span>
+                  </div>
+                </div>
+                <p class="card-desc">Comma-separated module path patterns fetched directly, bypassing public proxy &amp; checksum DB.</p>
+                <div id="override-go-GOPRIVATE" class="go-override-banner hidden"></div>
+                <div class="input-with-presets">
+                  <input type="text" id="input-go-GOPRIVATE" placeholder="e.g. github.com/myorg/*,corp.local/*">
+                </div>
+                <div class="go-card-footer-actions">
+                  <button type="button" id="btn-go-reset-GOPRIVATE" class="btn btn-sm btn-secondary" data-go-reset="GOPRIVATE">Reset to Default</button>
+                  <button type="button" id="btn-go-migrate-GOPRIVATE" class="btn btn-sm btn-primary hidden" data-go-migrate="GOPRIVATE">Migrate to go/env</button>
+                </div>
+              </div>
+
+              <!-- 6. CGO_ENABLED -->
+              <div class="form-card" data-go-card="CGO_ENABLED">
+                <div class="card-header">
+                  <h3>CGO Compilation</h3>
+                  <div class="go-card-badges">
+                    <span class="go-state-badge hidden" id="badge-go-CGO_ENABLED">Default</span>
+                    <span class="directive-code">CGO_ENABLED</span>
+                  </div>
+                </div>
+                <p class="card-desc">Controls native C-library interop. Keep Auto unless forcing pure-Go builds (Disabled) or C bindings (Enabled).</p>
+                <div id="override-go-CGO_ENABLED" class="go-override-banner hidden"></div>
+                <div id="go-cgo-group" class="go-cgo-segmented" role="group" aria-label="CGO_ENABLED State">
+                  <button type="button" id="btn-go-cgo-auto" class="chip active" data-cgo="">Auto (Default)</button>
+                  <button type="button" id="btn-go-cgo-on" class="chip" data-cgo="1">Enabled (1)</button>
+                  <button type="button" id="btn-go-cgo-off" class="chip" data-cgo="0">Disabled (0)</button>
+                </div>
+                <div class="go-card-footer-actions">
+                  <button type="button" id="btn-go-reset-CGO_ENABLED" class="btn btn-sm btn-secondary" data-go-reset="CGO_ENABLED">Reset to Default</button>
+                  <button type="button" id="btn-go-migrate-CGO_ENABLED" class="btn btn-sm btn-primary hidden" data-go-migrate="CGO_ENABLED">Migrate to go/env</button>
+                </div>
+              </div>
+
+              <!-- 7. GOTOOLCHAIN -->
+              <div class="form-card full-width" data-go-card="GOTOOLCHAIN">
+                <div class="card-header">
+                  <h3>Toolchain Auto-Switching Policy</h3>
+                  <div class="go-card-badges">
+                    <span class="go-state-badge hidden" id="badge-go-GOTOOLCHAIN">Default</span>
+                    <span class="directive-code">GOTOOLCHAIN</span>
+                  </div>
+                </div>
+                <p class="card-desc">Choose <code>local</code> to ensure Go always uses your active YAWPS Go toolchain rather than auto-downloading newer versions.</p>
+                <div id="override-go-GOTOOLCHAIN" class="go-override-banner hidden"></div>
+                <div class="input-with-presets">
+                  <input type="text" id="input-go-GOTOOLCHAIN" placeholder="local or auto">
+                  <div class="preset-buttons" data-target="input-go-GOTOOLCHAIN">
+                    <button type="button" data-val="local">local (Recommended for YAWPS)</button>
+                    <button type="button" data-val="auto">auto</button>
+                  </div>
+                </div>
+                <div class="go-card-footer-actions">
+                  <button type="button" id="btn-go-reset-GOTOOLCHAIN" class="btn btn-sm btn-secondary" data-go-reset="GOTOOLCHAIN">Reset to Default</button>
+                  <button type="button" id="btn-go-migrate-GOTOOLCHAIN" class="btn btn-sm btn-primary hidden" data-go-migrate="GOTOOLCHAIN">Migrate to go/env</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- COLLAPSIBLE READ-ONLY ALL GO ENV INSPECTOR -->
+            <div class="info-card go-inspector-card">
+              <div class="go-inspector-header">
+                <h3>
+                  <span>All go env Variables</span>
+                  <span class="badge" id="go-all-env-count">0</span>
+                </h3>
+                <button id="btn-toggle-go-all-env" class="btn btn-sm btn-secondary" type="button">Show All go env</button>
+              </div>
+              <p>Read-only snapshot of every variable reported by <code>go env -json</code>. Use <code>yawps go config set KEY VALUE</code> for arbitrary keys.</p>
+              <div id="go-all-env-panel" class="go-all-env-panel hidden">
+                <div class="go-all-env-toolbar">
+                  <input type="search" id="go-env-search" placeholder="Search variables (e.g. GOCACHE, GONOSUMDB, CC)...">
+                  <label class="go-changed-filter">
+                    <input type="checkbox" id="go-env-changed-only">
+                    <span>Changed only</span>
+                  </label>
+                </div>
+                <div id="go-all-env-list" class="paths-list">
+                  <!-- Populated dynamically -->
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 4B. GO GLOBAL TOOLS SUB-TAB -->
+          <section id="tab-go-tools" class="sub-tab-pane" role="tabpanel">
+            <div class="pane-header">
+              <div>
+                <h2>Go Global Tools</h2>
+                <p class="subtitle">Inspect compiled CLI tools in <code>GOBIN</code> or <code>GOPATH\bin</code> offline via <code>debug/buildinfo</code>, detect toolchain drift, and manage updates.</p>
+              </div>
+              <div class="pane-actions">
+                <button id="btn-go-tools-check-updates" class="btn btn-secondary" type="button">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <polyline points="1 20 1 14 7 14"></polyline>
+                    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                  </svg>
+                  <span>Check Updates</span>
+                </button>
+                <button id="btn-go-tools-open-bin" class="btn btn-secondary" type="button">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                  </svg>
+                  <span>Open Bin Folder</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- ACTIVE GO ENGINE DEPENDENCY ALERT (DEGRADED OFFLINE MODE) -->
+            <div id="go-tools-dependency-alert" class="alert-box alert-box-warning hidden" role="alert">
+              <div class="alert-icon" aria-hidden="true">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                  <line x1="12" y1="9" x2="12" y2="13"></line>
+                  <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+              </div>
+              <div class="alert-content">
+                <div class="alert-title">Active Go Engine Required for Online Actions</div>
+                <div class="alert-desc" id="go-tools-dependency-desc">Go is inactive or disabled. Offline inspection, User PATH toggling, and binary removal remain available.</div>
+              </div>
+            </div>
+
+            <!-- GO BIN DIRECTORY & SUMMARY CARD -->
+            <div class="info-card go-tools-summary-card">
+              <div class="go-tools-meta-grid">
+                <div class="go-env-meta-path">
+                  <span class="junction-label">Go Bin Directory:</span>
+                  <code id="go-tools-bin-dir">—</code>
+                </div>
+                <div class="path-integration-row">
+                  <div>
+                    <span class="junction-label">User PATH:</span>
+                    <span id="go-tools-bin-path-badge" class="badge-pill">Checking...</span>
+                  </div>
+                  <button id="btn-go-tools-toggle-path" class="btn btn-xs btn-secondary" type="button">Add Bin to PATH</button>
+                </div>
+              </div>
+              <div class="go-tools-stats-row">
+                <span class="go-tools-stat">Active Go: <strong id="go-tools-active-go">—</strong></span>
+                <span class="go-tools-stat">Installed: <span class="badge" id="go-tools-count-total">0</span></span>
+                <span class="go-tools-stat">Stale: <span class="badge" id="go-tools-count-stale">0</span></span>
+                <span class="go-tools-stat">Outdated: <span class="badge" id="go-tools-count-outdated">0</span></span>
+              </div>
+            </div>
+
+            <!-- INSTALL GO TOOL FORM -->
+            <div class="package-install-card" id="go-tool-install-card">
+              <div class="package-install-header">
+                <h4>Install Global Go Tool</h4>
+                <p>Run <code>go install &lt;package&gt;@&lt;version&gt;</code> isolated with <code>GOWORK=off</code> (defaults to <code>@latest</code>).</p>
+              </div>
+              <div class="package-install-form">
+                <div class="input-with-icon pkg-name-input">
+                  <span class="input-icon" aria-hidden="true">
+                    <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+                      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                    </svg>
+                  </span>
+                  <input type="text" id="input-go-tool-pkg" placeholder="Package path (e.g. golang.org/x/tools/gopls@latest)">
+                </div>
+                <button id="btn-go-tool-install" class="btn btn-primary" type="button">+ Install Tool</button>
+              </div>
+
+              <div class="popular-pkgs-chips">
+                <span class="chips-label">Popular Go Tools:</span>
+                <button class="go-tool-chip" data-go-pkg="golang.org/x/tools/gopls@latest" title="Official Go Language Server" type="button">gopls</button>
+                <button class="go-tool-chip" data-go-pkg="github.com/go-delve/delve/cmd/dlv@latest" title="Delve Go Debugger" type="button">dlv</button>
+                <button class="go-tool-chip" data-go-pkg="honnef.co/go/tools/cmd/staticcheck@latest" title="Go Static Analyzer" type="button">staticcheck</button>
+                <button class="go-tool-chip" data-go-pkg="golang.org/x/vuln/cmd/govulncheck@latest" title="Go Vulnerability Checker" type="button">govulncheck</button>
+                <button class="go-tool-chip" data-go-pkg="github.com/air-verse/air@latest" title="Live Reload Runner" type="button">air</button>
+                <button class="go-tool-chip" data-go-pkg="mvdan.cc/gofumpt@latest" title="Strict Go Formatter" type="button">gofumpt</button>
+                <button class="go-tool-chip" data-go-pkg="golang.org/x/tools/cmd/goimports@latest" title="Go Imports Formatter" type="button">goimports</button>
+                <button class="go-tool-chip" data-go-pkg="github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest" title="Fast Go Linter Runner (v2)" type="button">golangci-lint</button>
+              </div>
+            </div>
+
+            <!-- INSTALLED TOOLS TOOLBAR & BATCH ACTIONS -->
+            <div class="go-tools-toolbar">
+              <div class="search-box go-search-box">
+                <span class="search-icon" aria-hidden="true">
+                  <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                </span>
+                <input type="text" id="go-tools-search" placeholder="Filter installed Go tools by name, module, or package path...">
+              </div>
+              <div class="go-tools-batch-actions">
+                <button id="btn-go-tools-rebuild-stale" class="btn btn-sm btn-secondary" type="button">Rebuild All Stale (0)</button>
+                <button id="btn-go-tools-update-all" class="btn btn-sm btn-primary" type="button">Update All</button>
+              </div>
+            </div>
+
+            <!-- INSTALLED GO TOOLS LIST -->
+            <div id="go-tools-list" class="go-tools-list">
+              <!-- Populated dynamically -->
+            </div>
+
+            <!-- EMPTY STATE -->
+            <div id="go-tools-empty" class="empty-state hidden">
+              <div class="empty-icon" aria-hidden="true">
+                <svg class="svg-icon svg-icon-xl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                </svg>
+              </div>
+              <h3>No Global Go Tools Found</h3>
+              <p>Install a Go tool above or pick one of the popular presets to populate your Go bin directory.</p>
+            </div>
+
+            <!-- REAL-TIME GO TOOLS OUTPUT CONSOLE -->
+            <div id="go-tools-console-drawer" class="console-drawer hidden">
+              <div class="console-drawer-header">
+                <div class="console-drawer-title">
+                  <span class="console-spinner hidden" id="go-tools-console-spinner" aria-hidden="true">
+                    <svg class="svg-icon svg-icon-sm spin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter">
+                      <path d="M21 12a9 9 0 1 1-6.219-8.56"></path>
+                    </svg>
+                  </span>
+                  <span id="go-tools-console-title">Go Tools Output Console</span>
+                </div>
+                <div class="console-drawer-actions">
+                  <button id="btn-go-tools-console-clear" class="btn-text" type="button">Clear Log</button>
+                  <button id="btn-go-tools-console-close" class="btn-text" type="button">Close</button>
+                </div>
+              </div>
+              <pre id="go-tools-console-output" class="console-output"></pre>
             </div>
           </section>
 

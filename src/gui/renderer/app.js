@@ -15,7 +15,7 @@ const ENGINE_METADATA = {
     exeName: 'go.exe',
     exeCmd: 'go',
     source: 'go.dev/dl/',
-    defaultCapabilities: ['installed', 'download', 'env']
+    defaultCapabilities: ['installed', 'download', 'go-settings', 'go-tools', 'env']
   }
 };
 
@@ -56,6 +56,10 @@ let appState = {
   selectedDirectivesVersion: null,
   extensions: [],
   directives: {},
+  goSettings: null,
+  goCgoSelected: '',
+  goAllEnvExpanded: false,
+  goTools: null,
   updates: [],
   composer: null
 };
@@ -410,6 +414,10 @@ function getSubTabCapability(subTabId) {
       return 'extensions';
     case 'tab-directives':
       return 'directives';
+    case 'tab-go-settings':
+      return 'go-settings';
+    case 'tab-go-tools':
+      return 'go-tools';
     case 'tab-env':
       return 'env';
     default:
@@ -542,6 +550,10 @@ async function switchEngineSubTab(subTabId, ensureView = true) {
     await loadExtensions();
   } else if (subTabId === 'tab-directives') {
     await loadDirectives();
+  } else if (subTabId === 'tab-go-settings') {
+    await loadGoSettings();
+  } else if (subTabId === 'tab-go-tools') {
+    await loadGoTools();
   } else if (subTabId === 'tab-env') {
     renderEnvironmentTab();
   }
@@ -802,7 +814,7 @@ function setupEventListeners() {
     btn.addEventListener('click', () => {
       const targetId = btn.parentElement.dataset.target;
       const input = document.getElementById(targetId);
-      if (input) {
+      if (input && !input.disabled) {
         input.value = btn.dataset.val;
       }
     });
@@ -828,6 +840,163 @@ function setupEventListeners() {
   if (btnSaveDirectives) {
     btnSaveDirectives.addEventListener('click', async () => {
       await saveDirectives();
+    });
+  }
+
+  // Go Settings event listeners
+  const btnGoOpenEnvFolder = document.getElementById('btn-go-open-env-folder');
+  if (btnGoOpenEnvFolder) {
+    btnGoOpenEnvFolder.addEventListener('click', () => {
+      openGoEnvFolder();
+    });
+  }
+
+  const btnGoSaveSettings = document.getElementById('btn-go-save-settings');
+  if (btnGoSaveSettings) {
+    btnGoSaveSettings.addEventListener('click', async () => {
+      await saveGoSettings();
+    });
+  }
+
+  ['GOPATH', 'GOMODCACHE'].forEach((key) => {
+    const btn = document.getElementById(`btn-go-open-${key}`);
+    if (btn) {
+      btn.addEventListener('click', () => {
+        const inp = document.getElementById(`input-go-${key}`);
+        const target = inp ? inp.value.trim() : '';
+        if (target) {
+          window.api.openFolder(target);
+        }
+      });
+    }
+  });
+
+  document.querySelectorAll('#go-cgo-group button[data-cgo]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.disabled) return;
+      setGoCgoSelection(btn.dataset.cgo || '', false);
+    });
+  });
+
+  document.querySelectorAll('[data-go-reset]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (btn.disabled) return;
+      const key = btn.dataset.goReset;
+      if (key) await resetGoSetting(key);
+    });
+  });
+
+  document.querySelectorAll('[data-go-migrate]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (btn.disabled) return;
+      const key = btn.dataset.goMigrate;
+      if (key) await handleMigrateGoOverride(key);
+    });
+  });
+
+  const btnToggleGoAllEnv = document.getElementById('btn-toggle-go-all-env');
+  if (btnToggleGoAllEnv) {
+    btnToggleGoAllEnv.addEventListener('click', () => {
+      appState.goAllEnvExpanded = !appState.goAllEnvExpanded;
+      renderGoAllEnvInspector();
+    });
+  }
+
+  const goEnvSearchEl = document.getElementById('go-env-search');
+  if (goEnvSearchEl) {
+    goEnvSearchEl.addEventListener('input', () => {
+      renderGoAllEnvInspector();
+    });
+  }
+
+  const goEnvChangedOnlyEl = document.getElementById('go-env-changed-only');
+  if (goEnvChangedOnlyEl) {
+    goEnvChangedOnlyEl.addEventListener('change', () => {
+      renderGoAllEnvInspector();
+    });
+  }
+
+  // Go Global Tools handlers
+  const btnGoToolsCheckUpdates = document.getElementById('btn-go-tools-check-updates');
+  if (btnGoToolsCheckUpdates) {
+    btnGoToolsCheckUpdates.addEventListener('click', async () => {
+      await handleGoToolsCheckUpdates();
+    });
+  }
+
+  const btnGoToolsOpenBin = document.getElementById('btn-go-tools-open-bin');
+  if (btnGoToolsOpenBin) {
+    btnGoToolsOpenBin.addEventListener('click', () => {
+      openGoToolsBinFolder();
+    });
+  }
+
+  const btnGoToolsTogglePath = document.getElementById('btn-go-tools-toggle-path');
+  if (btnGoToolsTogglePath) {
+    btnGoToolsTogglePath.addEventListener('click', async () => {
+      await handleGoToggleBinPath();
+    });
+  }
+
+  const btnGoToolInstall = document.getElementById('btn-go-tool-install');
+  if (btnGoToolInstall) {
+    btnGoToolInstall.addEventListener('click', async () => {
+      await handleGoInstallTool();
+    });
+  }
+
+  const inputGoToolPkg = document.getElementById('input-go-tool-pkg');
+  if (inputGoToolPkg) {
+    inputGoToolPkg.addEventListener('keydown', async (e) => {
+      if (e.key === 'Enter') {
+        await handleGoInstallTool();
+      }
+    });
+  }
+
+  document.querySelectorAll('.go-tool-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const targetPkg = chip.dataset && chip.dataset.goPkg;
+      const input = document.getElementById('input-go-tool-pkg');
+      if (input && targetPkg) {
+        input.value = targetPkg;
+        if (typeof input.focus === 'function') input.focus();
+      }
+    });
+  });
+
+  const goToolsSearchEl = document.getElementById('go-tools-search');
+  if (goToolsSearchEl) {
+    goToolsSearchEl.addEventListener('input', () => {
+      renderGoTools();
+    });
+  }
+
+  const btnGoToolsRebuildStale = document.getElementById('btn-go-tools-rebuild-stale');
+  if (btnGoToolsRebuildStale) {
+    btnGoToolsRebuildStale.addEventListener('click', async () => {
+      await handleGoRebuildTools([], true);
+    });
+  }
+
+  const btnGoToolsUpdateAll = document.getElementById('btn-go-tools-update-all');
+  if (btnGoToolsUpdateAll) {
+    btnGoToolsUpdateAll.addEventListener('click', async () => {
+      await handleGoUpdateTools([]);
+    });
+  }
+
+  const btnGoToolsConsoleClear = document.getElementById('btn-go-tools-console-clear');
+  if (btnGoToolsConsoleClear) {
+    btnGoToolsConsoleClear.addEventListener('click', () => {
+      clearGoToolsConsoleLog();
+    });
+  }
+
+  const btnGoToolsConsoleClose = document.getElementById('btn-go-tools-console-close');
+  if (btnGoToolsConsoleClose) {
+    btnGoToolsConsoleClose.addEventListener('click', () => {
+      closeGoToolsConsoleDrawer();
     });
   }
 
@@ -1217,7 +1386,9 @@ function setupProgressListeners() {
   if (typeof window.api.onToolLog === 'function') {
     window.api.onToolLog((data) => {
       if (!data || !data.text) return;
-      if (!data.toolId || data.toolId === 'composer') {
+      if (data.toolId === 'go-tools') {
+        appendGoToolsConsoleLog(data.text);
+      } else if (!data.toolId || data.toolId === 'composer') {
         appendConsoleLog(data.text);
       }
     });
@@ -2309,6 +2480,697 @@ async function saveDirectives() {
   }
 }
 
+// GO SETTINGS & ENVIRONMENT (go env -w / -u + HKCU Migration)
+const GO_CURATED_KEYS = ['GOPATH', 'GOBIN', 'GOMODCACHE', 'GOPROXY', 'GOPRIVATE', 'CGO_ENABLED', 'GOTOOLCHAIN'];
+
+function getGoSettingEntry(key) {
+  const snap = appState.goSettings;
+  if (!snap) return null;
+  const upper = String(key || '').toUpperCase();
+  const inCurated = Array.isArray(snap.curated) ? snap.curated.find((e) => e && String(e.key).toUpperCase() === upper) : null;
+  if (inCurated) return inCurated;
+  const inAll = Array.isArray(snap.entries) ? snap.entries.find((e) => e && String(e.key).toUpperCase() === upper) : null;
+  return inAll || null;
+}
+
+function setGoCgoSelection(val, disabled = false) {
+  const norm = val === '1' || val === '0' ? val : '';
+  appState.goCgoSelected = norm;
+  ['btn-go-cgo-auto', 'btn-go-cgo-on', 'btn-go-cgo-off'].forEach((id) => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    const btnVal = (btn.dataset && btn.dataset.cgo !== undefined) ? btn.dataset.cgo : '';
+    btn.classList.toggle('active', btnVal === norm);
+    btn.disabled = Boolean(disabled);
+  });
+}
+
+function openGoEnvFolder() {
+  const goEnvPath = appState.goSettings && appState.goSettings.goEnvPath ? String(appState.goSettings.goEnvPath).trim() : '';
+  const dir = goEnvPath.replace(/[\\/]+[^\\/]+$/, '');
+  window.api.openFolder(dir || '');
+}
+
+async function loadGoSettings() {
+  try {
+    const snap = await window.api.goGetSettings();
+    appState.goSettings = snap || null;
+    renderGoSettings();
+    return snap;
+  } catch (err) {
+    appState.goSettings = {
+      dependencySatisfied: false,
+      dependencyMessage: err && err.message ? err.message : 'Failed to load Go settings.',
+      curated: [],
+      entries: []
+    };
+    renderGoSettings();
+    return appState.goSettings;
+  }
+}
+
+function renderGoAllEnvInspector() {
+  const snap = appState.goSettings;
+  const countEl = document.getElementById('go-all-env-count');
+  const listEl = document.getElementById('go-all-env-list');
+  const panelEl = document.getElementById('go-all-env-panel');
+  const toggleBtnEl = document.getElementById('btn-toggle-go-all-env');
+
+  if (panelEl) panelEl.classList.toggle('hidden', !appState.goAllEnvExpanded);
+  if (toggleBtnEl) toggleBtnEl.textContent = appState.goAllEnvExpanded ? 'Hide All go env' : 'Show All go env';
+
+  const entries = (snap && snap.dependencySatisfied && Array.isArray(snap.entries)) ? snap.entries : [];
+  if (countEl) countEl.textContent = String(entries.length);
+  if (!listEl) return;
+
+  listEl.innerHTML = '';
+  if (entries.length === 0) {
+    listEl.innerHTML = '<div style="color: var(--text-muted); font-size: 12.5px;">No Go environment variables available.</div>';
+    return;
+  }
+
+  const searchEl = document.getElementById('go-env-search');
+  const changedEl = document.getElementById('go-env-changed-only');
+  const query = searchEl ? String(searchEl.value || '').toLowerCase().trim() : '';
+  const changedOnly = Boolean(changedEl && changedEl.checked);
+
+  const filtered = entries.filter((entry) => {
+    if (!entry) return false;
+    if (changedOnly && !entry.changed) return false;
+    if (!query) return true;
+    return String(entry.key || '').toLowerCase().includes(query) ||
+           String(entry.value || '').toLowerCase().includes(query);
+  });
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<div style="color: var(--text-muted); font-size: 12.5px;">No Go variables match the current filter.</div>';
+    return;
+  }
+
+  filtered.forEach((entry) => {
+    const row = document.createElement('div');
+    row.className = `go-all-env-row${entry.changed ? ' is-changed' : ''}`;
+
+    let tagsHtml = '';
+    if (entry.changed) {
+      tagsHtml += '<span class="path-origin-tag ours">Custom</span> ';
+    }
+    if (entry.readOnly) {
+      tagsHtml += '<span class="path-origin-tag external">Protected</span> ';
+    }
+    if (entry.overrideScope === 'user') {
+      tagsHtml += `<span class="path-origin-tag warn">${entry.hasSystemOverride ? 'HKCU + HKLM' : 'User Env'}</span>`;
+    } else if (entry.overrideScope === 'system') {
+      tagsHtml += '<span class="path-origin-tag external">System Env</span>';
+    } else if (entry.overrideScope === 'session') {
+      tagsHtml += '<span class="path-origin-tag warn">Session</span>';
+    }
+
+    row.innerHTML = `
+      <div class="go-all-env-main">
+        <span class="go-all-env-key">${escapeHtml(entry.key)}</span>
+        <code class="go-all-env-val">${escapeHtml(entry.value || '(unset)')}</code>
+      </div>
+      <div>${tagsHtml}</div>
+    `;
+    listEl.appendChild(row);
+  });
+}
+
+function renderGoSettings() {
+  const snap = appState.goSettings;
+  const depSatisfied = Boolean(snap && snap.dependencySatisfied);
+
+  const envFileEl = document.getElementById('go-env-file-path');
+  const activeVerEl = document.getElementById('go-settings-active-version');
+  const depAlertEl = document.getElementById('go-settings-dependency-alert');
+  const depDescEl = document.getElementById('go-settings-dependency-desc');
+  const saveBtnEl = document.getElementById('btn-go-save-settings');
+  const openEnvBtnEl = document.getElementById('btn-go-open-env-folder');
+
+  if (envFileEl) envFileEl.textContent = (depSatisfied && snap.goEnvPath) ? snap.goEnvPath : '—';
+  if (activeVerEl) {
+    activeVerEl.textContent = (depSatisfied && snap.activeVersion && snap.activeVersion.version)
+      ? `Go ${snap.activeVersion.version}`
+      : 'Inactive / Disabled';
+  }
+  if (depAlertEl) depAlertEl.classList.toggle('hidden', depSatisfied);
+  if (depDescEl && !depSatisfied) {
+    depDescEl.textContent = (snap && snap.dependencyMessage) || 'Go Settings require an active enabled Go version.';
+  }
+  if (saveBtnEl) saveBtnEl.disabled = !depSatisfied;
+  if (openEnvBtnEl) openEnvBtnEl.disabled = !(depSatisfied && snap && snap.goEnvPath);
+
+  GO_CURATED_KEYS.forEach((key) => {
+    const entry = depSatisfied ? getGoSettingEntry(key) : null;
+    const scope = (entry && entry.overrideScope) || '';
+    const isOverridden = Boolean(scope);
+    const hasSys = Boolean(entry && entry.hasSystemOverride);
+
+    const badgeEl = document.getElementById(`badge-go-${key}`);
+    if (badgeEl) {
+      if (!depSatisfied || !entry) {
+        badgeEl.className = 'go-state-badge hidden';
+      } else if (entry.changed) {
+        badgeEl.className = 'go-state-badge is-changed';
+        badgeEl.textContent = 'Custom';
+      } else {
+        badgeEl.className = 'go-state-badge';
+        badgeEl.textContent = 'Default';
+      }
+    }
+
+    const overrideEl = document.getElementById(`override-go-${key}`);
+    if (overrideEl) {
+      if (!depSatisfied || !isOverridden) {
+        overrideEl.className = 'go-override-banner hidden';
+        overrideEl.innerHTML = '';
+      } else {
+        overrideEl.className = `go-override-banner${scope === 'system' || hasSys ? ' is-system' : ''}`;
+        const safeVal = escapeHtml(entry.overrideValue || '');
+        if (scope === 'user' && hasSys) {
+          overrideEl.innerHTML = `<strong>Overridden by User Env (HKCU) + System Env (HKLM)</strong> System (HKLM) override blocks one-click HKCU migration; remove System variable first. (<code>${safeVal}</code>)`;
+        } else if (scope === 'user') {
+          overrideEl.innerHTML = `<strong>Overridden by User Env (HKCU)</strong> Windows User variable shadows <code>go env -w</code>. (<code>${safeVal}</code>)`;
+        } else if (scope === 'system') {
+          overrideEl.innerHTML = `<strong>Overridden by System Env (HKLM)</strong> Administrator-managed System variable cannot be modified with zero UAC. (<code>${safeVal}</code>)`;
+        } else {
+          overrideEl.innerHTML = `<strong>Overridden in Session</strong> Inherited from parent shell environment. (<code>${safeVal}</code>)`;
+        }
+      }
+    }
+
+    if (key === 'CGO_ENABLED') {
+      let cgoVal = '';
+      if (entry && (entry.changed || isOverridden)) {
+        cgoVal = (entry.value === '1' || entry.value === '0') ? entry.value : '';
+      }
+      setGoCgoSelection(cgoVal, !depSatisfied || isOverridden);
+    } else {
+      const inputEl = document.getElementById(`input-go-${key}`);
+      if (inputEl) {
+        inputEl.value = entry ? (entry.value || '') : '';
+        inputEl.disabled = !depSatisfied || isOverridden;
+      }
+    }
+
+    const resetBtn = document.getElementById(`btn-go-reset-${key}`);
+    if (resetBtn) resetBtn.disabled = !depSatisfied || isOverridden;
+
+    const migrateBtn = document.getElementById(`btn-go-migrate-${key}`);
+    if (migrateBtn) {
+      const canMigrate = depSatisfied && scope === 'user' && !hasSys;
+      migrateBtn.classList.toggle('hidden', !canMigrate);
+      migrateBtn.disabled = !canMigrate;
+    }
+
+    if (key === 'GOPATH' || key === 'GOMODCACHE') {
+      const openBtn = document.getElementById(`btn-go-open-${key}`);
+      if (openBtn) {
+        openBtn.disabled = !(depSatisfied && entry && String(entry.value || '').trim());
+      }
+    }
+  });
+
+  renderGoAllEnvInspector();
+}
+
+async function saveGoSettings() {
+  const snap = appState.goSettings;
+  if (!snap || !snap.dependencySatisfied) return;
+
+  const updates = {};
+  GO_CURATED_KEYS.forEach((key) => {
+    const entry = getGoSettingEntry(key);
+    if (entry && entry.overrideScope) return;
+
+    if (key === 'CGO_ENABLED') {
+      const baseCgo = entry && entry.changed ? (entry.value || '') : '';
+      const curCgo = appState.goCgoSelected || '';
+      if (curCgo !== baseCgo) {
+        updates[key] = curCgo;
+      }
+      return;
+    }
+
+    const inputEl = document.getElementById(`input-go-${key}`);
+    if (!inputEl || inputEl.disabled) return;
+    const curVal = String(inputEl.value || '').trim();
+    const baseVal = entry ? String(entry.value || '').trim() : '';
+    if (curVal !== baseVal) {
+      updates[key] = curVal;
+    }
+  });
+
+  if (Object.keys(updates).length === 0) {
+    showToast('No Go setting changes to save.');
+    return;
+  }
+
+  try {
+    const refreshed = await window.api.goSetSettings(updates);
+    appState.goSettings = refreshed || snap;
+    renderGoSettings();
+    showToast('Go settings saved via go env -w!');
+  } catch (err) {
+    showToast(`Failed to save Go settings: ${err.message}`, true);
+  }
+}
+
+async function resetGoSetting(key) {
+  const snap = appState.goSettings;
+  if (!snap || !snap.dependencySatisfied) return;
+
+  try {
+    const refreshed = await window.api.goUnsetSettings([key]);
+    appState.goSettings = refreshed || snap;
+    renderGoSettings();
+    showToast(`Reset ${key} to Go default.`);
+  } catch (err) {
+    showToast(`Failed to reset ${key}: ${err.message}`, true);
+  }
+}
+
+async function handleMigrateGoOverride(key) {
+  const snap = appState.goSettings;
+  if (!snap || !snap.dependencySatisfied) return;
+  const entry = getGoSettingEntry(key);
+  if (!entry || entry.overrideScope !== 'user' || entry.hasSystemOverride) return;
+
+  const val = String(entry.overrideValue || '').trim();
+  const confirmed = await showConfirmModal({
+    title: `Migrate ${key} to go/env?`,
+    message: `Remove Windows User (HKCU) variable "${key}" and save its value in Go's shared go/env file? Already-open terminals may need a restart to pick up the change.`,
+    items: [`${key}=${val || '(empty)'}`],
+    confirmLabel: 'Migrate to go/env'
+  });
+  if (!confirmed) return;
+
+  try {
+    const refreshed = await window.api.goMigrateUserEnvOverride({ key, value: val });
+    appState.goSettings = refreshed || snap;
+    renderGoSettings();
+    showToast(`Migrated ${key} to go/env! Restart open terminals if needed.`);
+  } catch (err) {
+    showToast(`Failed to migrate ${key}: ${err.message}`, true);
+  }
+}
+
+// ==========================================
+// GO GLOBAL TOOLS LOGIC
+// ==========================================
+
+function openGoToolsConsoleDrawer(title = 'Go Tools Command') {
+  const drawer = document.getElementById('go-tools-console-drawer');
+  if (!drawer) return;
+  const titleEl = document.getElementById('go-tools-console-title');
+  if (titleEl) titleEl.textContent = title;
+  const spinner = document.getElementById('go-tools-console-spinner');
+  if (spinner) spinner.classList.remove('hidden');
+  drawer.classList.remove('hidden');
+}
+
+function finishGoToolsConsoleDrawer() {
+  const spinner = document.getElementById('go-tools-console-spinner');
+  if (spinner) spinner.classList.add('hidden');
+}
+
+function closeGoToolsConsoleDrawer() {
+  const drawer = document.getElementById('go-tools-console-drawer');
+  if (drawer) drawer.classList.add('hidden');
+}
+
+function appendGoToolsConsoleLog(line) {
+  const output = document.getElementById('go-tools-console-output');
+  if (output) {
+    output.textContent += line + '\n';
+    output.scrollTop = output.scrollHeight;
+  }
+}
+
+function clearGoToolsConsoleLog() {
+  const output = document.getElementById('go-tools-console-output');
+  if (output) output.textContent = '';
+}
+
+function openGoToolsBinFolder() {
+  const snap = appState.goTools;
+  const dir = snap && snap.goBinDir ? String(snap.goBinDir).trim() : '';
+  if (window.api && typeof window.api.openFolder === 'function') {
+    window.api.openFolder(dir);
+  }
+}
+
+async function loadGoTools() {
+  if (!window.api || typeof window.api.goGetTools !== 'function') return;
+  try {
+    appState.goTools = await window.api.goGetTools();
+  } catch (err) {
+    appState.goTools = null;
+    showToast(`Failed to scan Go tools: ${err.message}`, true);
+  }
+  renderGoTools();
+}
+
+function renderGoTools() {
+  const snap = appState.goTools;
+  const depSatisfied = Boolean(snap && snap.dependencySatisfied);
+
+  const depAlertEl = document.getElementById('go-tools-dependency-alert');
+  const depDescEl = document.getElementById('go-tools-dependency-desc');
+  if (depAlertEl) {
+    depAlertEl.classList.toggle('hidden', !snap || depSatisfied);
+  }
+  if (depDescEl && snap && snap.dependencyMessage) {
+    depDescEl.textContent = snap.dependencyMessage;
+  }
+
+  const binDirEl = document.getElementById('go-tools-bin-dir');
+  if (binDirEl) binDirEl.textContent = (snap && snap.goBinDir) ? snap.goBinDir : '—';
+
+  const activeGoEl = document.getElementById('go-tools-active-go');
+  if (activeGoEl) {
+    activeGoEl.textContent = (depSatisfied && snap && snap.activeVersion)
+      ? `Go ${snap.activeVersion.version}`
+      : 'Inactive / Disabled';
+  }
+
+  const tools = (snap && Array.isArray(snap.tools)) ? snap.tools : [];
+  const totalCountEl = document.getElementById('go-tools-count-total');
+  const staleCountEl = document.getElementById('go-tools-count-stale');
+  const outdatedCountEl = document.getElementById('go-tools-count-outdated');
+  if (totalCountEl) totalCountEl.textContent = String((snap && typeof snap.toolsCount === 'number') ? snap.toolsCount : tools.length);
+  if (staleCountEl) staleCountEl.textContent = String((snap && typeof snap.staleCount === 'number') ? snap.staleCount : 0);
+  if (outdatedCountEl) outdatedCountEl.textContent = String((snap && typeof snap.outdatedCount === 'number') ? snap.outdatedCount : 0);
+
+  const pathBadgeEl = document.getElementById('go-tools-bin-path-badge');
+  const togglePathBtn = document.getElementById('btn-go-tools-toggle-path');
+  const inPath = Boolean(snap && snap.isBinInPath);
+  if (pathBadgeEl) {
+    pathBadgeEl.textContent = snap ? (inPath ? 'In User PATH' : 'Not in PATH') : 'Checking...';
+    pathBadgeEl.className = snap ? (inPath ? 'badge-pill in-path' : 'badge-pill not-in-path') : 'badge-pill';
+  }
+  if (togglePathBtn) {
+    togglePathBtn.textContent = inPath ? 'Remove from PATH' : 'Add Bin to PATH';
+    togglePathBtn.disabled = !(snap && snap.goBinDir);
+  }
+
+  const openBinBtn = document.getElementById('btn-go-tools-open-bin');
+  if (openBinBtn) openBinBtn.disabled = !(snap && snap.goBinDir);
+
+  const checkBtn = document.getElementById('btn-go-tools-check-updates');
+  if (checkBtn) checkBtn.disabled = !depSatisfied;
+
+  const pkgInput = document.getElementById('input-go-tool-pkg');
+  const installBtn = document.getElementById('btn-go-tool-install');
+  if (pkgInput) pkgInput.disabled = !depSatisfied;
+  if (installBtn) installBtn.disabled = !depSatisfied;
+  if (typeof document !== 'undefined') {
+    document.querySelectorAll('.go-tool-chip').forEach((chip) => {
+      chip.disabled = !depSatisfied;
+    });
+  }
+
+  const updatableCount = tools.filter((t) => t.canUpdate).length;
+  const staleRebuildCount = tools.filter((t) => t.isStaleToolchain && t.canRebuild).length;
+  const btnRebuildStale = document.getElementById('btn-go-tools-rebuild-stale');
+  const btnUpdateAll = document.getElementById('btn-go-tools-update-all');
+  if (btnRebuildStale) {
+    btnRebuildStale.textContent = `Rebuild All Stale (${staleRebuildCount})`;
+    btnRebuildStale.disabled = !depSatisfied || staleRebuildCount === 0;
+  }
+  if (btnUpdateAll) {
+    btnUpdateAll.disabled = !depSatisfied || updatableCount === 0;
+  }
+
+  const listEl = document.getElementById('go-tools-list');
+  const emptyEl = document.getElementById('go-tools-empty');
+  if (!listEl) return;
+  listEl.innerHTML = '';
+
+  const searchInput = document.getElementById('go-tools-search');
+  const filter = (searchInput && searchInput.value ? searchInput.value : '').toLowerCase().trim();
+  const visible = tools.filter((t) => {
+    if (!filter) return true;
+    return [t.binaryName, t.name, t.packagePath, t.modulePath, t.version, t.goVersion]
+      .some((f) => String(f || '').toLowerCase().includes(filter));
+  });
+
+  if (emptyEl) {
+    emptyEl.classList.toggle('hidden', visible.length > 0);
+  }
+
+  visible.forEach((tool) => {
+    const row = document.createElement('div');
+    row.className = 'go-tool-row';
+
+    const badges = [];
+    if (tool.version) {
+      badges.push(`<span class="go-tool-badge-ver">${escapeHtml(tool.version)}</span>`);
+    }
+    if (tool.goVersion) {
+      badges.push(`<span class="go-tool-badge-go">Built w/ ${escapeHtml(tool.goVersion)}</span>`);
+    }
+    if (tool.isStaleToolchain) {
+      badges.push(`<span class="go-tool-badge-stale">Stale</span>`);
+    }
+    if (tool.isOutdated && tool.latestVersion) {
+      badges.push(`<span class="go-tool-badge-outdated">Update: ${escapeHtml(tool.latestVersion)}</span>`);
+    }
+    if (!tool.isGoBinary) {
+      badges.push(`<span class="go-tool-badge-nongo">Non-Go Binary</span>`);
+    } else if (tool.isLocalBuild) {
+      badges.push(`<span class="go-tool-badge-local">Local Build</span>`);
+    }
+    if (tool.updateCheckError) {
+      badges.push(`<span class="go-tool-badge-err" title="${escapeHtml(tool.updateCheckError)}">Check Error</span>`);
+    }
+
+    const metaParts = [];
+    if (tool.packagePath) metaParts.push(escapeHtml(tool.packagePath));
+    else if (tool.path) metaParts.push(escapeHtml(tool.path));
+    if (tool.sizeBytes > 0) {
+      const mb = (tool.sizeBytes / (1024 * 1024)).toFixed(1);
+      metaParts.push(`${mb} MB`);
+    }
+    if (tool.modTime) metaParts.push(escapeHtml(tool.modTime));
+
+    row.innerHTML = `
+      <div class="go-tool-row-main">
+        <div class="go-tool-row-top">
+          <span class="go-tool-row-title">${escapeHtml(tool.binaryName || tool.name)}</span>
+          ${badges.join('')}
+        </div>
+        <div class="go-tool-row-meta">${metaParts.join(' | ')}</div>
+      </div>
+      <div class="go-tool-row-actions">
+        ${tool.canRebuild ? '<button class="btn btn-xs btn-secondary btn-go-tool-rebuild" type="button">Rebuild</button>' : ''}
+        ${tool.canUpdate ? '<button class="btn btn-xs btn-primary btn-go-tool-update" type="button">Update</button>' : ''}
+        <button class="btn btn-xs btn-danger btn-go-tool-remove" type="button">Remove</button>
+      </div>
+    `;
+
+    const rebuildBtn = row.querySelector('.btn-go-tool-rebuild');
+    if (rebuildBtn) {
+      rebuildBtn.disabled = !depSatisfied;
+      rebuildBtn.addEventListener('click', async () => {
+        await handleGoRebuildTools([tool.binaryName || tool.name], false);
+      });
+    }
+
+    const updateBtn = row.querySelector('.btn-go-tool-update');
+    if (updateBtn) {
+      updateBtn.disabled = !depSatisfied;
+      updateBtn.addEventListener('click', async () => {
+        await handleGoUpdateTools([tool.binaryName || tool.name]);
+      });
+    }
+
+    const removeBtn = row.querySelector('.btn-go-tool-remove');
+    if (removeBtn) {
+      removeBtn.addEventListener('click', async () => {
+        await handleGoRemoveTool(tool.binaryName || tool.name);
+      });
+    }
+
+    listEl.appendChild(row);
+  });
+}
+
+async function handleGoToggleBinPath() {
+  const snap = appState.goTools;
+  if (!snap || !snap.goBinDir) return;
+  try {
+    const enable = !Boolean(snap.isBinInPath);
+    const updatedInPath = await window.api.goToggleBinPath({ enable });
+    snap.isBinInPath = Boolean(updatedInPath);
+    renderGoTools();
+    showToast(updatedInPath ? 'Added Go bin directory to User PATH!' : 'Removed Go bin directory from User PATH.');
+  } catch (err) {
+    showToast(`Failed updating Go bin User PATH: ${err.message}`, true);
+  }
+}
+
+async function handleGoToolsCheckUpdates() {
+  const snap = appState.goTools;
+  if (!snap || !snap.dependencySatisfied) {
+    showToast('Checking updates requires an active enabled Go version.', true);
+    return;
+  }
+  const btn = document.getElementById('btn-go-tools-check-updates');
+  if (btn) btn.disabled = true;
+  try {
+    showToast('Checking remote Go tool versions...');
+    appState.goTools = await window.api.goCheckToolUpdates();
+    renderGoTools();
+    const outdated = appState.goTools ? appState.goTools.outdatedCount : 0;
+    showToast(outdated > 0 ? `${outdated} Go tool update(s) available.` : 'All updatable Go tools are up to date.');
+  } catch (err) {
+    showToast(`Failed checking Go tool updates: ${err.message}`, true);
+  } finally {
+    if (btn) btn.disabled = !(appState.goTools && appState.goTools.dependencySatisfied);
+  }
+}
+
+async function handleGoInstallTool(rawTarget) {
+  const snap = appState.goTools;
+  if (snap && !snap.dependencySatisfied) {
+    showToast('Installing Go tools requires an active enabled Go version.', true);
+    return;
+  }
+  const input = document.getElementById('input-go-tool-pkg');
+  const target = String(rawTarget !== undefined ? rawTarget : (input ? input.value : '')).trim();
+  if (!target) {
+    showToast('Please enter a Go package path (e.g. golang.org/x/tools/gopls@latest)', true);
+    return;
+  }
+
+  clearGoToolsConsoleLog();
+  openGoToolsConsoleDrawer(`Installing Go tool: ${target}`);
+  try {
+    const res = await window.api.goInstallTool({ target });
+    if (res && res.snapshot) {
+      appState.goTools = res.snapshot;
+    } else {
+      await loadGoTools();
+    }
+    renderGoTools();
+    if (res && res.success) {
+      if (input) input.value = '';
+      showToast(`Installed ${target}!`);
+    } else {
+      showToast(`Install failed: ${res && res.error ? res.error : 'Unknown error'}`, true);
+    }
+  } catch (err) {
+    appendGoToolsConsoleLog(`[ERROR] ${err.message}`);
+    showToast(`Install error: ${err.message}`, true);
+  } finally {
+    finishGoToolsConsoleDrawer();
+  }
+}
+
+async function handleGoUpdateTools(names = []) {
+  const snap = appState.goTools;
+  if (snap && !snap.dependencySatisfied) {
+    showToast('Updating Go tools requires an active enabled Go version.', true);
+    return;
+  }
+  const list = Array.isArray(names) ? names.filter(Boolean) : [];
+  const label = list.length > 0 ? `Updating ${list.join(', ')}` : 'Updating All Global Go Tools (@latest)';
+
+  clearGoToolsConsoleLog();
+  openGoToolsConsoleDrawer(label);
+  try {
+    const res = await window.api.goUpdateTools({ names: list });
+    if (res && res.snapshot) {
+      appState.goTools = res.snapshot;
+    } else {
+      await loadGoTools();
+    }
+    renderGoTools();
+    if (res && res.success) {
+      const okCount = (res.succeeded || []).length;
+      const skipCount = (res.skipped || []).length;
+      showToast(skipCount > 0 ? `Updated ${okCount} tool(s) (${skipCount} local/non-Go skipped).` : `Updated ${okCount} Go tool(s)!`);
+    } else {
+      const failSummary = res && Array.isArray(res.failed) && res.failed.length > 0
+        ? res.failed.map((f) => `${f.name}: ${f.error}`).join('; ')
+        : (res && res.error) || 'Update failed';
+      showToast(`Update completed with errors: ${failSummary}`, true);
+    }
+  } catch (err) {
+    appendGoToolsConsoleLog(`[ERROR] ${err.message}`);
+    showToast(`Update error: ${err.message}`, true);
+  } finally {
+    finishGoToolsConsoleDrawer();
+  }
+}
+
+async function handleGoRebuildTools(names = [], staleOnly = true) {
+  const snap = appState.goTools;
+  if (snap && !snap.dependencySatisfied) {
+    showToast('Rebuilding Go tools requires an active enabled Go version.', true);
+    return;
+  }
+  const list = Array.isArray(names) ? names.filter(Boolean) : [];
+  const label = list.length > 0
+    ? `Pinned Rebuild: ${list.join(', ')}`
+    : (staleOnly ? 'Rebuilding All Stale Go Tools (Pinned)' : 'Rebuilding All Go Tools (Pinned)');
+
+  clearGoToolsConsoleLog();
+  openGoToolsConsoleDrawer(label);
+  try {
+    const res = await window.api.goRebuildTools({ names: list, staleOnly: Boolean(staleOnly) });
+    if (res && res.snapshot) {
+      appState.goTools = res.snapshot;
+    } else {
+      await loadGoTools();
+    }
+    renderGoTools();
+    if (res && res.success) {
+      const okCount = (res.succeeded || []).length;
+      const skipCount = (res.skipped || []).length;
+      showToast(skipCount > 0 ? `Rebuilt ${okCount} tool(s) (${skipCount} skipped).` : `Rebuilt ${okCount} Go tool(s) with active toolchain!`);
+    } else {
+      const failSummary = res && Array.isArray(res.failed) && res.failed.length > 0
+        ? res.failed.map((f) => `${f.name}: ${f.error}`).join('; ')
+        : (res && res.error) || 'Rebuild failed';
+      showToast(`Rebuild completed with errors: ${failSummary}`, true);
+    }
+  } catch (err) {
+    appendGoToolsConsoleLog(`[ERROR] ${err.message}`);
+    showToast(`Rebuild error: ${err.message}`, true);
+  } finally {
+    finishGoToolsConsoleDrawer();
+  }
+}
+
+async function handleGoRemoveTool(binaryName) {
+  const target = String(binaryName || '').trim();
+  if (!target) return;
+
+  const confirmed = await showConfirmModal({
+    title: 'Remove Global Go Tool?',
+    message: 'Delete this compiled binary from your Go bin directory? This works offline even when Go is disabled.',
+    items: [target],
+    confirmLabel: 'Remove Binary'
+  });
+  if (!confirmed) return;
+
+  try {
+    const res = await window.api.goRemoveTool({ name: target });
+    if (res && res.snapshot) {
+      appState.goTools = res.snapshot;
+    } else {
+      await loadGoTools();
+    }
+    renderGoTools();
+    showToast(`Removed ${target}!`);
+  } catch (err) {
+    showToast(`Failed to remove ${target}: ${err.message}`, true);
+  }
+}
+
 function renderCliCheatSheet(engineId = getActiveEngineId()) {
   const sheetEl = document.getElementById('cli-cheat-sheet');
   if (!sheetEl) return;
@@ -2323,7 +3185,9 @@ function renderCliCheatSheet(engineId = getActiveEngineId()) {
         { cmd: 'yawps go update', desc: 'Check or install latest Go patch updates' },
         { cmd: 'yawps go enable', desc: 'Restore Go workstation PATH, junction & GOROOT' },
         { cmd: 'yawps go disable', desc: 'Disable Go on workstation without deleting versions' },
-        { cmd: 'yawps go path fix', desc: 'Wire Go junction, GOROOT, and User PATH' }
+        { cmd: 'yawps go config', desc: 'Inspect or update go env settings (GOPROXY, GOTOOLCHAIN, HKCU migration)' },
+        { cmd: 'yawps go tools', desc: 'Inspect, install, update, or rebuild global Go CLI tools' },
+        { cmd: 'yawps go env fix', desc: 'Wire Go junction, GOROOT, and User PATH' }
       ]
     : [
         { cmd: 'yawps status', desc: 'Show status across all engines & tools' },
@@ -3041,6 +3905,8 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     appState,
     initDomRefs,
+    setupEventListeners,
+    setupProgressListeners,
     svgIcon,
     escapeHtml,
     buildPackagistUrl,
@@ -3081,6 +3947,28 @@ if (typeof module !== 'undefined' && module.exports) {
     renderExtensionsList,
     loadDirectives,
     saveDirectives,
+    loadGoSettings,
+    renderGoSettings,
+    renderGoAllEnvInspector,
+    saveGoSettings,
+    resetGoSetting,
+    handleMigrateGoOverride,
+    setGoCgoSelection,
+    openGoEnvFolder,
+    loadGoTools,
+    renderGoTools,
+    openGoToolsBinFolder,
+    handleGoToggleBinPath,
+    handleGoToolsCheckUpdates,
+    handleGoInstallTool,
+    handleGoUpdateTools,
+    handleGoRebuildTools,
+    handleGoRemoveTool,
+    openGoToolsConsoleDrawer,
+    finishGoToolsConsoleDrawer,
+    closeGoToolsConsoleDrawer,
+    appendGoToolsConsoleLog,
+    clearGoToolsConsoleLog,
     renderCliCheatSheet,
     renderEnvironmentTab,
     loadComposerTab,

@@ -2,10 +2,12 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"testing"
 
@@ -301,3 +303,361 @@ func TestCLIGoCommandsAndStatus(t *testing.T) {
 		}
 	}
 }
+
+func TestCLIGoConfigSubcommands(t *testing.T) {
+	runner, out, errBuf, reg, _ := newTestCLI(t)
+	goEng := runner.Go.(*golang.Engine)
+	paths := reg.Paths()
+
+	// When Go is inactive, yawps go config fails clearly with exit 1
+	errBuf.Reset()
+	if _, code := runner.Run([]string{"go", "config"}); code != 1 {
+		t.Fatalf("expected exit 1 when Go is inactive, got %d", code)
+	}
+
+	binDir := filepath.Join(paths.EngineVersionsDir("go"), "go-1.24.2-amd64", "bin")
+	_ = os.MkdirAll(binDir, 0755)
+	_ = os.WriteFile(filepath.Join(binDir, "go.exe"), []byte("exe"), 0755)
+	if _, err := goEng.Switch("1.24.2"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Wire HKCU + HKLM overrides via env manager store?Wait: newTestCLI uses MemoryEnvStore attached to reg/goEng
+	// Add HKCU override on GOPROXY and HKLM override on GOMODCACHE via go.env hooks + env manager
+	envState := map[string]string{
+		"GOENV":       filepath.Join(paths.BaseDir, "go-env"),
+		"GOROOT":      goEng.CurrentLink(),
+		"GOPATH":      `C:\Users\dev\go`,
+		"GOBIN":       "",
+		"GOMODCACHE":  `C:\Users\dev\go\pkg\mod`,
+		"GOPROXY":     "https://user-override.example,direct",
+		"GOPRIVATE":   "",
+		"CGO_ENABLED": "1",
+		"GOTOOLCHAIN": "auto",
+		"GOCACHE":     `C:\Users\dev\AppData\Local\go-build`,
+	}
+	processEnv := map[string]string{
+		"GOPROXY": "https://user-override.example,direct",
+	}
+
+	goEng.SetSettingsHooksForTesting(
+		func(exePath string, envOverrides map[string]string, unsetKeys []string, args ...string) ([]byte, []byte, error) {
+			if len(args) >= 2 && args[0] == "env" && args[1] == "-json" {
+				if len(args) == 3 && args[2] == "-changed" {
+					return []byte(`{"GOTOOLCHAIN":"auto"}`), nil, nil
+				}
+				var b strings.Builder
+				b.WriteString("{")
+				first := true
+				for k, v := range envState {
+					if !first {
+						b.WriteString(",")
+					}
+					first = false
+					esc := strings.ReplaceAll(v, `\`, `\\`)
+					b.WriteString(`"` + k + `":"` + esc + `"`)
+				}
+				b.WriteString("}")
+				return []byte(b.String()), nil, nil
+			}
+			if len(args) >= 2 && args[0] == "env" && args[1] == "-w" {
+				for _, kv := range args[2:] {
+					k, v, ok := strings.Cut(kv, "=")
+					if ok {
+						envState[k] = v
+					}
+				}
+				return nil, nil, nil
+			}
+			if len(args) >= 2 && args[0] == "env" && args[1] == "-u" {
+				for _, k := range args[2:] {
+					envState[k] = ""
+				}
+				return nil, nil, nil
+			}
+			return nil, nil, nil
+		},
+		func(key string) (string, bool) {
+			v, ok := processEnv[key]
+			return v, ok
+		},
+		func(key string) error {
+			delete(processEnv, key)
+			return nil
+		},
+	)
+
+	// Set HKCU GOPROXY & HKLM GOMODCACHE through env manager store
+	store := reg.Env().Store.(*platform.MemoryEnvStore)
+	store.Vars["GOPROXY"] = "https://user-override.example,direct"
+	store.SystemVars["GOMODCACHE"] = `D:\SysCache`
+
+	// yawps go config list (curated) & list --all
+	out.Reset()
+	if _, code := runner.Run([]string{"go", "config"}); code != 0 {
+		t.Fatalf("go config failed: %s", errBuf.String())
+	}
+	if !strings.Contains(out.String(), "GOTOOLCHAIN") || strings.Contains(out.String(), "GOCACHE") || !strings.Contains(out.String(), "User Env (HKCU)") {
+		t.Fatalf("unexpected curated go config output:\n%s", out.String())
+	}
+
+	out.Reset()
+	if _, code := runner.Run([]string{"go", "config", "list", "--all"}); code != 0 || !strings.Contains(out.String(), "GOCACHE") {
+		t.Fatalf("expected GOCACHE in --all output, code=%d out:\n%s", code, out.String())
+	}
+
+	// get
+	out.Reset()
+	if _, code := runner.Run([]string{"go", "config", "get", "GOPROXY"}); code != 0 || !strings.Contains(out.String(), "https://user-override.example,direct") {
+		t.Fatalf("go config get GOPROXY failed: code=%d out=%q", code, out.String())
+	}
+	if _, code := runner.Run([]string{"go", "config", "get", "NO_SUCH_KEY"}); code != 1 {
+		t.Fatalf("expected exit 1 on unknown key, got %d", code)
+	}
+
+	// set (two-arg & KEY=VAL) + unset
+	if _, code := runner.Run([]string{"go", "config", "set", "GOTOOLCHAIN", "local"}); code != 0 {
+		t.Fatalf("go config set GOTOOLCHAIN failed: %s", errBuf.String())
+	}
+	if envState["GOTOOLCHAIN"] != "local" {
+		t.Fatalf("expected GOTOOLCHAIN=local, got %q", envState["GOTOOLCHAIN"])
+	}
+	if _, code := runner.Run([]string{"go", "config", "set", "GOPRIVATE=github.com/acme/*"}); code != 0 || envState["GOPRIVATE"] != "github.com/acme/*" {
+		t.Fatalf("go config set KEY=VAL failed: %s", errBuf.String())
+	}
+	if _, code := runner.Run([]string{"go", "config", "unset", "GOPRIVATE"}); code != 0 || envState["GOPRIVATE"] != "" {
+		t.Fatalf("go config unset failed: %s", errBuf.String())
+	}
+
+	// Protected keys exit 1
+	for _, bad := range [][]string{
+		{"go", "config", "set", "GOROOT", `C:\other`},
+		{"go", "config", "unset", "GOENV"},
+		{"go", "config", "set", "GOPROXY", "direct"}, // blocked by HKCU override
+		{"go", "config", "migrate-override", "GOMODCACHE", "-y"}, // HKLM only -> error
+		{"go", "config", "bogus"},
+	} {
+		errBuf.Reset()
+		if _, code := runner.Run(bad); code != 1 {
+			t.Fatalf("expected exit 1 for %v, got %d", bad, code)
+		}
+	}
+
+	// Interactive TTY decline cancels without removing HKCU GOPROXY
+	runner.IsTTY = func() bool { return true }
+	runner.Stdin = strings.NewReader("n\n")
+	out.Reset()
+	if _, code := runner.Run([]string{"go", "config", "migrate-override", "GOPROXY"}); code != 0 {
+		t.Fatalf("expected decline to exit 0, got %d (%s)", code, errBuf.String())
+	}
+	if _, ok, _ := reg.Env().GetUserEnvVar("GOPROXY"); !ok {
+		t.Fatal("expected GOPROXY still in HKCU after decline")
+	}
+
+	// Non-interactive -y migrates HKCU GOPROXY -> go/env
+	out.Reset()
+	if _, code := runner.Run([]string{"go", "config", "migrate-override", "GOPROXY", "-y"}); code != 0 {
+		t.Fatalf("go config migrate-override -y failed: %s", errBuf.String())
+	}
+	if _, ok, _ := reg.Env().GetUserEnvVar("GOPROXY"); ok {
+		t.Fatal("expected HKCU GOPROXY deleted after migrate-override -y")
+	}
+	if !strings.Contains(out.String(), "Migrated GOPROXY") {
+		t.Fatalf("expected migration confirmation in output:\n%s", out.String())
+	}
+}
+
+func TestCLIGoToolsSubcommands(t *testing.T) {
+	runner, out, errBuf, reg, _ := newTestCLI(t)
+	goEng := runner.Go.(*golang.Engine)
+	paths := reg.Paths()
+	store := reg.Env().Store.(*platform.MemoryEnvStore)
+
+	// Help output mentions go tools
+	out.Reset()
+	if _, code := runner.Run([]string{"--help"}); code != 0 || !strings.Contains(out.String(), "go tools") {
+		t.Fatalf("expected 'go tools' in --help, code=%d", code)
+	}
+
+	// Setup fallback GOBIN directory for degraded inspection when Go is inactive/disabled
+	fallbackBin := filepath.Join(paths.BaseDir, "gobin")
+	if err := os.MkdirAll(fallbackBin, 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"dlv.exe", "air.exe", "local.exe", "external.exe"} {
+		if err := os.WriteFile(filepath.Join(fallbackBin, n), []byte("mz"), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store.Vars["GOBIN"] = fallbackBin
+
+	failUpdateForAir := false
+	var streamCalls [][]string
+
+	goEng.SetSettingsHooksForTesting(
+		func(exePath string, envOverrides map[string]string, unsetKeys []string, args ...string) ([]byte, []byte, error) {
+			if len(args) >= 2 && args[0] == "env" && args[1] == "-json" {
+				return []byte(`{"GOBIN":"` + strings.ReplaceAll(fallbackBin, `\`, `\\`) + `"}`), nil, nil
+			}
+			if len(args) == 4 && args[0] == "list" && args[1] == "-m" {
+				mod := strings.TrimSuffix(args[3], "@latest")
+				switch mod {
+				case "github.com/go-delve/delve":
+					return []byte(`{"Path":"github.com/go-delve/delve","Version":"v1.24.2"}`), nil, nil
+				case "github.com/air-verse/air":
+					return []byte(`{"Path":"github.com/air-verse/air","Version":"v1.61.0"}`), nil, nil
+				}
+			}
+			return nil, nil, nil
+		},
+		func(string) (string, bool) { return "", false },
+		nil,
+	)
+
+	goEng.SetToolsHooksForTesting(
+		func(p string) (*debug.BuildInfo, error) {
+			switch filepath.Base(p) {
+			case "dlv.exe":
+				return &debug.BuildInfo{Path: "github.com/go-delve/delve/cmd/dlv", GoVersion: "go1.23.6", Main: debug.Module{Path: "github.com/go-delve/delve", Version: "v1.23.1"}}, nil
+			case "air.exe":
+				return &debug.BuildInfo{Path: "github.com/air-verse/air", GoVersion: "go1.24.2", Main: debug.Module{Path: "github.com/air-verse/air", Version: "v1.61.0"}}, nil
+			case "local.exe":
+				return &debug.BuildInfo{Path: "command-line-arguments", GoVersion: "go1.24.2", Main: debug.Module{Path: "command-line-arguments", Version: "(devel)"}}, nil
+			default:
+				return nil, errors.New("not a Go exe")
+			}
+		},
+		func(exePath, workDir string, envOverrides map[string]string, unsetKeys []string, onLine func(string), args ...string) (string, error) {
+			streamCalls = append(streamCalls, append([]string(nil), args...))
+			target := args[len(args)-1]
+			if failUpdateForAir && strings.Contains(target, "air") {
+				return "sharing violation", errors.New("being used by another process")
+			}
+			if onLine != nil {
+				onLine("building " + target)
+			}
+			return "building " + target + "\n", nil
+		},
+		func() string { return "" },
+		func() (string, error) { return paths.BaseDir, nil },
+	)
+
+	// 1. Degraded offline inspection succeeds when Go is inactive; check exits 1
+	out.Reset()
+	if _, code := runner.Run([]string{"go", "tools", "list"}); code != 0 || !strings.Contains(out.String(), "dlv.exe") || !strings.Contains(out.String(), "offline inspection") {
+		t.Fatalf("degraded go tools list failed: code=%d out=%q err=%q", code, out.String(), errBuf.String())
+	}
+	errBuf.Reset()
+	if _, code := runner.Run([]string{"go", "tools", "check"}); code != 1 {
+		t.Fatalf("expected go tools check to exit 1 when Go inactive, got %d", code)
+	}
+
+	// Offline path toggle works when Go inactive
+	out.Reset()
+	if _, code := runner.Run([]string{"go", "tools", "path", "add"}); code != 0 {
+		t.Fatalf("go tools path add failed: %s", errBuf.String())
+	}
+	if !reg.Env().IsDirectoryInUserPath(fallbackBin) {
+		t.Fatal("expected fallbackBin added to User PATH")
+	}
+	out.Reset()
+	if _, code := runner.Run([]string{"go", "tools", "path", "status"}); code != 0 || !strings.Contains(out.String(), "In User PATH:     Yes") {
+		t.Fatalf("go tools path status failed: code=%d out=%q", code, out.String())
+	}
+
+	// Activate Go 1.24.2
+	goVerBin := filepath.Join(paths.EngineVersionsDir("go"), "go-1.24.2-amd64", "bin")
+	_ = os.MkdirAll(goVerBin, 0755)
+	_ = os.WriteFile(filepath.Join(goVerBin, "go.exe"), []byte("exe"), 0755)
+	if _, err := goEng.Switch("1.24.2"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Active list shows [stale], [local], [non-go]
+	out.Reset()
+	if _, code := runner.Run([]string{"go", "tools"}); code != 0 {
+		t.Fatalf("go tools failed: %s", errBuf.String())
+	}
+	if !strings.Contains(out.String(), "[stale]") || !strings.Contains(out.String(), "[local]") || !strings.Contains(out.String(), "[non-go]") {
+		t.Fatalf("expected [stale]/[local]/[non-go] tags in output:\n%s", out.String())
+	}
+
+	// check shows outdated dlv -> v1.24.2 and up-to-date air
+	out.Reset()
+	if _, code := runner.Run([]string{"go", "tools", "check"}); code != 0 {
+		t.Fatalf("go tools check failed: %s", errBuf.String())
+	}
+	if !strings.Contains(out.String(), "[outdated -> v1.24.2]") || !strings.Contains(out.String(), "[up-to-date]") {
+		t.Fatalf("unexpected go tools check output:\n%s", out.String())
+	}
+
+	// install
+	streamCalls = nil
+	out.Reset()
+	if _, code := runner.Run([]string{"go", "tools", "install", "mvdan.cc/gofumpt"}); code != 0 {
+		t.Fatalf("go tools install failed: %s", errBuf.String())
+	}
+	if len(streamCalls) != 1 || streamCalls[0][1] != "mvdan.cc/gofumpt@latest" || !strings.Contains(out.String(), "building mvdan.cc/gofumpt@latest") {
+		t.Fatalf("unexpected install streamCalls=%v out=%q", streamCalls, out.String())
+	}
+
+	// rebuild --stale runs pinned @v1.23.1 for dlv only
+	streamCalls = nil
+	out.Reset()
+	if _, code := runner.Run([]string{"go", "tools", "rebuild", "--stale"}); code != 0 {
+		t.Fatalf("go tools rebuild --stale failed: %s", errBuf.String())
+	}
+	if len(streamCalls) != 1 || streamCalls[0][1] != "github.com/go-delve/delve/cmd/dlv@v1.23.1" {
+		t.Fatalf("expected single pinned rebuild for dlv@v1.23.1, got %v", streamCalls)
+	}
+
+	// update --all continues on failure and exits 1
+	streamCalls = nil
+	failUpdateForAir = true
+	out.Reset()
+	errBuf.Reset()
+	if _, code := runner.Run([]string{"go", "tools", "update", "--all"}); code != 1 {
+		t.Fatalf("expected exit 1 on partial batch failure, got %d", code)
+	}
+	if !strings.Contains(out.String(), "Succeeded: 1") || !strings.Contains(errBuf.String(), "locked by a running process") {
+		t.Fatalf("expected batch summary + lock hint; out=%q err=%q", out.String(), errBuf.String())
+	}
+
+	// Disable Go and confirm offline remove (TTY decline cancels, -y deletes, traversal exits 1)
+	if err := goEng.Disable(); err != nil {
+		t.Fatal(err)
+	}
+	runner.IsTTY = func() bool { return true }
+	runner.Stdin = strings.NewReader("n\n")
+	if _, code := runner.Run([]string{"go", "tools", "remove", "external.exe"}); code != 0 {
+		t.Fatalf("expected cancelled remove exit 0, got %d", code)
+	}
+	if _, err := os.Stat(filepath.Join(fallbackBin, "external.exe")); err != nil {
+		t.Fatal("expected external.exe preserved after decline")
+	}
+
+	out.Reset()
+	if _, code := runner.Run([]string{"go", "tools", "rm", "external.exe", "-y"}); code != 0 {
+		t.Fatalf("offline go tools rm -y failed: %s", errBuf.String())
+	}
+	if _, err := os.Stat(filepath.Join(fallbackBin, "external.exe")); !os.IsNotExist(err) {
+		t.Fatal("expected external.exe deleted by go tools rm -y")
+	}
+
+	for _, bad := range [][]string{
+		{"go", "tools", "bogus"},
+		{"go", "tools", "install"},
+		{"go", "tools", "update"},
+		{"go", "tools", "update", "--all", "dlv"},
+		{"go", "tools", "rebuild"},
+		{"go", "tools", "remove", "../evil.exe", "-y"},
+		{"go", "tools", "path", "bogus"},
+	} {
+		errBuf.Reset()
+		if _, code := runner.Run(bad); code != 1 {
+			t.Fatalf("expected exit 1 for %v, got %d", bad, code)
+		}
+	}
+}
+
+

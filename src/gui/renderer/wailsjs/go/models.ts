@@ -121,6 +121,241 @@ export namespace composer {
 	}
 }
 
+export namespace golang {
+
+	export class GoEnvEntry {
+	    key: string;
+	    value: string;
+	    changed: boolean;
+	    readOnly: boolean;
+	    protectedReason?: string;
+	    overrideScope?: string;
+	    overrideValue?: string;
+	    hasUserOverride: boolean;
+	    hasSystemOverride: boolean;
+	    description?: string;
+	    presets?: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new GoEnvEntry(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.value = source["value"];
+	        this.changed = source["changed"];
+	        this.readOnly = source["readOnly"];
+	        this.protectedReason = source["protectedReason"];
+	        this.overrideScope = source["overrideScope"];
+	        this.overrideValue = source["overrideValue"];
+	        this.hasUserOverride = source["hasUserOverride"];
+	        this.hasSystemOverride = source["hasSystemOverride"];
+	        this.description = source["description"];
+	        this.presets = source["presets"];
+	    }
+	}
+
+	export class GoSettingsSnapshot {
+	    dependencySatisfied: boolean;
+	    dependencyMessage?: string;
+	    engineEnabled: boolean;
+	    activeVersion?: runtime.VersionInfo;
+	    goEnvPath: string;
+	    curated: GoEnvEntry[];
+	    entries: GoEnvEntry[];
+
+	    static createFrom(source: any = {}) {
+	        return new GoSettingsSnapshot(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.dependencySatisfied = source["dependencySatisfied"];
+	        this.dependencyMessage = source["dependencyMessage"];
+	        this.engineEnabled = source["engineEnabled"];
+	        this.activeVersion = this.convertValues(source["activeVersion"], runtime.VersionInfo);
+	        this.goEnvPath = source["goEnvPath"];
+	        this.curated = this.convertValues(source["curated"], GoEnvEntry);
+	        this.entries = this.convertValues(source["entries"], GoEnvEntry);
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+	export class GoToolInfo {
+	    name: string;
+	    binaryName: string;
+	    path: string;
+	    packagePath: string;
+	    modulePath: string;
+	    version: string;
+	    goVersion: string;
+	    latestVersion?: string;
+	    isOutdated: boolean;
+	    updateCheckError?: string;
+	    isGoBinary: boolean;
+	    isLocalBuild: boolean;
+	    isStaleToolchain: boolean;
+	    canUpdate: boolean;
+	    canRebuild: boolean;
+	    sizeBytes: number;
+	    modTime: string;
+
+	    static createFrom(source: any = {}) {
+	        return new GoToolInfo(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.binaryName = source["binaryName"];
+	        this.path = source["path"];
+	        this.packagePath = source["packagePath"];
+	        this.modulePath = source["modulePath"];
+	        this.version = source["version"];
+	        this.goVersion = source["goVersion"];
+	        this.latestVersion = source["latestVersion"];
+	        this.isOutdated = source["isOutdated"];
+	        this.updateCheckError = source["updateCheckError"];
+	        this.isGoBinary = source["isGoBinary"];
+	        this.isLocalBuild = source["isLocalBuild"];
+	        this.isStaleToolchain = source["isStaleToolchain"];
+	        this.canUpdate = source["canUpdate"];
+	        this.canRebuild = source["canRebuild"];
+	        this.sizeBytes = source["sizeBytes"];
+	        this.modTime = source["modTime"];
+	    }
+	}
+
+	export class GoToolsSnapshot {
+	    dependencySatisfied: boolean;
+	    dependencyMessage?: string;
+	    engineEnabled: boolean;
+	    activeVersion?: runtime.VersionInfo;
+	    goBinDir: string;
+	    isBinInPath: boolean;
+	    toolsCount: number;
+	    staleCount: number;
+	    outdatedCount: number;
+	    checkedAt?: string;
+	    tools: GoToolInfo[];
+
+	    static createFrom(source: any = {}) {
+	        return new GoToolsSnapshot(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.dependencySatisfied = source["dependencySatisfied"];
+	        this.dependencyMessage = source["dependencyMessage"];
+	        this.engineEnabled = source["engineEnabled"];
+	        this.activeVersion = this.convertValues(source["activeVersion"], runtime.VersionInfo);
+	        this.goBinDir = source["goBinDir"];
+	        this.isBinInPath = source["isBinInPath"];
+	        this.toolsCount = source["toolsCount"];
+	        this.staleCount = source["staleCount"];
+	        this.outdatedCount = source["outdatedCount"];
+	        this.checkedAt = source["checkedAt"];
+	        this.tools = this.convertValues(source["tools"], GoToolInfo);
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+	export class GoToolOpFailure {
+	    name: string;
+	    error: string;
+
+	    static createFrom(source: any = {}) {
+	        return new GoToolOpFailure(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.error = source["error"];
+	    }
+	}
+
+	export class GoToolsOperationResult {
+	    success: boolean;
+	    action: string;
+	    output: string;
+	    error?: string;
+	    succeeded: string[];
+	    failed: GoToolOpFailure[];
+	    skipped: string[];
+	    snapshot?: GoToolsSnapshot;
+
+	    static createFrom(source: any = {}) {
+	        return new GoToolsOperationResult(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.success = source["success"];
+	        this.action = source["action"];
+	        this.output = source["output"];
+	        this.error = source["error"];
+	        this.succeeded = source["succeeded"];
+	        this.failed = this.convertValues(source["failed"], GoToolOpFailure);
+	        this.skipped = source["skipped"];
+	        this.snapshot = this.convertValues(source["snapshot"], GoToolsSnapshot);
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+}
+
 export namespace php {
 
 	export class ExtensionInfo {

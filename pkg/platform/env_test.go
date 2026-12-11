@@ -168,3 +168,33 @@ func TestJunctionCreateReadDanglingRemove(t *testing.T) {
 		t.Fatalf("expected link removed, err=%v", err)
 	}
 }
+
+func TestEnvManagerSystemEnvVarLookup(t *testing.T) {
+	store := NewMemoryEnvStore()
+	store.Vars["GOPATH"] = `C:\Users\dev\go`
+	store.SystemVars["GoProxy"] = "https://corp.proxy.example,direct"
+	mgr := NewEnvManager(store)
+
+	// Isolated user vs system lookup + case-insensitive match
+	if val, ok, err := mgr.GetSystemEnvVar("GOPROXY"); err != nil || !ok || val != "https://corp.proxy.example,direct" {
+		t.Fatalf("unexpected GetSystemEnvVar result: val=%q ok=%v err=%v", val, ok, err)
+	}
+	if _, ok, err := mgr.GetSystemEnvVar("GOPATH"); err != nil || ok {
+		t.Fatalf("expected GOPATH absent from SystemVars, got ok=%v err=%v", ok, err)
+	}
+	if val, ok, err := mgr.GetUserEnvVar("gopath"); err != nil || !ok || val != `C:\Users\dev\go` {
+		t.Fatalf("expected case-insensitive UserVar lookup, got val=%q ok=%v err=%v", val, ok, err)
+	}
+
+	// Missing key returns "", false, nil
+	if val, ok, err := mgr.GetSystemEnvVar("GOTOOLCHAIN"); err != nil || ok || val != "" {
+		t.Fatalf("expected missing SystemVar, got val=%q ok=%v err=%v", val, ok, err)
+	}
+
+	// SystemReadErr propagates cleanly
+	store.SystemReadErr = errors.New("hklm query failed")
+	if _, _, err := mgr.GetSystemEnvVar("GOPROXY"); err == nil {
+		t.Fatal("expected SystemReadErr to propagate")
+	}
+}
+

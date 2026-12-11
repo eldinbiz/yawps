@@ -23,6 +23,8 @@ YAWPS is a portable, zero-UAC developer workstation manager for **Windows 10 and
 - **Go Engine (`ENGINES -> Go`)**:
   - **Installed Versions**: Instant toolchain switching via NTFS directory junction (`engines\go\current`), branch patch update detection, and clean uninstall with optional archive cache removal.
   - **Download & Install**: Fetch official Windows archives directly from `go.dev/dl/?mode=json&include=all` (with `dl.google.com/go` mirror fallback), filter by **Stable Only / Include RC & Beta**, architecture (**amd64 / 386 / arm64**), branch, and search query, verified with SHA-256 checksums and extracted cleanly without an extra `go/` nesting folder.
+  - **Go Settings**: Manage shared `go env -w`/`-u` settings across `GOPATH`, `GOBIN`, `GOMODCACHE`, `GOPROXY`, `GOPRIVATE`, `CGO_ENABLED`, and `GOTOOLCHAIN` (including `local` preset), browse a searchable read-only **All `go env`** inspector, detect `HKCU`/`HKLM`/Session overrides, and run zero-UAC opt-in `HKCU` -> `go/env` migration.
+  - **Go Tools**: Scan compiled global Go CLI binaries under `GOBIN` / `GOPATH\bin` offline via `debug/buildinfo`, detect exact toolchain drift (`Stale`), run on-demand `@latest` checks, toggle the Go bin directory in User `PATH`, install via 8 curated presets (`gopls`, `dlv`, `staticcheck`, `govulncheck`, `air`, `gofumpt`, `goimports`, `golangci-lint`), and run continue-on-error `Update All` (`@latest`) or pinned `Rebuild All Stale` with live console log streaming.
   - **Environment, GOROOT & PATH**: Safely wires User `PATH` (`engines\go\current\bin`) and User `GOROOT` (`engines\go\current`), inspects read-only `GOPATH`, and displays `go.exe` resolution precedence in the GUI Environment sub-tab.
 - **Composer Tool (`TOOLS -> Composer`)**:
   - **PHP Engine Dependency Gate**: Automatically detects whether PHP is active and enabled before running installs, updates, or global package commands.
@@ -108,6 +110,8 @@ Go Engine Commands:
   yawps go update [version]                       Check or install branch patch updates
   yawps go enable | disable                       Enable or disable Go on workstation PATH, junction & GOROOT
   yawps go env [check|fix|remove]                 Inspect or mutate Go User PATH (current\bin), GOROOT & GOPATH
+  yawps go config [list|get|set|unset|migrate-override] [--all] Manage go env settings & HKCU overrides
+  yawps go tools [list|check|install|update|rebuild|remove|path] Manage global Go CLI binaries
   yawps go cache clean [version]                  Clean cached Go zip archives
   yawps go uninstall <version> [--clean-cache] [--no-switch] [-y] Uninstall a Go version
 

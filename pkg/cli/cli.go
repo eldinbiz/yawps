@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"yawps/pkg/engines/golang"
 	"yawps/pkg/engines/php"
 	"yawps/pkg/platform"
 	rt "yawps/pkg/runtime"
@@ -21,6 +22,7 @@ type Runner struct {
 	Reg    *rt.Registry
 	Php    *php.Engine
 	Go     rt.Engine
+	GoEng  *golang.Engine
 	Comp   *composer.Tool
 	Stdout io.Writer
 	Stderr io.Writer
@@ -28,17 +30,23 @@ type Runner struct {
 	IsTTY  func() bool
 }
 
-func NewRunner(reg *rt.Registry, phpEng *php.Engine, comp *composer.Tool) *Runner {
-	var goEng rt.Engine
-	if reg != nil {
+func NewRunner(reg *rt.Registry, phpEng *php.Engine, goEng *golang.Engine, comp *composer.Tool) *Runner {
+	var goRuntime rt.Engine
+	if goEng != nil {
+		goRuntime = goEng
+	} else if reg != nil {
 		if eng, err := reg.GetEngine("go"); err == nil {
-			goEng = eng
+			goRuntime = eng
+			if typed, ok := eng.(*golang.Engine); ok {
+				goEng = typed
+			}
 		}
 	}
 	return &Runner{
 		Reg:    reg,
 		Php:    phpEng,
-		Go:     goEng,
+		Go:     goRuntime,
+		GoEng:  goEng,
 		Comp:   comp,
 		Stdout: os.Stdout,
 		Stderr: os.Stderr,
@@ -53,20 +61,42 @@ func NewRunner(reg *rt.Registry, phpEng *php.Engine, comp *composer.Tool) *Runne
 	}
 }
 
-func Run(reg *rt.Registry, phpEng *php.Engine, comp *composer.Tool, args []string) (bool, int) {
-	return NewRunner(reg, phpEng, comp).Run(args)
+func Run(reg *rt.Registry, phpEng *php.Engine, goEng *golang.Engine, comp *composer.Tool, args []string) (bool, int) {
+	return NewRunner(reg, phpEng, goEng, comp).Run(args)
 }
 
 func (r *Runner) resolveEngine(id string) rt.Engine {
 	if id == "php" && r.Php != nil {
 		return r.Php
 	}
-	if id == "go" && r.Go != nil {
-		return r.Go
+	if id == "go" {
+		if r.GoEng != nil {
+			return r.GoEng
+		}
+		if r.Go != nil {
+			return r.Go
+		}
 	}
 	if r.Reg != nil {
 		if eng, err := r.Reg.GetEngine(id); err == nil {
 			return eng
+		}
+	}
+	return nil
+}
+
+func (r *Runner) resolveGoEngine() *golang.Engine {
+	if r.GoEng != nil {
+		return r.GoEng
+	}
+	if typed, ok := r.Go.(*golang.Engine); ok {
+		return typed
+	}
+	if r.Reg != nil {
+		if eng, err := r.Reg.GetEngine("go"); err == nil {
+			if typed, ok := eng.(*golang.Engine); ok {
+				return typed
+			}
 		}
 	}
 	return nil
@@ -234,7 +264,7 @@ var goCLIConfig = engineCLIConfig{
 	exampleVersion:    "1.24",
 	defaultType:       "stable",
 	defaultArch:       "amd64",
-	usageSubcommands:  "<list|list-remote|install|use|current|update|uninstall|enable|disable|env|cache>",
+	usageSubcommands:  "<list|list-remote|install|use|current|update|uninstall|enable|disable|env|config|tools|cache>",
 	remoteUsage:       "Usage: yawps go list-remote [--arch amd64|386|arm64] [--x86|--386|--arm64] [--unstable|--all] [--limit N]",
 	installUsage:      "Usage: yawps go install <version> [--arch amd64|386|arm64] [--x86|--386|--arm64] [--unstable|--all] [--no-use]",
 	remoteSource:      "go.dev/dl/",
@@ -261,6 +291,15 @@ func (r *Runner) handleGo(args []string) int {
 	if eng == nil {
 		fmt.Fprintln(r.Stderr, "Error: Go engine is not registered.")
 		return 1
+	}
+	if len(args) > 0 {
+		sub := strings.TrimSpace(args[0])
+		if strings.EqualFold(sub, "config") {
+			return r.handleGoConfig(args[1:])
+		}
+		if strings.EqualFold(sub, "tools") {
+			return r.handleGoTools(args[1:])
+		}
 	}
 	return r.handleEngine(goCLIConfig, eng, args)
 }
@@ -687,6 +726,546 @@ func (r *Runner) handlePhpExt(args []string) int {
 
 	fmt.Fprintln(r.Stderr, "Usage: yawps php ext [list|enable|disable] <extension> [version]")
 	return 1
+}
+
+func formatGoOverrideTag(entry golang.GoEnvEntry) string {
+	switch entry.OverrideScope {
+	case "user":
+		if entry.HasSystemOverride {
+			return "[OVERRIDE: User Env (HKCU) + System Env (HKLM)]"
+		}
+		return "[OVERRIDE: User Env (HKCU)]"
+	case "system":
+		return "[OVERRIDE: System Env (HKLM)]"
+	case "session":
+		return "[OVERRIDE: Session Env]"
+	default:
+		return ""
+	}
+}
+
+func (r *Runner) handleGoConfig(args []string) int {
+	goEng := r.resolveGoEngine()
+	if goEng == nil {
+		fmt.Fprintln(r.Stderr, "Error: Go engine is not available.")
+		return 1
+	}
+
+	sub := "list"
+	rest := args
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		sub = strings.ToLower(strings.TrimSpace(args[0]))
+		rest = args[1:]
+	}
+
+	switch sub {
+	case "list", "ls":
+		showAll := false
+		for _, a := range rest {
+			if a == "--all" || a == "-a" {
+				showAll = true
+			} else {
+				fmt.Fprintf(r.Stderr, "Error: unknown flag '%s' for 'yawps go config list'.\n", a)
+				return 1
+			}
+		}
+		snap, err := goEng.GetSettings()
+		if err != nil {
+			fmt.Fprintf(r.Stderr, "Error inspecting Go settings: %v\n", err)
+			return 1
+		}
+		if !snap.DependencySatisfied {
+			fmt.Fprintf(r.Stderr, "Error: %s\n", snap.DependencyMessage)
+			return 1
+		}
+		ver := "(unknown)"
+		if snap.ActiveVersion != nil {
+			ver = snap.ActiveVersion.Version
+		}
+		items := snap.Curated
+		heading := "Curated Go Settings"
+		if showAll {
+			items = snap.Entries
+			heading = "All Go Environment Variables"
+		}
+		fmt.Fprintf(r.Stdout, "\n%s (Go %s)\nGOENV: %s\n\n", heading, ver, snap.GoEnvPath)
+		for _, entry := range items {
+			val := entry.Value
+			if val == "" {
+				val = "(unset)"
+			}
+			var tags []string
+			if entry.Changed {
+				tags = append(tags, "[changed]")
+			}
+			if entry.ReadOnly {
+				tags = append(tags, "[read-only]")
+			}
+			if ov := formatGoOverrideTag(entry); ov != "" {
+				tags = append(tags, ov)
+			}
+			if len(tags) > 0 {
+				fmt.Fprintf(r.Stdout, "  %-16s = %-36s %s\n", entry.Key, val, strings.Join(tags, " "))
+			} else {
+				fmt.Fprintf(r.Stdout, "  %-16s = %s\n", entry.Key, val)
+			}
+		}
+		fmt.Fprintln(r.Stdout, "")
+		return 0
+
+	case "get":
+		if len(rest) != 1 || strings.TrimSpace(rest[0]) == "" {
+			fmt.Fprintln(r.Stderr, "Usage: yawps go config get <KEY>")
+			return 1
+		}
+		snap, err := goEng.GetSettings()
+		if err != nil {
+			fmt.Fprintf(r.Stderr, "Error inspecting Go settings: %v\n", err)
+			return 1
+		}
+		if !snap.DependencySatisfied {
+			fmt.Fprintf(r.Stderr, "Error: %s\n", snap.DependencyMessage)
+			return 1
+		}
+		target := strings.ToUpper(strings.TrimSpace(rest[0]))
+		for _, entry := range snap.Entries {
+			if entry.Key == target {
+				fmt.Fprintf(r.Stdout, "%s=%s\n", entry.Key, entry.Value)
+				if ov := formatGoOverrideTag(entry); ov != "" {
+					fmt.Fprintf(r.Stdout, "Override: %s (value=%s)\n", ov, entry.OverrideValue)
+				}
+				return 0
+			}
+		}
+		fmt.Fprintf(r.Stderr, "Error: Go environment key '%s' was not found.\n", rest[0])
+		return 1
+
+	case "set":
+		var key, val string
+		if len(rest) == 1 {
+			k, v, ok := strings.Cut(rest[0], "=")
+			if !ok || strings.TrimSpace(k) == "" {
+				fmt.Fprintln(r.Stderr, "Usage: yawps go config set <KEY> <VALUE> (or <KEY=VALUE>)")
+				return 1
+			}
+			key, val = k, v
+		} else if len(rest) == 2 {
+			key, val = rest[0], rest[1]
+		} else {
+			fmt.Fprintln(r.Stderr, "Usage: yawps go config set <KEY> <VALUE> (or <KEY=VALUE>)")
+			return 1
+		}
+
+		snap, err := goEng.SetSettings(map[string]string{key: val})
+		if err != nil {
+			fmt.Fprintf(r.Stderr, "Error updating Go setting: %v\n", err)
+			return 1
+		}
+		_ = snap
+		fmt.Fprintf(r.Stdout, "\n[OK] Updated Go setting %s.\n\n", strings.ToUpper(strings.TrimSpace(key)))
+		return 0
+
+	case "unset":
+		if len(rest) == 0 {
+			fmt.Fprintln(r.Stderr, "Usage: yawps go config unset <KEY...>")
+			return 1
+		}
+		if _, err := goEng.UnsetSettings(rest); err != nil {
+			fmt.Fprintf(r.Stderr, "Error resetting Go setting(s): %v\n", err)
+			return 1
+		}
+		normalized := make([]string, 0, len(rest))
+		for _, k := range rest {
+			normalized = append(normalized, strings.ToUpper(strings.TrimSpace(k)))
+		}
+		fmt.Fprintf(r.Stdout, "\n[OK] Reset Go setting(s): %s\n\n", strings.Join(normalized, ", "))
+		return 0
+
+	case "migrate-override":
+		skipConfirm := false
+		var targetKey string
+		for _, a := range rest {
+			switch a {
+			case "-y", "--yes", "--force":
+				skipConfirm = true
+			default:
+				if strings.HasPrefix(a, "-") || targetKey != "" {
+					fmt.Fprintln(r.Stderr, "Usage: yawps go config migrate-override <KEY> [-y|--yes]")
+					return 1
+				}
+				targetKey = a
+			}
+		}
+		if strings.TrimSpace(targetKey) == "" {
+			fmt.Fprintln(r.Stderr, "Usage: yawps go config migrate-override <KEY> [-y|--yes]")
+			return 1
+		}
+
+		snap, err := goEng.GetSettings()
+		if err != nil {
+			fmt.Fprintf(r.Stderr, "Error inspecting Go settings: %v\n", err)
+			return 1
+		}
+		if !snap.DependencySatisfied {
+			fmt.Fprintf(r.Stderr, "Error: %s\n", snap.DependencyMessage)
+			return 1
+		}
+
+		upperKey := strings.ToUpper(strings.TrimSpace(targetKey))
+		var matched *golang.GoEnvEntry
+		for i := range snap.Entries {
+			if snap.Entries[i].Key == upperKey {
+				matched = &snap.Entries[i]
+				break
+			}
+		}
+		if matched != nil {
+			if matched.ReadOnly {
+				fmt.Fprintf(r.Stderr, "Error: %s is protected: %s\n", matched.Key, matched.ProtectedReason)
+				return 1
+			}
+			if matched.HasSystemOverride {
+				fmt.Fprintf(r.Stderr, "Error: cannot migrate %s cleanly because a Windows System (HKLM) override is also set.\n", matched.Key)
+				return 1
+			}
+			if !matched.HasUserOverride {
+				fmt.Fprintf(r.Stderr, "Error: no Windows User (HKCU) override found for %s.\n", matched.Key)
+				return 1
+			}
+		}
+
+		if !skipConfirm {
+			curVal := ""
+			if matched != nil {
+				curVal = matched.OverrideValue
+			}
+			if !r.confirmPrompt(fmt.Sprintf("Move %s=%q from Windows User Environment (HKCU) into go/env?", upperKey, curVal)) {
+				fmt.Fprintln(r.Stdout, "Cancelled.")
+				return 0
+			}
+		}
+
+		if _, err := goEng.MigrateUserEnvOverride(upperKey, ""); err != nil {
+			fmt.Fprintf(r.Stderr, "Error migrating %s override: %v\n", upperKey, err)
+			return 1
+		}
+		fmt.Fprintf(r.Stdout, "\n[OK] Migrated %s from Windows User Environment (HKCU) into go/env.\nNote: Already-open terminals may need a restart to drop the previous environment variable.\n\n", upperKey)
+		return 0
+
+	default:
+		fmt.Fprintln(r.Stderr, "Usage: yawps go config [list [--all]|get <KEY>|set <KEY> <VAL>|unset <KEY...>|migrate-override <KEY> [-y]]")
+		return 1
+	}
+}
+
+func formatGoToolTags(t golang.GoToolInfo, includeCheckState bool) string {
+	var tags []string
+	if t.IsStaleToolchain {
+		tags = append(tags, "[stale]")
+	}
+	if t.IsOutdated && t.LatestVersion != "" {
+		tags = append(tags, "[outdated -> "+t.LatestVersion+"]")
+	} else if t.UpdateCheckError != "" {
+		tags = append(tags, "[check failed: "+t.UpdateCheckError+"]")
+	} else if includeCheckState && t.CanUpdate && t.LatestVersion != "" {
+		tags = append(tags, "[up-to-date]")
+	}
+	if !t.IsGoBinary {
+		tags = append(tags, "[non-go]")
+	} else if t.IsLocalBuild {
+		tags = append(tags, "[local]")
+	}
+	return strings.Join(tags, " ")
+}
+
+func (r *Runner) printGoToolsSnapshot(snap *golang.GoToolsSnapshot, includeCheckState bool) {
+	inPath := "No"
+	if snap.IsBinInPath {
+		inPath = "Yes"
+	}
+	activeStr := "(inactive/disabled - offline inspection)"
+	if snap.DependencySatisfied && snap.ActiveVersion != nil {
+		activeStr = "Go " + snap.ActiveVersion.Version
+	}
+	fmt.Fprintf(r.Stdout, "\nGo Tools Bin Dir: %s\nIn User PATH:     %s\nActive Go:        %s\n\n", snap.GoBinDir, inPath, activeStr)
+	if len(snap.Tools) == 0 {
+		fmt.Fprintf(r.Stdout, "No global Go binaries found in %s.\n\n", snap.GoBinDir)
+		return
+	}
+	for _, t := range snap.Tools {
+		ver := t.Version
+		if ver == "" {
+			ver = "-"
+		}
+		goVer := t.GoVersion
+		if goVer == "" {
+			goVer = "-"
+		}
+		pkg := t.PackagePath
+		if pkg == "" {
+			pkg = "-"
+		}
+		tags := formatGoToolTags(t, includeCheckState)
+		if tags != "" {
+			fmt.Fprintf(r.Stdout, "  %-20s %-18s %-10s %-38s %s\n", t.BinaryName, ver, goVer, pkg, tags)
+		} else {
+			fmt.Fprintf(r.Stdout, "  %-20s %-18s %-10s %s\n", t.BinaryName, ver, goVer, pkg)
+		}
+	}
+	fmt.Fprintf(r.Stdout, "\nTotal: %d | Stale: %d", snap.ToolsCount, snap.StaleCount)
+	if includeCheckState || snap.OutdatedCount > 0 {
+		fmt.Fprintf(r.Stdout, " | Outdated: %d", snap.OutdatedCount)
+	}
+	fmt.Fprint(r.Stdout, "\n\n")
+}
+
+func (r *Runner) printGoToolsBatchResult(res *golang.GoToolsOperationResult) {
+	if res == nil {
+		return
+	}
+	fmt.Fprintf(r.Stdout, "\nSummary (%s): Succeeded: %d | Failed: %d | Skipped: %d\n",
+		res.Action, len(res.Succeeded), len(res.Failed), len(res.Skipped))
+	if len(res.Succeeded) > 0 {
+		fmt.Fprintf(r.Stdout, "  Succeeded: %s\n", strings.Join(res.Succeeded, ", "))
+	}
+	if len(res.Skipped) > 0 {
+		fmt.Fprintf(r.Stdout, "  Skipped:   %s\n", strings.Join(res.Skipped, ", "))
+	}
+	for _, f := range res.Failed {
+		fmt.Fprintf(r.Stderr, "  [FAILED] %s: %s\n", f.Name, f.Error)
+	}
+	fmt.Fprintln(r.Stdout, "")
+}
+
+func (r *Runner) handleGoTools(args []string) int {
+	goEng := r.resolveGoEngine()
+	if goEng == nil {
+		fmt.Fprintln(r.Stderr, "Error: Go engine is not available.")
+		return 1
+	}
+
+	sub := "list"
+	rest := args
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		sub = strings.ToLower(strings.TrimSpace(args[0]))
+		rest = args[1:]
+	}
+
+	switch sub {
+	case "list", "ls":
+		if len(rest) > 0 {
+			fmt.Fprintf(r.Stderr, "Error: unknown argument '%s' for 'yawps go tools list'.\n", rest[0])
+			return 1
+		}
+		snap, err := goEng.GetTools()
+		if err != nil {
+			fmt.Fprintf(r.Stderr, "Error inspecting Go tools: %v\n", err)
+			return 1
+		}
+		r.printGoToolsSnapshot(snap, false)
+		return 0
+
+	case "check":
+		if len(rest) > 0 {
+			fmt.Fprintf(r.Stderr, "Error: unknown argument '%s' for 'yawps go tools check'.\n", rest[0])
+			return 1
+		}
+		snap, err := goEng.CheckToolUpdates()
+		if err != nil {
+			fmt.Fprintf(r.Stderr, "Error checking Go tool updates: %v\n", err)
+			return 1
+		}
+		r.printGoToolsSnapshot(snap, true)
+		return 0
+
+	case "install", "add":
+		if len(rest) != 1 || strings.TrimSpace(rest[0]) == "" {
+			fmt.Fprintln(r.Stderr, "Usage: yawps go tools install <pkg[@ver]>")
+			return 1
+		}
+		res, err := goEng.InstallTool(rest[0], func(line string) {
+			fmt.Fprintln(r.Stdout, "  "+line)
+		})
+		if err != nil {
+			fmt.Fprintf(r.Stderr, "Error installing Go tool: %v\n", err)
+			return 1
+		}
+		if !res.Success {
+			fmt.Fprintf(r.Stderr, "[ERROR] Failed installing Go tool: %s\n", res.Error)
+			return 1
+		}
+		fmt.Fprintf(r.Stdout, "\n[OK] Installed %s.\n\n", strings.Join(res.Succeeded, ", "))
+		return 0
+
+	case "update", "upgrade":
+		allFlag := false
+		var names []string
+		for _, a := range rest {
+			if a == "--all" || a == "-a" {
+				allFlag = true
+			} else if strings.HasPrefix(a, "-") {
+				fmt.Fprintf(r.Stderr, "Error: unknown flag '%s' for 'yawps go tools update'.\n", a)
+				return 1
+			} else {
+				names = append(names, a)
+			}
+		}
+		if (allFlag && len(names) > 0) || (!allFlag && len(names) == 0) {
+			fmt.Fprintln(r.Stderr, "Usage: yawps go tools update <name...> | --all")
+			return 1
+		}
+		if allFlag {
+			names = nil
+		}
+		res, err := goEng.UpdateTools(names, func(line string) {
+			fmt.Fprintln(r.Stdout, "  "+line)
+		})
+		if err != nil {
+			fmt.Fprintf(r.Stderr, "Error updating Go tool(s): %v\n", err)
+			return 1
+		}
+		r.printGoToolsBatchResult(res)
+		if !res.Success {
+			return 1
+		}
+		return 0
+
+	case "rebuild":
+		staleFlag := false
+		allFlag := false
+		var names []string
+		for _, a := range rest {
+			switch a {
+			case "--stale":
+				staleFlag = true
+			case "--all", "-a":
+				allFlag = true
+			default:
+				if strings.HasPrefix(a, "-") {
+					fmt.Fprintf(r.Stderr, "Error: unknown flag '%s' for 'yawps go tools rebuild'.\n", a)
+					return 1
+				}
+				names = append(names, a)
+			}
+		}
+		if (staleFlag && (allFlag || len(names) > 0)) || (allFlag && len(names) > 0) || (!staleFlag && !allFlag && len(names) == 0) {
+			fmt.Fprintln(r.Stderr, "Usage: yawps go tools rebuild <name...> | --stale | --all")
+			return 1
+		}
+		staleOnly := staleFlag
+		if staleFlag || allFlag {
+			names = nil
+		}
+		res, err := goEng.RebuildTools(names, staleOnly, func(line string) {
+			fmt.Fprintln(r.Stdout, "  "+line)
+		})
+		if err != nil {
+			fmt.Fprintf(r.Stderr, "Error rebuilding Go tool(s): %v\n", err)
+			return 1
+		}
+		r.printGoToolsBatchResult(res)
+		if !res.Success {
+			return 1
+		}
+		return 0
+
+	case "remove", "rm", "uninstall":
+		skipConfirm := false
+		var targets []string
+		for _, a := range rest {
+			switch a {
+			case "-y", "--yes", "--force":
+				skipConfirm = true
+			default:
+				if strings.HasPrefix(a, "-") {
+					fmt.Fprintf(r.Stderr, "Error: unknown flag '%s' for 'yawps go tools remove'.\n", a)
+					return 1
+				}
+				targets = append(targets, a)
+			}
+		}
+		if len(targets) == 0 {
+			fmt.Fprintln(r.Stderr, "Usage: yawps go tools remove <name...> [-y|--yes]")
+			return 1
+		}
+		if !skipConfirm {
+			if !r.confirmPrompt(fmt.Sprintf("Delete %d global Go binary(s) (%s)?", len(targets), strings.Join(targets, ", "))) {
+				fmt.Fprintln(r.Stdout, "Cancelled.")
+				return 0
+			}
+		}
+		var removed []string
+		hadErr := false
+		for _, target := range targets {
+			res, err := goEng.RemoveTool(target)
+			if err != nil {
+				fmt.Fprintf(r.Stderr, "Error: %v\n", err)
+				hadErr = true
+				continue
+			}
+			if res != nil {
+				removed = append(removed, res.Succeeded...)
+			}
+		}
+		if len(removed) > 0 {
+			fmt.Fprintf(r.Stdout, "\n[OK] Removed: %s\n\n", strings.Join(removed, ", "))
+		}
+		if hadErr {
+			return 1
+		}
+		return 0
+
+	case "path":
+		if len(rest) > 1 {
+			fmt.Fprintln(r.Stderr, "Usage: yawps go tools path [status|add|remove]")
+			return 1
+		}
+		action := "status"
+		if len(rest) == 1 {
+			action = strings.ToLower(strings.TrimSpace(rest[0]))
+		}
+		switch action {
+		case "status", "check":
+			snap, err := goEng.GetTools()
+			if err != nil {
+				fmt.Fprintf(r.Stderr, "Error inspecting Go bin PATH status: %v\n", err)
+				return 1
+			}
+			inPath := "No"
+			if snap.IsBinInPath {
+				inPath = "Yes"
+			}
+			fmt.Fprintf(r.Stdout, "\nGo Bin Directory: %s\nIn User PATH:     %s\n\n", snap.GoBinDir, inPath)
+			return 0
+		case "add", "fix", "enable":
+			inPath, err := goEng.ToggleBinPath(true)
+			if err != nil {
+				fmt.Fprintf(r.Stderr, "Error adding Go bin directory to User PATH: %v\n", err)
+				return 1
+			}
+			if inPath {
+				fmt.Fprint(r.Stdout, "\n[OK] Added Go bin directory to Windows User PATH.\n\n")
+			}
+			return 0
+		case "remove", "rm", "disable":
+			inPath, err := goEng.ToggleBinPath(false)
+			if err != nil {
+				fmt.Fprintf(r.Stderr, "Error removing Go bin directory from User PATH: %v\n", err)
+				return 1
+			}
+			if !inPath {
+				fmt.Fprint(r.Stdout, "\n[OK] Removed Go bin directory from Windows User PATH.\n\n")
+			}
+			return 0
+		default:
+			fmt.Fprintln(r.Stderr, "Usage: yawps go tools path [status|add|remove]")
+			return 1
+		}
+
+	default:
+		fmt.Fprintln(r.Stderr, "Usage: yawps go tools [list|check|install <pkg[@ver]>|update <name|--all>|rebuild <name|--stale>|remove <name...> [-y]|path [status|add|remove]]")
+		return 1
+	}
 }
 
 func (r *Runner) handleEngineEnv(cfg engineCLIConfig, eng rt.Engine, args []string) int {
@@ -1131,6 +1710,8 @@ Go Engine Commands:
   go update [version]                       Check or install branch patch updates
   go enable | disable                       Enable or disable Go on workstation PATH, junction & GOROOT
   go env [check|fix|remove]                 Inspect or mutate Go User PATH, junction & GOROOT
+  go config [list|get|set|unset|migrate-override]  Manage go env settings and HKCU overrides
+  go tools [list|check|install|update|rebuild|remove|path]  Manage global Go CLI tools
   go cache clean [version]                  Clean cached Go zip archives
   go uninstall <version> [--clean-cache] [--no-switch] [-y]  Uninstall a Go version
 

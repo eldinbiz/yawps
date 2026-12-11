@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 
+	"yawps/pkg/engines/golang"
 	"yawps/pkg/engines/php"
 	"yawps/pkg/platform"
 	rt "yawps/pkg/runtime"
@@ -19,13 +20,15 @@ type App struct {
 	ctx      context.Context
 	reg      *rt.Registry
 	phpEng   *php.Engine
+	goEng    *golang.Engine
 	compTool *composer.Tool
 }
 
-func NewApp(reg *rt.Registry, phpEng *php.Engine, compTool *composer.Tool) *App {
+func NewApp(reg *rt.Registry, phpEng *php.Engine, goEng *golang.Engine, compTool *composer.Tool) *App {
 	return &App{
 		reg:      reg,
 		phpEng:   phpEng,
+		goEng:    goEng,
 		compTool: compTool,
 	}
 }
@@ -278,6 +281,109 @@ func (a *App) PhpUpdateDirectives(payload map[string]interface{}) (map[string]st
 		}
 	}
 	return a.phpEng.UpdateDirectives(versionID, updates)
+}
+
+// Go-Specific RPCs
+
+func (a *App) GoGetSettings() (*golang.GoSettingsSnapshot, error) {
+	if a.goEng == nil {
+		return nil, fmt.Errorf("Go engine is not initialized")
+	}
+	return a.goEng.GetSettings()
+}
+
+func (a *App) GoSetSettings(updates map[string]string) (*golang.GoSettingsSnapshot, error) {
+	if a.goEng == nil {
+		return nil, fmt.Errorf("Go engine is not initialized")
+	}
+	return a.goEng.SetSettings(updates)
+}
+
+func (a *App) GoUnsetSettings(keys []string) (*golang.GoSettingsSnapshot, error) {
+	if a.goEng == nil {
+		return nil, fmt.Errorf("Go engine is not initialized")
+	}
+	return a.goEng.UnsetSettings(keys)
+}
+
+func (a *App) GoMigrateUserEnvOverride(payload map[string]interface{}) (*golang.GoSettingsSnapshot, error) {
+	if a.goEng == nil {
+		return nil, fmt.Errorf("Go engine is not initialized")
+	}
+	key := getString(payload, "key")
+	value := getString(payload, "value")
+	return a.goEng.MigrateUserEnvOverride(key, value)
+}
+
+func (a *App) GoGetTools() (*golang.GoToolsSnapshot, error) {
+	if a.goEng == nil {
+		return nil, fmt.Errorf("Go engine is not initialized")
+	}
+	return a.goEng.GetTools()
+}
+
+func (a *App) GoCheckToolUpdates() (*golang.GoToolsSnapshot, error) {
+	if a.goEng == nil {
+		return nil, fmt.Errorf("Go engine is not initialized")
+	}
+	return a.goEng.CheckToolUpdates()
+}
+
+func (a *App) GoInstallTool(payload map[string]interface{}) (*golang.GoToolsOperationResult, error) {
+	if a.goEng == nil {
+		return nil, fmt.Errorf("Go engine is not initialized")
+	}
+	target := getString(payload, "target")
+	return a.goEng.InstallTool(target, func(line string) {
+		a.emitToolLog("go-tools", line)
+	})
+}
+
+func (a *App) GoUpdateTools(payload map[string]interface{}) (*golang.GoToolsOperationResult, error) {
+	if a.goEng == nil {
+		return nil, fmt.Errorf("Go engine is not initialized")
+	}
+	names := getStringSlice(payload, "names")
+	if len(names) == 0 {
+		if single := strings.TrimSpace(getString(payload, "name")); single != "" {
+			names = []string{single}
+		}
+	}
+	return a.goEng.UpdateTools(names, func(line string) {
+		a.emitToolLog("go-tools", line)
+	})
+}
+
+func (a *App) GoRebuildTools(payload map[string]interface{}) (*golang.GoToolsOperationResult, error) {
+	if a.goEng == nil {
+		return nil, fmt.Errorf("Go engine is not initialized")
+	}
+	names := getStringSlice(payload, "names")
+	if len(names) == 0 {
+		if single := strings.TrimSpace(getString(payload, "name")); single != "" {
+			names = []string{single}
+		}
+	}
+	staleOnly := getBool(payload, "staleOnly", true)
+	return a.goEng.RebuildTools(names, staleOnly, func(line string) {
+		a.emitToolLog("go-tools", line)
+	})
+}
+
+func (a *App) GoRemoveTool(payload map[string]interface{}) (*golang.GoToolsOperationResult, error) {
+	if a.goEng == nil {
+		return nil, fmt.Errorf("Go engine is not initialized")
+	}
+	name := getString(payload, "name")
+	return a.goEng.RemoveTool(name)
+}
+
+func (a *App) GoToggleBinPath(payload map[string]interface{}) (bool, error) {
+	if a.goEng == nil {
+		return false, fmt.Errorf("Go engine is not initialized")
+	}
+	enable := getBool(payload, "enable", true)
+	return a.goEng.ToggleBinPath(enable)
 }
 
 // Composer Tool RPCs
