@@ -132,7 +132,7 @@ func resolveNeutralTempDir(workDir string) string {
 
 func defaultRunGoCmd(exePath string, envOverrides map[string]string, unsetKeys []string, args ...string) ([]byte, []byte, error) {
 	cmd := exec.Command(exePath, args...)
-	configureHiddenCmd(cmd)
+	platform.ConfigureHiddenCmd(cmd)
 	if dir := resolveNeutralTempDir(""); dir != "" {
 		cmd.Dir = dir
 	}
@@ -147,7 +147,7 @@ func defaultRunGoCmd(exePath string, envOverrides map[string]string, unsetKeys [
 
 func defaultStreamGoCmd(exePath, workDir string, envOverrides map[string]string, unsetKeys []string, onLine func(string), args ...string) (string, error) {
 	cmd := exec.Command(exePath, args...)
-	configureHiddenCmd(cmd)
+	platform.ConfigureHiddenCmd(cmd)
 	if dir := resolveNeutralTempDir(workDir); dir != "" {
 		cmd.Dir = dir
 	}
