@@ -16,6 +16,14 @@ const ENGINE_METADATA = {
     exeCmd: 'go',
     source: 'go.dev/dl/',
     defaultCapabilities: ['installed', 'download', 'go-settings', 'go-tools', 'env']
+  },
+  node: {
+    id: 'node',
+    displayName: 'Node.js',
+    exeName: 'node.exe',
+    exeCmd: 'node',
+    source: 'nodejs.org/dist/',
+    defaultCapabilities: ['installed', 'download', 'env']
   }
 };
 
@@ -37,16 +45,29 @@ let appState = {
   engineStates: {},
   remoteReleasesByEngine: {},
   updatesByEngine: {},
-  activeSubTabByEngine: { php: 'tab-installed', go: 'tab-installed' },
+  activeSubTabByEngine: { php: 'tab-installed', go: 'tab-installed', node: 'tab-installed' },
   engineFilters: {
     php: { type: 'nts', arch: 'x64', branch: 'all' },
-    go: { channel: 'stable', arch: 'amd64', branch: 'all', search: '' }
+    go: { channel: 'stable', arch: 'amd64', branch: 'all', search: '' },
+    node: { channel: 'lts', arch: 'x64', search: '', prerelease: false, limit: 30 }
   },
   phpEngineState: null,
   phpEnabled: true,
   engineEnabled: true,
   activeView: 'engine:php',
   activePhpSubTab: 'tab-installed',
+  activePkgmanManager: 'npm',
+  activePkgmanSubTab: 'pkgman-tab-packages',
+  pkgmanStatus: null,
+  pkgmanSettings: null,
+  pkgmanPackages: [],
+  pkgmanSelection: new Set(),
+  pkgmanStatusByManager: {},
+  pkgmanSettingsByManager: {},
+  pkgmanPackagesByManager: {},
+  pkgmanSelectionByManager: {},
+  pkgmanConsoleLines: {},
+  pkgmanError: null,
   current: null,
   installed: [],
   pathStatus: null,
@@ -472,7 +493,9 @@ async function switchWorkspaceView(viewId) {
       btn.classList.toggle('active', Boolean(isMatch));
     });
 
-    const targetDomId = viewId === 'tool:composer' ? 'view-tool-composer' : 'view-engine';
+    const targetDomId = viewId === 'tool:composer'
+      ? 'view-tool-composer'
+      : (viewId === 'tool:pkgman' ? 'view-tool-pkgman' : 'view-engine');
     document.querySelectorAll('.workspace-view').forEach((pane) => {
       pane.classList.toggle('active', pane.id === targetDomId);
     });
@@ -480,6 +503,8 @@ async function switchWorkspaceView(viewId) {
 
   if (viewId === 'tool:composer') {
     await loadComposerTab();
+  } else if (viewId === 'tool:pkgman') {
+    await loadPkgmanTab();
   } else if (isEngineView && engineId) {
     syncEngineChrome(engineId);
     const caps = getEngineCapabilities(engineId);
@@ -601,6 +626,8 @@ function setupEventListeners() {
       await refreshWorkspaceState();
       if (appState.activeView === 'tool:composer') {
         await loadComposerTab(true);
+      } else if (appState.activeView === 'tool:pkgman') {
+        await loadPkgmanTab(true);
       } else {
         await loadRemoteReleases(getActiveEngineId());
       }
@@ -765,6 +792,69 @@ function setupEventListeners() {
   if (goBranchSelect) {
     goBranchSelect.addEventListener('change', (e) => {
       appState.engineFilters.go.branch = e.target.value || 'all';
+      renderRemoteList();
+    });
+  }
+
+  // Node channel, pre-release, architecture, search and limit filters
+  const nodeChannelButtons = [
+    { channel: 'lts', id: 'btn-node-channel-lts' },
+    { channel: 'current', id: 'btn-node-channel-current' },
+    { channel: 'all', id: 'btn-node-channel-all' }
+  ];
+  nodeChannelButtons.forEach(({ channel, id }) => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      appState.engineFilters.node.channel = channel;
+      nodeChannelButtons.forEach((entry) => {
+        const el = document.getElementById(entry.id);
+        if (el) {
+          el.classList.toggle('active', entry.channel === channel);
+          el.setAttribute('aria-pressed', entry.channel === channel ? 'true' : 'false');
+        }
+      });
+      renderRemoteList();
+    });
+  });
+
+  const nodePrereleaseToggle = document.getElementById('node-prerelease-toggle');
+  if (nodePrereleaseToggle) {
+    nodePrereleaseToggle.addEventListener('change', (e) => {
+      appState.engineFilters.node.prerelease = Boolean(e.target.checked);
+      renderRemoteList();
+    });
+  }
+
+  ['x64', 'arm64', 'x86'].forEach((arch) => {
+    const btn = document.getElementById(`btn-node-arch-${arch}`);
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      appState.engineFilters.node.arch = arch;
+      ['x64', 'arm64', 'x86'].forEach((entry) => {
+        const el = document.getElementById(`btn-node-arch-${entry}`);
+        if (el) {
+          el.classList.toggle('active', entry === arch);
+          el.setAttribute('aria-pressed', entry === arch ? 'true' : 'false');
+        }
+      });
+      renderRemoteList();
+    });
+  });
+
+  const nodeSearchInput = document.getElementById('node-release-search');
+  if (nodeSearchInput) {
+    nodeSearchInput.addEventListener('input', (e) => {
+      appState.engineFilters.node.search = e.target.value || '';
+      renderRemoteList();
+    });
+  }
+
+  const nodeLimitSelect = document.getElementById('node-release-limit');
+  if (nodeLimitSelect) {
+    nodeLimitSelect.addEventListener('change', (e) => {
+      const value = Number(e.target.value);
+      appState.engineFilters.node.limit = Number.isFinite(value) ? value : 30;
       renderRemoteList();
     });
   }
@@ -1205,6 +1295,8 @@ function setupEventListeners() {
       pendingUninstallItem = null;
     } else if (modalComposerUninstall && !modalComposerUninstall.classList.contains('hidden')) {
       modalComposerUninstall.classList.add('hidden');
+    } else if (modalPkgmanCleanup && !modalPkgmanCleanup.classList.contains('hidden')) {
+      closePkgmanCleanupModal();
     }
   });
 
@@ -1371,6 +1463,186 @@ function setupEventListeners() {
       closeConsoleDrawer();
     });
   }
+
+  // ==========================================
+  // NODE PACKAGE MANAGERS TOOL EVENT LISTENERS
+  // ==========================================
+  const btnPkgmanRefresh = document.getElementById('btn-pkgman-refresh');
+  if (btnPkgmanRefresh) {
+    btnPkgmanRefresh.addEventListener('click', async () => {
+      await loadPkgmanTab(true);
+      showToast('Refreshed Node Package Managers status');
+    });
+  }
+
+  ['npm', 'pnpm', 'yarn'].forEach((manager) => {
+    const btn = document.getElementById(`pkgman-manager-btn-${manager}`);
+    if (btn) {
+      btn.addEventListener('click', () => setActivePkgmanManager(manager));
+    }
+  });
+
+  const pkgmanSubTabs = [
+    { tab: 'pkgman-tab-packages', id: 'pkgman-subtab-packages' },
+    { tab: 'pkgman-tab-settings', id: 'pkgman-subtab-settings' },
+    { tab: 'pkgman-tab-environment', id: 'pkgman-subtab-environment' }
+  ];
+  pkgmanSubTabs.forEach(({ tab, id }) => {
+    const btn = document.getElementById(id);
+    if (btn) {
+      btn.addEventListener('click', () => switchPkgmanSubTab(tab));
+    }
+  });
+
+  const pkgmanPresetChips = document.getElementById('pkgman-preset-chips');
+  if (pkgmanPresetChips) {
+    pkgmanPresetChips.addEventListener('click', (e) => {
+      const chip = e.target && typeof e.target.closest === 'function' ? e.target.closest('.pkgman-preset-chip') : null;
+      if (chip && chip.dataset && chip.dataset.package) applyPkgmanPreset(chip.dataset.package);
+    });
+  }
+
+  const pkgmanPackageInput = document.getElementById('pkgman-package-input');
+  if (pkgmanPackageInput) {
+    pkgmanPackageInput.addEventListener('keydown', async (e) => {
+      if (e.key === 'Enter') await handlePkgmanInstall();
+    });
+  }
+  const btnPkgmanInstall = document.getElementById('btn-pkgman-install');
+  if (btnPkgmanInstall) {
+    btnPkgmanInstall.addEventListener('click', async () => handlePkgmanInstall());
+  }
+  const pkgmanSelectAll = document.getElementById('pkgman-select-all');
+  if (pkgmanSelectAll) {
+    pkgmanSelectAll.addEventListener('change', (e) => selectAllPkgmanPackages(Boolean(e.target.checked)));
+  }
+  const btnPkgmanCheckUpdates = document.getElementById('btn-pkgman-check-updates');
+  if (btnPkgmanCheckUpdates) {
+    btnPkgmanCheckUpdates.addEventListener('click', async () => handlePkgmanCheckUpdates());
+  }
+  const btnPkgmanUpdateAll = document.getElementById('btn-pkgman-update-all');
+  if (btnPkgmanUpdateAll) {
+    btnPkgmanUpdateAll.addEventListener('click', async () => handlePkgmanUpdateAll());
+  }
+  const btnPkgmanRepairAll = document.getElementById('btn-pkgman-repair-all');
+  if (btnPkgmanRepairAll) {
+    btnPkgmanRepairAll.addEventListener('click', async () => handlePkgmanRepairAll());
+  }
+  const btnPkgmanRemoveSelected = document.getElementById('btn-pkgman-remove-selected');
+  if (btnPkgmanRemoveSelected) {
+    btnPkgmanRemoveSelected.addEventListener('click', async () => handlePkgmanRemoveSelected());
+  }
+  const btnPkgmanClearSelection = document.getElementById('btn-pkgman-clear-selection');
+  if (btnPkgmanClearSelection) {
+    btnPkgmanClearSelection.addEventListener('click', () => {
+      getPkgmanSelection(appState.activePkgmanManager).clear();
+      renderPkgmanPackages();
+    });
+  }
+
+  const pkgmanPackageList = document.getElementById('pkgman-package-list');
+  if (pkgmanPackageList) {
+    pkgmanPackageList.addEventListener('change', (e) => {
+      const target = e.target;
+      if (!target || !target.classList || !target.classList.contains('pkgman-pkg-checkbox')) return;
+      togglePkgmanPackageSelection(target.dataset ? target.dataset.package : '', Boolean(target.checked));
+    });
+    pkgmanPackageList.addEventListener('click', async (e) => {
+      const updateBtn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.pkgman-pkg-update') : null;
+      const removeBtn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.pkgman-pkg-remove') : null;
+      if (updateBtn && updateBtn.dataset && updateBtn.dataset.package) {
+        await handlePkgmanUpdatePackage(updateBtn.dataset.package);
+      } else if (removeBtn && removeBtn.dataset && removeBtn.dataset.package) {
+        await handlePkgmanRemovePackage(removeBtn.dataset.package);
+      }
+    });
+  }
+
+  const btnPkgmanSettingsSave = document.getElementById('btn-pkgman-settings-save');
+  if (btnPkgmanSettingsSave) {
+    btnPkgmanSettingsSave.addEventListener('click', async () => handlePkgmanSaveSettings());
+  }
+  const btnPkgmanSettingsReset = document.getElementById('btn-pkgman-settings-reset');
+  if (btnPkgmanSettingsReset) {
+    btnPkgmanSettingsReset.addEventListener('click', async () => handlePkgmanResetSettings());
+  }
+
+  const btnPkgmanToggleBin = document.getElementById('btn-pkgman-toggle-bin');
+  if (btnPkgmanToggleBin) {
+    btnPkgmanToggleBin.addEventListener('click', async () => handlePkgmanToggleGlobalBinPath());
+  }
+  const pkgmanCacheButtons = [
+    { id: 'btn-pkgman-cache-status', action: 'status' },
+    { id: 'btn-pkgman-cache-clean', action: 'clean' },
+    { id: 'btn-pkgman-cache-verify', action: 'verify' },
+    { id: 'btn-pkgman-cache-prune', action: 'prune' }
+  ];
+  pkgmanCacheButtons.forEach(({ id, action }) => {
+    const btn = document.getElementById(id);
+    if (btn) btn.addEventListener('click', async () => handlePkgmanCacheAction(action));
+  });
+
+  const btnPkgmanCorepackInstall = document.getElementById('btn-pkgman-corepack-install');
+  if (btnPkgmanCorepackInstall) {
+    btnPkgmanCorepackInstall.addEventListener('click', async () => handlePkgmanCorepackAction('install'));
+  }
+  const btnPkgmanCorepackEnable = document.getElementById('btn-pkgman-corepack-enable');
+  if (btnPkgmanCorepackEnable) {
+    btnPkgmanCorepackEnable.addEventListener('click', async () => handlePkgmanCorepackAction('enable'));
+  }
+  const btnPkgmanCorepackDisable = document.getElementById('btn-pkgman-corepack-disable');
+  if (btnPkgmanCorepackDisable) {
+    btnPkgmanCorepackDisable.addEventListener('click', async () => handlePkgmanCorepackAction('disable'));
+  }
+  const btnPkgmanCorepackCache = document.getElementById('btn-pkgman-corepack-cache-clean');
+  if (btnPkgmanCorepackCache) {
+    btnPkgmanCorepackCache.addEventListener('click', async () => handlePkgmanCorepackAction('cache-clean'));
+  }
+  const btnPkgmanCorepackProvision = document.getElementById('btn-pkgman-corepack-provision');
+  if (btnPkgmanCorepackProvision) {
+    btnPkgmanCorepackProvision.addEventListener('click', async () => handlePkgmanCorepackProvision());
+  }
+  const pkgmanCorepackVersion = document.getElementById('pkgman-corepack-version-input');
+  if (pkgmanCorepackVersion) {
+    pkgmanCorepackVersion.addEventListener('input', () => renderPkgmanCorepack());
+  }
+
+  const btnPkgmanDriftRepair = document.getElementById('btn-pkgman-drift-repair');
+  if (btnPkgmanDriftRepair) {
+    btnPkgmanDriftRepair.addEventListener('click', async () => handlePkgmanDriftRepair());
+  }
+  const btnPkgmanDriftUpdate = document.getElementById('btn-pkgman-drift-update');
+  if (btnPkgmanDriftUpdate) {
+    btnPkgmanDriftUpdate.addEventListener('click', async () => handlePkgmanDriftUpdate());
+  }
+  const btnPkgmanDriftDismiss = document.getElementById('btn-pkgman-drift-dismiss');
+  if (btnPkgmanDriftDismiss) {
+    btnPkgmanDriftDismiss.addEventListener('click', async () => handlePkgmanDismissDrift());
+  }
+
+  const btnPkgmanCleanupOpen = document.getElementById('btn-pkgman-cleanup-open');
+  if (btnPkgmanCleanupOpen) {
+    btnPkgmanCleanupOpen.addEventListener('click', () => openPkgmanCleanupModal());
+  }
+  const btnPkgmanCleanupCancel = document.getElementById('btn-pkgman-cleanup-cancel');
+  if (btnPkgmanCleanupCancel) {
+    btnPkgmanCleanupCancel.addEventListener('click', () => closePkgmanCleanupModal());
+  }
+  const btnPkgmanCleanupConfirm = document.getElementById('btn-pkgman-cleanup-confirm');
+  if (btnPkgmanCleanupConfirm) {
+    btnPkgmanCleanupConfirm.addEventListener('click', async () => confirmPkgmanCleanup());
+  }
+  const modalPkgmanCleanup = document.getElementById('modal-pkgman-cleanup');
+  if (modalPkgmanCleanup) {
+    modalPkgmanCleanup.addEventListener('click', (e) => {
+      if (e.target === modalPkgmanCleanup) closePkgmanCleanupModal();
+    });
+  }
+
+  const btnPkgmanConsoleClear = document.getElementById('btn-pkgman-console-clear');
+  if (btnPkgmanConsoleClear) btnPkgmanConsoleClear.addEventListener('click', () => clearPkgmanConsoleLog());
+  const btnPkgmanConsoleClose = document.getElementById('btn-pkgman-console-close');
+  if (btnPkgmanConsoleClose) btnPkgmanConsoleClose.addEventListener('click', () => closePkgmanConsoleDrawer());
 }
 
 // SETUP PROGRESS LISTENERS
@@ -1389,8 +1661,11 @@ function setupProgressListeners() {
   if (typeof window.api.onToolLog === 'function') {
     window.api.onToolLog((data) => {
       if (!data || !data.text) return;
-      if (data.toolId === 'go-tools') {
+      const toolId = String(data.toolId || '').toLowerCase();
+      if (toolId === 'go-tools') {
         appendGoToolsConsoleLog(data.text);
+      } else if (['npm', 'pnpm', 'yarn', 'corepack'].includes(toolId)) {
+        appendPkgmanConsoleLog(toolId, data.text);
       } else if (!data.toolId || data.toolId === 'composer') {
         appendConsoleLog(data.text);
       }
@@ -1767,19 +2042,28 @@ function syncEngineChrome(engineId = getActiveEngineId()) {
   const phpBranchChips = document.getElementById('branch-chips');
   const goFilters = document.getElementById('go-download-filters');
   const goCompactBar = document.getElementById('go-compact-filter-bar');
+  const nodeFilters = document.getElementById('node-download-filters');
 
   if (dlTitle) dlTitle.textContent = `Download Official ${meta.displayName} Releases`;
   if (dlSub) {
-    dlSub.textContent = id === 'go'
-      ? 'Official Windows toolchain archives directly from go.dev/dl/.'
-      : 'Official Windows precompiled builds directly from windows.php.net.';
+    if (id === 'go') {
+      dlSub.textContent = 'Official Windows toolchain archives directly from go.dev/dl/.';
+    } else if (id === 'node') {
+      dlSub.textContent = 'Official Node.js Windows binaries directly from nodejs.org/dist/.';
+    } else {
+      dlSub.textContent = 'Official Windows precompiled builds directly from windows.php.net.';
+    }
   }
 
+  const isPhp = id === 'php';
   const isGo = id === 'go';
-  if (phpFilters) phpFilters.classList.toggle('hidden', isGo);
-  if (phpBranchChips) phpBranchChips.classList.toggle('hidden', isGo);
+  const isNode = id === 'node';
+  if (phpFilters) phpFilters.classList.toggle('hidden', !isPhp);
+  if (phpBranchChips) phpBranchChips.classList.toggle('hidden', !isPhp);
   if (goFilters) goFilters.classList.toggle('hidden', !isGo);
   if (goCompactBar) goCompactBar.classList.toggle('hidden', !isGo);
+  if (nodeFilters) nodeFilters.classList.toggle('hidden', !isNode);
+  if (isNode) syncNodeFilterControls();
 
   // Updates alert banner for active engine
   const updates = Array.isArray(appState.updates) ? appState.updates : [];
@@ -1799,9 +2083,13 @@ function syncEngineChrome(engineId = getActiveEngineId()) {
   const envDetDesc = document.getElementById('env-detected-desc');
   if (envSub) envSub.textContent = `Automatic Windows PATH linking and junction management for ${meta.displayName}.`;
   if (envHowDesc) {
-    envHowDesc.innerHTML = isGo
-      ? `YAWPS uses an NTFS Directory Junction at <code>%USERPROFILE%\\.yawps\\engines\\go\\current</code>, configures User <code>GOROOT</code>, and adds <code>current\\bin</code> to your User PATH so switching Go versions works instantaneously across terminals.`
-      : `YAWPS uses an NTFS Directory Junction at <code>%USERPROFILE%\\.yawps\\engines\\php\\current</code>. When this directory is added to your User PATH, you can switch PHP versions instantaneously without restarting your IDEs or terminals!`;
+    if (isGo) {
+      envHowDesc.innerHTML = `YAWPS uses an NTFS Directory Junction at <code>%USERPROFILE%\\.yawps\\engines\\go\\current</code>, configures User <code>GOROOT</code>, and adds <code>current\\bin</code> to your User PATH so switching Go versions works instantaneously across terminals.`;
+    } else if (isNode) {
+      envHowDesc.innerHTML = `YAWPS uses an NTFS Directory Junction at <code>%USERPROFILE%\\.yawps\\engines\\node\\current</code>. Adding this root directory to your User PATH exposes <code>node.exe</code> (and the bundled npm) so switching Node.js versions works instantaneously across terminals.`;
+    } else {
+      envHowDesc.innerHTML = `YAWPS uses an NTFS Directory Junction at <code>%USERPROFILE%\\.yawps\\engines\\php\\current</code>. When this directory is added to your User PATH, you can switch PHP versions instantaneously without restarting your IDEs or terminals!`;
+    }
   }
   if (envDetTitle) envDetTitle.textContent = `Detected ${meta.displayName} Executables in System`;
   if (envDetDesc) {
@@ -1853,7 +2141,9 @@ function updateEngineHeaderUI() {
       opt.value = item.id;
       const qualifier = item.engineId === 'go'
         ? `${item.arch || 'amd64'}`
-        : `${(item.type || '').toUpperCase()}`;
+        : (item.engineId === 'node'
+            ? `${item.arch || 'x64'}`
+            : `${(item.type || '').toUpperCase()}`);
       opt.textContent = `${item.version} (${qualifier})${item.isActive && enabled ? ' [Active]' : ''}`;
       if (item.isActive && enabled) opt.selected = true;
       engineQuickSwitchSelectEl.appendChild(opt);
@@ -1928,6 +2218,52 @@ async function handleTogglePhpEnabled(enabled) {
 }
 
 // RENDER INSTALLED LIST
+
+function typeBadgeClass(type) {
+  const value = String(type || '').toLowerCase();
+  if (value === 'lts') return 'badge-lts';
+  if (value === 'current' || value === 'stable' || value === 'nts' || value === '') return 'badge-nts';
+  if (value === 'prerelease') return 'badge-prerelease';
+  return 'badge-ts';
+}
+
+function nodeMetaValue(meta, key) {
+  if (!meta || typeof meta !== 'object') return '';
+  const value = meta[key];
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return (key === 'lts' && (trimmed === 'true' || trimmed === 'false')) ? '' : trimmed;
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    if (key === 'lts') return '';
+    return String(value);
+  }
+  return '';
+}
+
+function renderNodeMetaBadges(meta, type) {
+  const relType = String(type || '').toLowerCase();
+  const lts = nodeMetaValue(meta, 'lts');
+  const npm = nodeMetaValue(meta, 'npm');
+  const modules = nodeMetaValue(meta, 'modules');
+  const date = nodeMetaValue(meta, 'date');
+  const security = nodeMetaValue(meta, 'security') === 'true';
+
+  const channelLabel = relType === 'prerelease'
+    ? 'Pre-release'
+    : ((relType === 'lts' || lts) ? (lts ? `LTS ${lts}` : 'LTS') : 'Current');
+  const channelClass = relType === 'prerelease'
+    ? 'badge-prerelease'
+    : ((relType === 'lts' || lts) ? 'badge-lts' : 'badge-nts');
+
+  const badges = [`<span class="badge-tag ${channelClass}">${escapeHtml(channelLabel)}</span>`];
+  if (npm) badges.push(`<span class="badge-tag badge-meta">Bundled npm ${escapeHtml(npm)}</span>`);
+  if (modules) badges.push(`<span class="badge-tag badge-meta">Node ABI ${escapeHtml(modules)}</span>`);
+  if (date) badges.push(`<span class="badge-tag badge-meta">${escapeHtml(date)}</span>`);
+  if (security) badges.push('<span class="badge-tag badge-security">Security</span>');
+  return badges.join('');
+}
+
 function renderInstalledList() {
   if (!installedListEl) return;
   installedListEl.innerHTML = '';
@@ -1960,14 +2296,15 @@ function renderInstalledList() {
     const safeExe = escapeHtml(item.executablePath || meta.exeName);
     const safePath = escapeHtml(item.path);
 
-    const typeBadgeClass = (item.type === 'nts' || item.type === 'stable') ? 'badge-nts' : 'badge-ts';
+    const badgeClass = typeBadgeClass(item.type);
 
     card.innerHTML = `
       <div class="card-top">
         <div class="card-title-group">
           <h3>${escapeHtml(meta.displayName)} ${safeVer}</h3>
-          <span class="badge-tag ${typeBadgeClass}">${safeType}</span>
+          <span class="badge-tag ${badgeClass}">${safeType}</span>
           <span class="badge-tag badge-nts">${safeArch}</span>
+          ${engineId === 'node' ? renderNodeMetaBadges(item.meta, item.type) : ''}
           ${item.isActive && enabled ? '<span class="badge-tag badge-active">Active</span>' : ''}
         </div>
       </div>
@@ -2180,6 +2517,50 @@ function syncGoBranchSelect(releases) {
   selectEl.value = filter.branch;
 }
 
+function syncNodeFilterControls() {
+  if (typeof document === 'undefined') return;
+  const filter = (appState.engineFilters && appState.engineFilters.node) || {
+    channel: 'lts', arch: 'x64', search: '', prerelease: false, limit: 30
+  };
+
+  const channelButtons = [
+    { channel: 'lts', id: 'btn-node-channel-lts' },
+    { channel: 'current', id: 'btn-node-channel-current' },
+    { channel: 'all', id: 'btn-node-channel-all' }
+  ];
+  channelButtons.forEach(({ channel, id }) => {
+    const btn = document.getElementById(id);
+    if (btn) {
+      btn.classList.toggle('active', filter.channel === channel);
+      btn.setAttribute('aria-pressed', filter.channel === channel ? 'true' : 'false');
+    }
+  });
+
+  const prereleaseEl = document.getElementById('node-prerelease-toggle');
+  if (prereleaseEl) prereleaseEl.checked = Boolean(filter.prerelease);
+
+  const searchEl = document.getElementById('node-release-search');
+  if (searchEl) searchEl.value = String(filter.search || '');
+
+  const limitEl = document.getElementById('node-release-limit');
+  if (limitEl) limitEl.value = String(filter.limit);
+
+  const releases = (appState.remoteReleasesByEngine && appState.remoteReleasesByEngine.node) || [];
+  const availableArchs = new Set((Array.isArray(releases) ? releases : []).map((r) => r && (r.arch || 'x64')).filter(Boolean));
+  const archOrder = ['x64', 'arm64', 'x86'];
+  if (releases.length > 0 && !availableArchs.has(filter.arch)) {
+    const fallback = archOrder.find((arch) => availableArchs.has(arch));
+    if (fallback) filter.arch = fallback;
+  }
+  archOrder.forEach((arch) => {
+    const btn = document.getElementById(`btn-node-arch-${arch}`);
+    if (!btn) return;
+    btn.classList.toggle('active', filter.arch === arch);
+    btn.classList.toggle('hidden', releases.length > 0 && !availableArchs.has(arch));
+    btn.setAttribute('aria-pressed', filter.arch === arch ? 'true' : 'false');
+  });
+}
+
 // LOAD REMOTE RELEASES
 async function loadRemoteReleases(targetEngineId = getActiveEngineId()) {
   const engineId = targetEngineId || getActiveEngineId();
@@ -2193,6 +2574,8 @@ async function loadRemoteReleases(targetEngineId = getActiveEngineId()) {
       appState.remoteReleases = list;
       if (engineId === 'go') {
         syncGoBranchSelect(list);
+      } else if (engineId === 'node') {
+        syncNodeFilterControls();
       } else {
         syncBranchChips(list);
       }
@@ -2229,6 +2612,30 @@ function renderRemoteList() {
         (r.zipName || '').toLowerCase().includes(q);
       return matchChannel && matchArch && matchBranch && matchSearch;
     });
+  } else if (engineId === 'node') {
+    const filter = (appState.engineFilters && appState.engineFilters.node) || { channel: 'lts', arch: 'x64', search: '', prerelease: false, limit: 30 };
+    const q = String(filter.search || '').toLowerCase().trim();
+    filtered = remoteReleases.filter((r) => {
+      const relType = String((r && r.type) || '').toLowerCase();
+      const isPrerelease = relType === 'prerelease';
+      if (isPrerelease && !filter.prerelease) return false;
+      let matchChannel = true;
+      if (filter.channel === 'lts') {
+        matchChannel = relType === 'lts';
+      } else if (filter.channel === 'current') {
+        matchChannel = relType === 'current' || (isPrerelease && filter.prerelease);
+      }
+      const matchArch = (r.arch || 'x64') === filter.arch;
+      const matchSearch = !q ||
+        (r.version || '').toLowerCase().includes(q) ||
+        (r.id || '').toLowerCase().includes(q) ||
+        (r.zipName || '').toLowerCase().includes(q);
+      return matchChannel && matchArch && matchSearch;
+    });
+    const limit = Number(filter.limit);
+    if (Number.isFinite(limit) && limit > 0) {
+      filtered = filtered.slice(0, limit);
+    }
   } else {
     filtered = remoteReleases.filter((r) => {
       const matchFlavor = r.type === currentFlavor;
@@ -2255,22 +2662,23 @@ function renderRemoteList() {
     const safeType = escapeHtml(rel.type);
     const safeArch = escapeHtml(rel.arch);
     const safeCompiler = escapeHtml(rel.compiler);
-    const safeSize = escapeHtml(rel.size);
+    const safeSize = escapeHtml(rel.size || '');
     const safeZip = escapeHtml(rel.zipName);
-    const typeBadgeClass = (rel.type === 'nts' || rel.type === 'stable') ? 'badge-nts' : 'badge-ts';
+    const badgeClass = typeBadgeClass(rel.type);
 
     card.innerHTML = `
       <div class="card-top">
         <div class="card-title-group">
           <h3>${escapeHtml(meta.displayName)} ${safeVer}</h3>
-          <span class="badge-tag ${typeBadgeClass}">${safeType}</span>
+          <span class="badge-tag ${badgeClass}">${safeType}</span>
           <span class="badge-tag badge-nts">${safeArch}</span>
+          ${engineId === 'node' ? renderNodeMetaBadges(rel.meta, rel.type) : ''}
           ${safeCompiler ? `<span class="badge-tag badge-compiler">${safeCompiler}</span>` : ''}
         </div>
       </div>
 
       <div class="card-meta">
-        <div>Release Size: <strong>${safeSize}</strong></div>
+        ${safeSize ? `<div>Release Size: <strong>${safeSize}</strong></div>` : ''}
         <div>Archive: <code>${safeZip}</code></div>
       </div>
 
@@ -3262,31 +3670,50 @@ function renderCliCheatSheet(engineId = getActiveEngineId()) {
   if (!sheetEl) return;
 
   const id = String(engineId || 'php').toLowerCase();
-  const rows = id === 'go'
-    ? [
-        { cmd: 'yawps status', desc: 'Show status across all engines & tools' },
-        { cmd: 'yawps go list', desc: 'List installed Go versions and active version' },
-        { cmd: 'yawps go install 1.24', desc: 'Download and install Go 1.24 (amd64)' },
-        { cmd: 'yawps go use 1.24', desc: 'Switch active version to Go 1.24' },
-        { cmd: 'yawps go update', desc: 'Check or install latest Go patch updates' },
-        { cmd: 'yawps go enable', desc: 'Restore Go workstation PATH, junction & GOROOT' },
-        { cmd: 'yawps go disable', desc: 'Disable Go on workstation without deleting versions' },
-        { cmd: 'yawps go config', desc: 'Inspect or update go env settings (GOPROXY, GOTOOLCHAIN, HKCU migration)' },
-        { cmd: 'yawps go tools', desc: 'Inspect, install, update, or rebuild global Go CLI tools' },
-        { cmd: 'yawps go env fix', desc: 'Wire Go junction, GOROOT, and User PATH' }
-      ]
-    : [
-        { cmd: 'yawps status', desc: 'Show status across all engines & tools' },
-        { cmd: 'yawps php list', desc: 'List installed PHP versions and active version' },
-        { cmd: 'yawps php install 8.3', desc: 'Download and install PHP 8.3 (NTS x64)' },
-        { cmd: 'yawps php use 8.3', desc: 'Switch active version to PHP 8.3' },
-        { cmd: 'yawps php update', desc: 'Check or install latest branch patch updates' },
-        { cmd: 'yawps php enable', desc: 'Restore PHP workstation PATH & junction' },
-        { cmd: 'yawps php disable', desc: 'Disable PHP on workstation without deleting versions' },
-        { cmd: 'yawps php ext list', desc: 'List extensions for active PHP' },
-        { cmd: 'yawps php ext enable mbstring', desc: 'Enable extension in php.ini' },
-        { cmd: 'yawps composer list', desc: 'List global Composer packages' }
-      ];
+  let rows;
+  if (id === 'go') {
+    rows = [
+      { cmd: 'yawps status', desc: 'Show status across all engines & tools' },
+      { cmd: 'yawps go list', desc: 'List installed Go versions and active version' },
+      { cmd: 'yawps go install 1.24', desc: 'Download and install Go 1.24 (amd64)' },
+      { cmd: 'yawps go use 1.24', desc: 'Switch active version to Go 1.24' },
+      { cmd: 'yawps go update', desc: 'Check or install latest Go patch updates' },
+      { cmd: 'yawps go enable', desc: 'Restore Go workstation PATH, junction & GOROOT' },
+      { cmd: 'yawps go disable', desc: 'Disable Go on workstation without deleting versions' },
+      { cmd: 'yawps go config', desc: 'Inspect or update go env settings (GOPROXY, GOTOOLCHAIN, HKCU migration)' },
+      { cmd: 'yawps go tools', desc: 'Inspect, install, update, or rebuild global Go CLI tools' },
+      { cmd: 'yawps go env fix', desc: 'Wire Go junction, GOROOT, and User PATH' }
+    ];
+  } else if (id === 'node') {
+    rows = [
+      { cmd: 'yawps status', desc: 'Show status across all engines & tools' },
+      { cmd: 'yawps node list', desc: 'List installed Node.js versions and active version' },
+      { cmd: 'yawps node install 24', desc: 'Download and install Node.js 24 LTS (x64)' },
+      { cmd: 'yawps node use 24', desc: 'Switch active version to Node.js 24' },
+      { cmd: 'yawps node update', desc: 'Check or install latest same-major Node.js updates' },
+      { cmd: 'yawps node enable', desc: 'Restore Node.js workstation PATH & junction' },
+      { cmd: 'yawps node disable', desc: 'Disable Node.js on workstation without deleting versions' },
+      { cmd: 'yawps node env fix', desc: 'Wire the Node.js root junction into User PATH' },
+      { cmd: 'yawps npm status', desc: 'Inspect npm availability, prefix, and global bin' },
+      { cmd: 'yawps pnpm status', desc: 'Inspect pnpm availability, PNPM_HOME, and store' },
+      { cmd: 'yawps yarn status', desc: 'Inspect Yarn Classic/Modern availability and config' },
+      { cmd: 'yawps corepack status', desc: 'Show Corepack source, shims, and managed managers' },
+      { cmd: 'yawps pkgman status', desc: 'Unified Node manager, Corepack, and conflict summary' }
+    ];
+  } else {
+    rows = [
+      { cmd: 'yawps status', desc: 'Show status across all engines & tools' },
+      { cmd: 'yawps php list', desc: 'List installed PHP versions and active version' },
+      { cmd: 'yawps php install 8.3', desc: 'Download and install PHP 8.3 (NTS x64)' },
+      { cmd: 'yawps php use 8.3', desc: 'Switch active version to PHP 8.3' },
+      { cmd: 'yawps php update', desc: 'Check or install latest branch patch updates' },
+      { cmd: 'yawps php enable', desc: 'Restore PHP workstation PATH & junction' },
+      { cmd: 'yawps php disable', desc: 'Disable PHP on workstation without deleting versions' },
+      { cmd: 'yawps php ext list', desc: 'List extensions for active PHP' },
+      { cmd: 'yawps php ext enable mbstring', desc: 'Enable extension in php.ini' },
+      { cmd: 'yawps composer list', desc: 'List global Composer packages' }
+    ];
+  }
 
   sheetEl.innerHTML = rows.map((row) => `
     <div class="cli-row">
@@ -3337,7 +3764,8 @@ function renderEnvironmentTab() {
   const normEntry = String(ps.pathEntry || '').trim().replace(/[\\/]+$/, '').toLowerCase();
   if (pathEntryEl) pathEntryEl.textContent = ps.pathEntry || '—';
   if (pathEntryItemEl) {
-    pathEntryItemEl.classList.toggle('hidden', !normEntry || normEntry === normCurrent);
+    const showPathEntry = engineId === 'node' || (normEntry && normEntry !== normCurrent);
+    pathEntryItemEl.classList.toggle('hidden', !showPathEntry);
   }
 
   // Render engine environment variables card (e.g., GOROOT & GOPATH for Go)
@@ -3371,6 +3799,9 @@ function renderEnvironmentTab() {
         if (upperName === 'GOPATH') {
           statusText = isConfigured ? 'Detected' : 'Not Set';
           tagClass = isConfigured ? 'ours' : 'external';
+        } else if (upperName === 'NODE_OPTIONS' || upperName === 'NPM_CONFIG_PREFIX') {
+          statusText = isConfigured ? 'Read-only' : 'Not Set';
+          tagClass = 'external';
         }
 
         const row = document.createElement('div');
@@ -3424,6 +3855,1485 @@ function renderEnvironmentTab() {
     detectedListEl.appendChild(row);
   });
 }
+
+// ==========================================
+// NODE PACKAGE MANAGERS TOOL IMPLEMENTATION
+// ==========================================
+
+const PKGMAN_MANAGER_IDS = ['npm', 'pnpm', 'yarn'];
+const PKGMAN_SUB_TABS = [
+  { tab: 'pkgman-tab-packages', button: 'pkgman-subtab-packages' },
+  { tab: 'pkgman-tab-settings', button: 'pkgman-subtab-settings' },
+  { tab: 'pkgman-tab-environment', button: 'pkgman-subtab-environment' }
+];
+const PKGMAN_PRESETS = ['typescript', 'ts-node', 'eslint', 'prettier', 'nodemon', 'serve', 'tsx', 'vitest'];
+const PKGMAN_SKIP_LABELS = {
+  'reserved-package': 'reserved package',
+  'manager-not-installed': 'manager not installed',
+  'unsupported-by-manager': 'unsupported by manager',
+  'dependency-unsatisfied': 'Node dependency unsatisfied',
+  'not-removable': 'not removable',
+  'unknown': 'unknown'
+};
+
+function hasPkgmanApi() {
+  return Boolean(
+    typeof window !== 'undefined' &&
+    window.api &&
+    typeof window.api.pkgmanGetStatus === 'function'
+  );
+}
+
+function canCallPkgman(method) {
+  return Boolean(hasPkgmanApi() && typeof window.api[method] === 'function');
+}
+
+async function callPkgman(method, ...args) {
+  if (!canCallPkgman(method)) {
+    throw new Error('Node Package Managers bridge method is not available yet');
+  }
+  return window.api[method](...args);
+}
+
+function normalizePkgmanManagerId(managerId) {
+  const id = String(managerId || '').toLowerCase().trim();
+  return PKGMAN_MANAGER_IDS.includes(id) ? id : 'npm';
+}
+
+function normalizePkgmanSubTab(subTabId) {
+  const id = String(subTabId || '').trim();
+  return PKGMAN_SUB_TABS.some((entry) => entry.tab === id) ? id : 'pkgman-tab-packages';
+}
+
+function getPkgmanManagerStatus(managerId) {
+  const id = normalizePkgmanManagerId(managerId);
+  const status = appState.pkgmanStatus;
+  const managers = status && Array.isArray(status.managers) ? status.managers : [];
+  return managers.find((manager) => manager && String(manager.id || '').toLowerCase() === id) || null;
+}
+
+function getPkgmanCapabilities(manager) {
+  return (manager && manager.capabilities && typeof manager.capabilities === 'object')
+    ? manager.capabilities
+    : {};
+}
+
+function getPkgmanVariant(manager) {
+  return String((manager && manager.variant) || '').toLowerCase();
+}
+
+function pkgmanManagerLabel(managerId) {
+  const manager = getPkgmanManagerStatus(managerId);
+  return manager && manager.displayName ? manager.displayName : normalizePkgmanManagerId(managerId);
+}
+
+function getPkgmanSelection(managerId) {
+  const id = normalizePkgmanManagerId(managerId);
+  if (!appState.pkgmanSelectionByManager) appState.pkgmanSelectionByManager = {};
+  if (!(appState.pkgmanSelectionByManager[id] instanceof Set)) {
+    appState.pkgmanSelectionByManager[id] = new Set();
+  }
+  return appState.pkgmanSelectionByManager[id];
+}
+
+function getPkgmanPackagesCache(managerId) {
+  const id = normalizePkgmanManagerId(managerId);
+  if (!appState.pkgmanPackagesByManager) appState.pkgmanPackagesByManager = {};
+  return Array.isArray(appState.pkgmanPackagesByManager[id]) ? appState.pkgmanPackagesByManager[id] : [];
+}
+
+function getPkgmanSettingsCache(managerId) {
+  const id = normalizePkgmanManagerId(managerId);
+  if (!appState.pkgmanSettingsByManager) appState.pkgmanSettingsByManager = {};
+  return appState.pkgmanSettingsByManager[id] || null;
+}
+
+function syncActivePkgmanCaches(managerId = appState.activePkgmanManager) {
+  const id = normalizePkgmanManagerId(managerId);
+  appState.pkgmanPackages = getPkgmanPackagesCache(id);
+  appState.pkgmanSettings = getPkgmanSettingsCache(id);
+  appState.pkgmanSelection = getPkgmanSelection(id);
+}
+
+function isReservedPkgmanPackage(name) {
+  const reserved = ['npm', 'pnpm', 'yarn', 'yarnpkg', 'corepack'];
+  let base = String(name || '').trim().toLowerCase();
+  if (base.startsWith('@')) {
+    const slash = base.indexOf('/');
+    if (slash >= 0) {
+      base = base.slice(slash + 1);
+      const at = base.indexOf('@');
+      if (at >= 0) base = base.slice(0, at);
+    }
+  } else {
+    const at = base.indexOf('@');
+    if (at > 0) base = base.slice(0, at);
+  }
+  return reserved.includes(base);
+}
+
+function pkgmanSkipLabel(code) {
+  return PKGMAN_SKIP_LABELS[String(code || '').toLowerCase()] || String(code || 'unknown');
+}
+
+function pkgmanIsMutable(manager) {
+  const status = appState.pkgmanStatus;
+  const caps = getPkgmanCapabilities(manager);
+  return Boolean(
+    status &&
+    status.dependencySatisfied &&
+    manager &&
+    manager.available &&
+    caps.globalPackages &&
+    !caps.projectLocalOnly
+  );
+}
+
+function pkgmanHomeLabel(manager) {
+  const id = normalizePkgmanManagerId(manager && manager.id);
+  if (id === 'pnpm') return 'PNPM_HOME';
+  if (id === 'yarn') return 'Yarn Home';
+  return 'Prefix';
+}
+
+function pkgmanHomeValue(manager) {
+  if (!manager) return '';
+  const id = normalizePkgmanManagerId(manager.id);
+  if (id === 'npm') return manager.prefix || manager.home || '';
+  return manager.home || manager.prefix || '';
+}
+
+function pkgmanOutdatedGuidance(manager) {
+  const variant = getPkgmanVariant(manager);
+  if (variant === 'yarn-modern') {
+    return 'Outdated checks are not supported for Yarn Modern; use yarn dlx for one-off executables.';
+  }
+  if (variant === 'yarn-classic') {
+    return 'Outdated checks are not supported for Yarn Classic; use yarn global upgrade.';
+  }
+  return '';
+}
+
+function pkgmanRepairLabel(manager) {
+  const variant = getPkgmanVariant(manager);
+  if (variant === 'yarn-modern') return '';
+  if (variant === 'pnpm' || variant === 'yarn-classic') return 'Reinstall All';
+  return 'Rebuild All';
+}
+
+function renderPkgmanStatusCard() {
+  if (typeof document === 'undefined') return;
+  const status = appState.pkgmanStatus;
+  const activeId = normalizePkgmanManagerId(appState.activePkgmanManager);
+  const manager = getPkgmanManagerStatus(activeId);
+
+  const setText = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+
+  setText('pkgman-status-title', 'Node Package Managers');
+  setText('pkgman-subtitle', 'Manage global packages, settings, and PATH ownership for npm, pnpm, and Yarn.');
+
+  const summaryParts = [];
+  if (manager) {
+    summaryParts.push(manager.displayName || activeId);
+    if (manager.version) summaryParts.push(`v${manager.version}`);
+    summaryParts.push(manager.available ? 'available' : 'unavailable');
+    if (manager.source) summaryParts.push(manager.source);
+  } else {
+    summaryParts.push('Select a package manager');
+  }
+  if (status && status.dependencySatisfied) {
+    if (status.nodeVersion) summaryParts.push(`Node ${status.nodeVersion}`);
+    if (status.nodeAbi) summaryParts.push(`ABI ${status.nodeAbi}`);
+  }
+  setText('pkgman-status-sub', summaryParts.join(' • '));
+
+  const depBadge = document.getElementById('pkgman-node-dependency-badge');
+  if (depBadge) {
+    if (appState.pkgmanError) {
+      depBadge.className = 'pkgman-dependency-badge warning';
+      depBadge.textContent = `Error: ${appState.pkgmanError}`;
+    } else if (!status) {
+      depBadge.className = 'pkgman-dependency-badge pending';
+      depBadge.textContent = 'Bridge pending';
+    } else if (status.dependencySatisfied) {
+      const nodeVersion = status.nodeVersion ? ` ${status.nodeVersion}` : '';
+      const abi = status.nodeAbi ? ` • ABI ${status.nodeAbi}` : '';
+      depBadge.className = 'pkgman-dependency-badge success';
+      depBadge.textContent = `Node${nodeVersion}${abi}`;
+    } else {
+      depBadge.className = 'pkgman-dependency-badge warning';
+      depBadge.textContent = status.dependencyMessage || 'Node dependency unavailable';
+    }
+  }
+
+  setText('pkgman-active-manager', manager && manager.displayName ? manager.displayName : activeId);
+  setText('pkgman-manager-version', manager ? (manager.version || (manager.available ? 'Detected' : 'Unavailable')) : '—');
+  setText('pkgman-manager-source', manager ? (manager.source || manager.variant || '—') : '—');
+  setText('pkgman-manager-prefix-label', `${pkgmanHomeLabel(manager)}:`);
+  setText('pkgman-manager-prefix', manager ? (pkgmanHomeValue(manager) || '—') : '—');
+  setText('pkgman-manager-bin-label', manager ? `${getPkgmanVariant(manager) === 'pnpm' ? 'pnpm bin -g' : 'Global Bin'}:` : 'Global Bin:');
+  setText('pkgman-manager-bin', manager ? (manager.globalBinDir || '—') : '—');
+  setText('pkgman-global-bin-state', manager
+    ? (manager.isGlobalBinInPath ? 'In User PATH' : (manager.globalBinPathState || 'Not in PATH'))
+    : '—');
+}
+
+function renderPkgmanManagerSelector() {
+  if (typeof document === 'undefined') return;
+  const activeId = normalizePkgmanManagerId(appState.activePkgmanManager);
+
+  PKGMAN_MANAGER_IDS.forEach((id) => {
+    const manager = getPkgmanManagerStatus(id);
+    const btn = document.getElementById(`pkgman-manager-btn-${id}`);
+    if (btn) {
+      btn.classList.toggle('active', id === activeId);
+      btn.setAttribute('aria-selected', id === activeId ? 'true' : 'false');
+    }
+    const badge = document.getElementById(`pkgman-manager-badge-${id}`);
+    if (badge) {
+      let label = '—';
+      if (manager) {
+        if (manager.available) {
+          const parts = [];
+          if (manager.variant) parts.push(manager.variant);
+          if (manager.source) parts.push(manager.source);
+          label = parts.length > 0 ? parts.join(' / ') : 'available';
+        } else {
+          label = manager.source || 'missing';
+        }
+      }
+      badge.textContent = label;
+    }
+  });
+}
+
+function syncPkgmanSubTabs() {
+  if (typeof document === 'undefined') return;
+  const active = normalizePkgmanSubTab(appState.activePkgmanSubTab);
+
+  PKGMAN_SUB_TABS.forEach(({ tab, button }) => {
+    const btn = document.getElementById(button);
+    if (btn) {
+      btn.classList.toggle('active', tab === active);
+      btn.setAttribute('aria-selected', tab === active ? 'true' : 'false');
+    }
+    const pane = document.getElementById(tab);
+    if (pane) pane.classList.toggle('active', tab === active);
+  });
+}
+
+function renderPkgmanPresets() {
+  const chipsEl = document.getElementById('pkgman-preset-chips');
+  if (!chipsEl) return;
+  chipsEl.innerHTML = PKGMAN_PRESETS.map((name) => `
+    <button class="tool-chip pkgman-preset-chip" data-package="${escapeHtml(name)}" type="button">${escapeHtml(name)}</button>
+  `).join('');
+}
+
+function renderPkgmanDriftBanner() {
+  const banner = document.getElementById('pkgman-drift-banner');
+  if (!banner) return;
+  const manager = getPkgmanManagerStatus(appState.activePkgmanManager);
+  const drift = manager && manager.drift;
+  const visible = Boolean(drift && drift.hasDrift && !drift.dismissed);
+  banner.classList.toggle('hidden', !visible);
+  if (!visible) return;
+
+  const textEl = document.getElementById('pkgman-drift-text');
+  if (textEl) {
+    const last = drift.lastNodeVersion || 'unknown';
+    const current = drift.currentNodeVersion || 'unknown';
+    const lastAbi = drift.lastNodeAbi || 'unknown';
+    const currentAbi = drift.currentNodeAbi || 'unknown';
+    textEl.textContent = `${manager.displayName} ABI drift: Node ${last} (ABI ${lastAbi}) -> Node ${current} (ABI ${currentAbi}); ${Number(drift.affectedPackages || 0)} package(s) affected. ${drift.message || ''}`.trim();
+  }
+
+  const repairBtn = document.getElementById('btn-pkgman-drift-repair');
+  const repairLabel = pkgmanRepairLabel(manager);
+  if (repairBtn) {
+    repairBtn.textContent = repairLabel;
+    repairBtn.classList.toggle('hidden', !repairLabel);
+    repairBtn.disabled = !pkgmanIsMutable(manager);
+  }
+  const updateBtn = document.getElementById('btn-pkgman-drift-update');
+  if (updateBtn) {
+    const caps = getPkgmanCapabilities(manager);
+    updateBtn.classList.toggle('hidden', !caps.outdatedCheck);
+    updateBtn.disabled = !pkgmanIsMutable(manager);
+  }
+}
+
+function renderPkgmanConflictBanner() {
+  const banner = document.getElementById('pkgman-conflict-banner');
+  if (!banner) return;
+  const status = appState.pkgmanStatus;
+  const manager = getPkgmanManagerStatus(appState.activePkgmanManager);
+  const conflicts = (status && Array.isArray(status.conflicts)) ? status.conflicts.slice() : [];
+  if (manager && manager.conflictMessage) conflicts.push(manager.conflictMessage);
+  const shadowed = (manager && Array.isArray(manager.shadowedPaths)) ? manager.shadowedPaths : [];
+
+  const visible = conflicts.length > 0 || shadowed.length > 0;
+  banner.classList.toggle('hidden', !visible);
+  if (!visible) return;
+
+  const textEl = document.getElementById('pkgman-conflict-text');
+  if (textEl) {
+    const parts = [];
+    if (conflicts.length > 0) parts.push(conflicts.join(' '));
+    if (manager && manager.executablePath) parts.push(`Resolved executable: ${manager.executablePath}`);
+    if (shadowed.length > 0) parts.push(`Shadowed paths: ${shadowed.join(', ')}`);
+    parts.push('YAWPS will not remove either installation automatically.');
+    textEl.textContent = parts.join(' ');
+  }
+}
+
+function renderPkgmanYarnModernNotice() {
+  const notice = document.getElementById('pkgman-yarn-modern-notice');
+  if (!notice) return;
+  const manager = getPkgmanManagerStatus(appState.activePkgmanManager);
+  const isModern = getPkgmanVariant(manager) === 'yarn-modern';
+  notice.classList.toggle('hidden', !isModern);
+  if (!isModern) return;
+  const textEl = document.getElementById('pkgman-yarn-modern-text');
+  if (textEl) {
+    textEl.textContent = 'Yarn 2+ installs dependencies inside each project. Project packageManager pins affect user shells through Corepack shims, but not YAWPS-invoked commands. YAWPS does not edit package.json, .yarnrc.yml, or lockfiles. Use yarn dlx for one-off executables.';
+  }
+}
+
+function renderPkgmanPackages() {
+  if (typeof document === 'undefined') return;
+  const manager = getPkgmanManagerStatus(appState.activePkgmanManager);
+  const managerId = normalizePkgmanManagerId(appState.activePkgmanManager);
+  const caps = getPkgmanCapabilities(manager);
+  const status = appState.pkgmanStatus;
+  const packages = getPkgmanPackagesCache(managerId);
+  const mutable = pkgmanIsMutable(manager);
+  const projectLocalOnly = Boolean(caps.projectLocalOnly);
+  const hasGlobalPackages = Boolean(caps.globalPackages) && !projectLocalOnly;
+
+  const guidanceEl = document.getElementById('pkgman-packages-guidance');
+  const guidanceText = document.getElementById('pkgman-packages-guidance-text');
+  let guidance = '';
+  if (!status) guidance = 'Node Package Managers bridge is pending; package actions will appear after phase 6.';
+  else if (!status.dependencySatisfied) guidance = status.dependencyMessage || 'Activate and enable a Node.js version to manage global packages.';
+  else if (!manager) guidance = 'Select a Node package manager.';
+  else if (!manager.available) guidance = `${manager.displayName} is not available. Install it or enable Corepack shims to manage packages.`;
+  else if (projectLocalOnly) guidance = 'Yarn Modern installs dependencies inside the project and has no global package surface. Use yarn dlx for one-off executables.';
+  if (guidanceEl) guidanceEl.classList.toggle('hidden', !guidance);
+  if (guidanceText) guidanceText.textContent = guidance;
+
+  const installCard = document.getElementById('pkgman-package-install-card');
+  if (installCard) installCard.classList.toggle('hidden', !hasGlobalPackages);
+  const installBtn = document.getElementById('btn-pkgman-install');
+  if (installBtn) installBtn.disabled = !hasGlobalPackages || !mutable;
+  const packageInput = document.getElementById('pkgman-package-input');
+  if (packageInput) packageInput.disabled = !hasGlobalPackages || !mutable;
+  const packageVersionInput = document.getElementById('pkgman-package-version-input');
+  if (packageVersionInput) packageVersionInput.disabled = !hasGlobalPackages || !mutable;
+  const toolbar = document.getElementById('pkgman-packages-toolbar');
+  if (toolbar) toolbar.classList.toggle('hidden', !hasGlobalPackages);
+  renderPkgmanPresets();
+
+  const selectAll = document.getElementById('pkgman-select-all');
+  const checkBtn = document.getElementById('btn-pkgman-check-updates');
+  const updateBtn = document.getElementById('btn-pkgman-update-all');
+  const repairBtn = document.getElementById('btn-pkgman-repair-all');
+  const removeBtn = document.getElementById('btn-pkgman-remove-selected');
+  const clearBtn = document.getElementById('btn-pkgman-clear-selection');
+  const outdatedGuidanceEl = document.getElementById('pkgman-outdated-guidance');
+  const outdatedTextEl = document.getElementById('pkgman-outdated-text');
+
+  const selection = getPkgmanSelection(managerId);
+  const allVisible = packages.filter((pkg) => pkg && !(pkg.reserved || isReservedPkgmanPackage(pkg.name)));
+  for (const name of Array.from(selection)) {
+    if (!packages.some((pkg) => pkg && pkg.name === name)) selection.delete(name);
+  }
+  const selectedCount = selection.size;
+
+  const selectableVisible = allVisible.filter((pkg) => mutable && pkg.removable !== false);
+  if (selectAll) {
+    selectAll.checked = selectableVisible.length > 0 && selectableVisible.every((pkg) => selection.has(pkg.name));
+    selectAll.indeterminate = !selectAll.checked && selectableVisible.some((pkg) => selection.has(pkg.name));
+    selectAll.disabled = !mutable || selectableVisible.length === 0;
+  }
+  const visibleCountEl = document.getElementById('pkgman-visible-count');
+  if (visibleCountEl) visibleCountEl.textContent = String(packages.length);
+  const countEl = document.getElementById('pkgman-packages-count');
+  if (countEl) countEl.textContent = String(packages.length);
+  const selectedBadge = document.getElementById('pkgman-selected-badge');
+  if (selectedBadge) {
+    selectedBadge.textContent = `${selectedCount} selected`;
+    selectedBadge.classList.toggle('hidden', selectedCount === 0);
+  }
+  const selectedCountEl = document.getElementById('pkgman-selected-count');
+  if (selectedCountEl) selectedCountEl.textContent = String(selectedCount);
+
+  if (checkBtn) {
+    checkBtn.classList.toggle('hidden', !hasGlobalPackages || !caps.outdatedCheck);
+    checkBtn.disabled = !hasGlobalPackages || !caps.outdatedCheck;
+  }
+  if (updateBtn) updateBtn.disabled = !mutable;
+  if (repairBtn) {
+    const label = pkgmanRepairLabel(manager);
+    repairBtn.textContent = label;
+    repairBtn.classList.toggle('hidden', !label || !hasGlobalPackages);
+    repairBtn.disabled = !mutable;
+  }
+  if (removeBtn) {
+    removeBtn.classList.toggle('hidden', selectedCount === 0);
+    removeBtn.disabled = !mutable;
+  }
+  if (clearBtn) clearBtn.classList.toggle('hidden', selectedCount === 0);
+  const outdatedGuidance = pkgmanOutdatedGuidance(manager) || (manager && manager.outdatedError) || '';
+  if (outdatedGuidanceEl) outdatedGuidanceEl.classList.toggle('hidden', !outdatedGuidance);
+  if (outdatedTextEl) outdatedTextEl.textContent = outdatedGuidance;
+
+  const listEl = document.getElementById('pkgman-package-list');
+  const emptyEl = document.getElementById('pkgman-packages-empty');
+  if (!listEl) return;
+  listEl.innerHTML = '';
+  if (!hasGlobalPackages || packages.length === 0) {
+    if (emptyEl) {
+      emptyEl.classList.remove('hidden');
+      const titleEl = document.getElementById('pkgman-packages-empty-title');
+      const descEl = document.getElementById('pkgman-packages-empty-desc');
+      if (titleEl) titleEl.textContent = hasGlobalPackages ? 'No Global Packages Installed' : 'Global Packages Unavailable';
+      if (descEl) descEl.textContent = hasGlobalPackages
+        ? `No global ${manager ? manager.displayName : managerId} packages are installed yet.`
+        : (guidance || 'Global package management is not available for this manager.');
+    }
+    return;
+  }
+  if (emptyEl) emptyEl.classList.add('hidden');
+
+  listEl.innerHTML = packages.map((pkg) => {
+    const reserved = Boolean(pkg.reserved || isReservedPkgmanPackage(pkg.name));
+    const removable = pkg.removable !== false && !reserved;
+    const selected = selection.has(pkg.name);
+    const outdated = Boolean(pkg.isOutdated);
+    return `
+      <div class="composer-pkg-row pkgman-pkg-row${selected ? ' selected' : ''}">
+        <div class="pkg-select-col">
+          <input type="checkbox" class="pkg-checkbox pkgman-pkg-checkbox" data-package="${escapeHtml(pkg.name)}"${selected ? ' checked' : ''}${(!removable || !mutable) ? ' disabled' : ''} aria-label="Select ${escapeHtml(pkg.name)}">
+        </div>
+        <div class="pkg-row-main">
+          <div class="pkg-row-top">
+            <span class="pkg-row-title">${escapeHtml(pkg.name)}</span>
+            <div class="pkg-row-badges">
+              <span class="pkg-ver-badge">${escapeHtml(pkg.version || 'unknown')}</span>
+              ${outdated && pkg.latest ? `<span class="pkg-constraint-badge">Update: ${escapeHtml(pkg.latest)}</span>` : ''}
+              ${reserved ? '<span class="pkg-constraint-badge">Provisioned by Node/Corepack</span>' : ''}
+              ${pkg.isPreset ? '<span class="pkg-license-tag">Preset</span>' : ''}
+              ${pkg.engineCompatible === false ? `<span class="pkg-constraint-badge">Requires Node ${escapeHtml(pkg.enginesNode || 'newer')}</span>` : ''}
+            </div>
+          </div>
+          <div class="pkg-row-desc">${escapeHtml(pkg.description || (reserved ? 'Reserved manager package; provision it through Node.js/Corepack.' : 'No description provided.'))}</div>
+        </div>
+        <div class="pkg-row-actions">
+          <button class="btn btn-xs btn-secondary pkgman-pkg-update" data-package="${escapeHtml(pkg.name)}" type="button"${(reserved || !removable || !mutable) ? ' disabled' : ''}>Update</button>
+          <button class="btn btn-xs btn-danger pkgman-pkg-remove" data-package="${escapeHtml(pkg.name)}" type="button"${(reserved || !removable || !mutable) ? ' disabled' : ''}>Remove</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderPkgmanSettings() {
+  if (typeof document === 'undefined') return;
+  const manager = getPkgmanManagerStatus(appState.activePkgmanManager);
+  const snapshot = getPkgmanSettingsCache(appState.activePkgmanManager) || appState.pkgmanSettings;
+  const contentEl = document.getElementById('pkgman-settings-content');
+  const guidanceEl = document.getElementById('pkgman-settings-guidance');
+  const guidanceText = document.getElementById('pkgman-settings-guidance-text');
+  const actionsEl = document.getElementById('pkgman-settings-actions');
+  const saveBtn = document.getElementById('btn-pkgman-settings-save');
+  const resetBtn = document.getElementById('btn-pkgman-settings-reset');
+  if (!contentEl) return;
+
+  let guidance = '';
+  if (!snapshot) {
+    guidance = hasPkgmanApi()
+      ? 'Settings are loading or unavailable for this manager.'
+      : 'Settings bridge is pending; values will appear after phase 6.';
+  } else if (snapshot.dependencySatisfied === false) {
+    guidance = snapshot.dependencyMessage || 'Activate and enable Node.js to edit manager settings.';
+  }
+  if (guidanceEl) guidanceEl.classList.toggle('hidden', !guidance);
+  if (guidanceText) guidanceText.textContent = guidance;
+
+  if (!snapshot) {
+    contentEl.innerHTML = '';
+    if (actionsEl) actionsEl.classList.add('hidden');
+    return;
+  }
+
+  const editableMode = snapshot.settingsMode === 'editable' || snapshot.settingsMode === 'shared';
+  if (actionsEl) actionsEl.classList.remove('hidden');
+  if (saveBtn) {
+    saveBtn.classList.toggle('hidden', !editableMode);
+    saveBtn.disabled = !editableMode;
+  }
+  if (resetBtn) resetBtn.classList.toggle('hidden', !editableMode);
+
+  const renderBadges = (entry) => {
+    const badges = [];
+    if (entry.scope) badges.push(`<span class="pkgman-scope-badge">${escapeHtml(entry.scope)}</span>`);
+    if (entry.hasOverride || entry.overrideScope) {
+      badges.push(`<span class="pkgman-override-badge">Override: ${escapeHtml(entry.overrideScope || 'yes')}</span>`);
+    }
+    if (entry.isSecret) badges.push('<span class="pkgman-secret-badge">Masked</span>');
+    return badges.join('');
+  };
+
+  const renderEntry = (entry, forceReadOnly) => {
+    const isReadOnly = forceReadOnly || entry.readOnly || !entry.isCurated || !editableMode;
+    const key = escapeHtml(entry.key);
+    if (isReadOnly) {
+      const display = entry.isSecret ? (entry.maskedValue || '••••') : (entry.value || '');
+      return `
+        <div class="pkgman-setting-row is-readonly">
+          <div class="pkgman-setting-main">
+            <code class="pkgman-setting-key">${key}</code>
+            <code class="pkgman-setting-value">${escapeHtml(display)}</code>
+            ${entry.description ? `<span class="pkgman-setting-desc">${escapeHtml(entry.description)}</span>` : ''}
+          </div>
+          <div class="pkgman-setting-badges">${renderBadges(entry)}<span class="pkgman-scope-badge">Read-only</span></div>
+        </div>
+      `;
+    }
+    const value = entry.isSecret ? '' : escapeHtml(entry.value || '');
+    const placeholder = entry.isSecret ? `placeholder="${escapeHtml(entry.maskedValue || '•••• (unchanged)')}"` : '';
+    return `
+      <div class="pkgman-setting-row">
+        <div class="pkgman-setting-main">
+          <label class="pkgman-setting-key" for="pkgman-setting-${key}">${key}</label>
+          <input class="pkgman-setting-input" id="pkgman-setting-${key}" data-pkgman-setting-key="${key}"${entry.isSecret ? ' data-pkgman-setting-secret="true"' : ''} value="${value}" ${placeholder}>
+          ${entry.description ? `<span class="pkgman-setting-desc">${escapeHtml(entry.description)}</span>` : ''}
+        </div>
+        <div class="pkgman-setting-badges">${renderBadges(entry)}</div>
+      </div>
+    `;
+  };
+
+  const curated = Array.isArray(snapshot.curated) ? snapshot.curated : [];
+  const raw = Array.isArray(snapshot.entries) ? snapshot.entries : [];
+  const configPaths = Array.isArray(snapshot.configPaths) ? snapshot.configPaths : [];
+  contentEl.innerHTML = `
+    <div class="info-card pkgman-settings-card">
+      <h3>${escapeHtml(manager && manager.displayName ? manager.displayName : snapshot.managerId || 'Manager')} Settings</h3>
+      <p class="pkgman-settings-meta">Mode: <strong>${escapeHtml(snapshot.settingsMode || 'readonly')}</strong>${configPaths.length > 0 ? ` • Config: ${configPaths.map((p) => `<code>${escapeHtml(p)}</code>`).join(', ')}` : ''}</p>
+      ${snapshot.hasSecrets ? '<p class="pkgman-settings-note">Secrets are masked and are never prefilled into editable inputs.</p>' : ''}
+      <div class="pkgman-settings-list">${curated.map((entry) => renderEntry(entry, false)).join('') || '<div class="pkgman-empty-inline">No curated settings.</div>'}</div>
+      <h4 class="pkgman-settings-subtitle">Raw Entries (read-only)</h4>
+      <div class="pkgman-settings-list">${raw.map((entry) => renderEntry(entry, true)).join('') || '<div class="pkgman-empty-inline">No raw entries reported.</div>'}</div>
+    </div>
+  `;
+}
+
+function renderPkgmanEnvironment() {
+  if (typeof document === 'undefined') return;
+  const status = appState.pkgmanStatus;
+  const manager = getPkgmanManagerStatus(appState.activePkgmanManager);
+  const caps = getPkgmanCapabilities(manager);
+  const setText = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+
+  setText('pkgman-env-prefix-label', `${pkgmanHomeLabel(manager)}:`);
+  setText('pkgman-env-prefix', manager ? (pkgmanHomeValue(manager) || '—') : '—');
+  setText('pkgman-env-bin-label', manager && getPkgmanVariant(manager) === 'pnpm' ? 'pnpm bin -g:' : 'Global Bin:');
+  setText('pkgman-env-bin', manager ? (manager.globalBinDir || '—') : '—');
+  setText('pkgman-env-path-state', manager
+    ? (manager.isGlobalBinInPath ? 'In User PATH' : (manager.globalBinPathState || 'Not in PATH'))
+    : '—');
+  setText('pkgman-env-store-label', manager && getPkgmanVariant(manager) === 'pnpm' ? 'pnpm Store:' : 'Cache:');
+  setText('pkgman-env-store', manager ? (manager.cacheDir || '—') : '—');
+  const configPaths = manager && Array.isArray(manager.configPaths) ? manager.configPaths : [];
+  setText('pkgman-env-config', configPaths.length > 0 ? configPaths.join(' • ') : '—');
+
+  const binBtn = document.getElementById('btn-pkgman-toggle-bin');
+  if (binBtn) {
+    const canManage = Boolean(manager && manager.available && caps.globalPackages && !caps.projectLocalOnly && status && status.dependencySatisfied);
+    binBtn.classList.toggle('hidden', !canManage);
+    binBtn.disabled = !canManage;
+    binBtn.textContent = manager && manager.isGlobalBinInPath ? 'Remove from PATH' : 'Add to PATH';
+  }
+
+  const cacheStates = [
+    { id: 'btn-pkgman-cache-status', enabled: Boolean(caps.cacheStatus) },
+    { id: 'btn-pkgman-cache-clean', enabled: Boolean(caps.cacheClean) },
+    { id: 'btn-pkgman-cache-verify', enabled: Boolean(caps.cacheVerify) },
+    { id: 'btn-pkgman-cache-prune', enabled: Boolean(caps.cachePrune) }
+  ];
+  cacheStates.forEach(({ id, enabled }) => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.classList.toggle('hidden', !enabled);
+    btn.disabled = !enabled || !manager || !manager.available;
+  });
+
+  const stale = (status && Array.isArray(status.stalePathEntries)) ? status.stalePathEntries : [];
+  const staleWarning = document.getElementById('pkgman-stale-path-warning');
+  if (staleWarning) staleWarning.classList.toggle('hidden', stale.length === 0);
+  const staleText = document.getElementById('pkgman-stale-path-text');
+  if (staleText) staleText.textContent = stale.join(' • ');
+
+  const pnpmGuidance = document.getElementById('pkgman-pnpm-guidance');
+  const pnpmText = document.getElementById('pkgman-pnpm-guidance-text');
+  const isPnpm = getPkgmanVariant(manager) === 'pnpm';
+  if (pnpmGuidance) pnpmGuidance.classList.toggle('hidden', !isPnpm);
+  if (pnpmText && isPnpm) {
+    const notes = manager && Array.isArray(manager.notes) ? manager.notes : [];
+    pnpmText.textContent = 'pnpm build scripts are blocked until approved. Review build-approval guidance before installing packages with native build steps. The pnpm runtime command can manage Node outside YAWPS; YAWPS switch remains authoritative.' + (notes.length > 0 ? ` Notes: ${notes.join(' ')}` : '');
+  }
+}
+
+function renderPkgmanCorepack() {
+  if (typeof document === 'undefined') return;
+  const status = appState.pkgmanStatus;
+  const corepack = (status && status.corepack) || null;
+  const setText = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+
+  const badge = document.getElementById('pkgman-corepack-badge');
+  if (badge) {
+    if (!corepack) {
+      badge.textContent = 'Unavailable';
+      badge.className = 'badge-status not-installed';
+    } else {
+      badge.textContent = `${corepack.source || 'missing'}${corepack.version ? ` ${corepack.version}` : ''}`;
+      badge.className = `badge-status ${corepack.available ? 'installed' : 'not-installed'}`;
+    }
+  }
+  setText('pkgman-corepack-enabled', corepack ? (corepack.enabled ? 'Shims enabled' : 'Shims disabled') : 'Shims unavailable');
+  setText('pkgman-corepack-home', (corepack && corepack.corepackHome) || '—');
+  setText('pkgman-corepack-shims', (corepack && corepack.shimsDir) || '—');
+  setText('pkgman-corepack-shims-path', corepack
+    ? (corepack.isShimsInPath ? 'In User PATH' : 'Not in User PATH')
+    : '—');
+
+  const prompt = document.getElementById('pkgman-corepack-enable-prompt');
+  if (prompt) {
+    const managed = corepack && Array.isArray(corepack.managedManagers) ? corepack.managedManagers : [];
+    const disabledManaged = managed.some((entry) => String((entry && entry.source) || '').toLowerCase() === 'corepack-disabled' || /disabled/i.test(String((entry && entry.reason) || '')));
+    prompt.classList.toggle('hidden', !corepack || (corepack.enabled && !disabledManaged));
+  }
+
+  const managersEl = document.getElementById('pkgman-corepack-managers');
+  if (managersEl) {
+    const managed = corepack && Array.isArray(corepack.managedManagers) ? corepack.managedManagers : [];
+    if (managed.length === 0) {
+      managersEl.innerHTML = '<div class="pkgman-empty-inline">No Corepack-managed managers detected.</div>';
+    } else {
+      managersEl.innerHTML = managed.map((entry) => {
+        let state = 'Unavailable';
+        if (entry.available) state = entry.provisioned ? (entry.version || 'Provisioned') : 'Not provisioned';
+        const reason = entry.reason ? ` — ${entry.reason}` : '';
+        return `
+          <div class="pkgman-corepack-manager-row">
+            <strong>${escapeHtml(entry.id || '')}</strong>
+            <span class="pkgman-corepack-state">${escapeHtml(state)}</span>
+            <span class="pkgman-corepack-source">${escapeHtml(entry.source || '')}${escapeHtml(reason)}</span>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  const conflictEl = document.getElementById('pkgman-corepack-conflict');
+  if (conflictEl) {
+    const message = (corepack && corepack.conflictMessage) || '';
+    conflictEl.textContent = message;
+    conflictEl.classList.toggle('hidden', !message);
+  }
+
+  const installBtn = document.getElementById('btn-pkgman-corepack-install');
+  const enableBtn = document.getElementById('btn-pkgman-corepack-enable');
+  const disableBtn = document.getElementById('btn-pkgman-corepack-disable');
+  const provisionBtn = document.getElementById('btn-pkgman-corepack-provision');
+  const cacheBtn = document.getElementById('btn-pkgman-corepack-cache-clean');
+  if (installBtn) installBtn.disabled = !corepack;
+  if (enableBtn) enableBtn.disabled = !corepack || corepack.enabled;
+  if (disableBtn) disableBtn.disabled = !corepack || !corepack.enabled;
+  if (cacheBtn) cacheBtn.disabled = !corepack || !corepack.available;
+  if (provisionBtn) {
+    const versionInput = document.getElementById('pkgman-corepack-version-input');
+    provisionBtn.disabled = !corepack || !corepack.available || !versionInput || !String(versionInput.value || '').trim();
+  }
+}
+
+function renderPkgmanCleanupResult(result) {
+  if (typeof document === 'undefined') return;
+  if (!result) {
+    const envEl = document.getElementById('pkgman-cleanup-result');
+    if (envEl) {
+      envEl.classList.add('hidden');
+      envEl.innerHTML = '';
+    }
+    const modalEl = document.getElementById('pkgman-cleanup-modal-result');
+    if (modalEl) {
+      modalEl.classList.add('hidden');
+      modalEl.innerHTML = '';
+    }
+    return;
+  }
+
+  const sections = [];
+  if (result.message) sections.push(`<p>${escapeHtml(result.message)}</p>`);
+  const warnings = Array.isArray(result.warnings) ? result.warnings.slice() : [];
+  if (Array.isArray(result.preservedPathEntries)) {
+    result.preservedPathEntries.forEach((entry) => warnings.push(`preserved pre-existing PATH entry: ${entry}`));
+  }
+  if (warnings.length > 0) {
+    sections.push(`<div><strong>Warnings</strong><ul>${warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul></div>`);
+  }
+  if (Array.isArray(result.deletedPaths) && result.deletedPaths.length > 0) {
+    sections.push(`<div><strong>Removed paths</strong><ul>${result.deletedPaths.map((p) => `<li><code>${escapeHtml(p)}</code></li>`).join('')}</ul></div>`);
+  }
+  if (Array.isArray(result.skipped) && result.skipped.length > 0) {
+    sections.push(`<div><strong>Skipped</strong><ul>${result.skipped.map((s) => `<li>${escapeHtml(s.name || '')} - ${escapeHtml(pkgmanSkipLabel(s.code))}</li>`).join('')}</ul></div>`);
+  }
+  const html = sections.join('') || '<p>Cleanup completed.</p>';
+  const envEl = document.getElementById('pkgman-cleanup-result');
+  if (envEl) {
+    envEl.innerHTML = html;
+    envEl.classList.remove('hidden');
+  }
+  const modalEl = document.getElementById('pkgman-cleanup-modal-result');
+  if (modalEl) {
+    modalEl.innerHTML = html;
+    modalEl.classList.remove('hidden');
+  }
+}
+
+function renderPkgmanOperationResult(result, actionLabel) {
+  if (typeof document === 'undefined') return;
+  const el = document.getElementById('pkgman-operation-result');
+  if (!el) return;
+  if (!result) {
+    el.classList.add('hidden');
+    el.innerHTML = '';
+    return;
+  }
+  const failed = Array.isArray(result.failed) ? result.failed : [];
+  const skipped = Array.isArray(result.skipped) ? result.skipped : [];
+  const succeeded = Array.isArray(result.succeeded) ? result.succeeded : [];
+  const parts = [`<div class="pkgman-result-title">${escapeHtml(actionLabel || result.action || 'Operation')}: ${result.success ? 'Succeeded' : 'Failed'}</div>`];
+  if (succeeded.length > 0) {
+    parts.push(`<div>Succeeded: ${succeeded.map((name) => `<code>${escapeHtml(name)}</code>`).join(', ')}</div>`);
+  }
+  if (failed.length > 0) {
+    parts.push(`<div>Failed: ${failed.map((entry) => `<code>${escapeHtml(entry.name || '')}</code> (${escapeHtml(entry.error || 'error')})`).join(', ')}</div>`);
+  }
+  if (skipped.length > 0) {
+    parts.push(`<div>Skipped: ${skipped.map((entry) => `<code>${escapeHtml(entry.name || '')}</code> - ${escapeHtml(pkgmanSkipLabel(entry.code))}`).join(', ')}</div>`);
+  }
+  if (result.error) parts.push(`<div class="pkgman-result-error">${escapeHtml(result.error)}</div>`);
+  if (result.output) parts.push(`<pre class="pkgman-result-output">${escapeHtml(result.output)}</pre>`);
+  el.innerHTML = parts.join('');
+  el.classList.remove('hidden');
+}
+
+function renderPkgmanShell() {
+  renderPkgmanStatusCard();
+  renderPkgmanManagerSelector();
+  syncPkgmanSubTabs();
+  renderPkgmanDriftBanner();
+  renderPkgmanConflictBanner();
+  renderPkgmanYarnModernNotice();
+  renderPkgmanPackages();
+  renderPkgmanSettings();
+  renderPkgmanEnvironment();
+  renderPkgmanCorepack();
+  renderPkgmanConsole();
+}
+
+function getPkgmanConsoleLines() {
+  if (!appState.pkgmanConsoleLines) appState.pkgmanConsoleLines = {};
+  return appState.pkgmanConsoleLines;
+}
+
+function renderPkgmanConsole() {
+  const output = document.getElementById('pkgman-console-output');
+  if (!output) return;
+  const lines = getPkgmanConsoleLines();
+  const active = normalizePkgmanManagerId(appState.activePkgmanManager);
+  const combined = [].concat(lines[active] || [], lines.corepack || []);
+  output.textContent = combined.join('\n') + (combined.length > 0 ? '\n' : '');
+}
+
+function openPkgmanConsoleDrawer(title = 'Node Package Manager Output') {
+  const drawer = document.getElementById('pkgman-console-drawer');
+  if (!drawer) return;
+  const titleEl = document.getElementById('pkgman-console-title');
+  if (titleEl) titleEl.textContent = title;
+  const spinner = document.getElementById('pkgman-console-spinner');
+  if (spinner) spinner.classList.remove('hidden');
+  drawer.classList.remove('hidden');
+}
+
+function finishPkgmanConsoleDrawer() {
+  const spinner = document.getElementById('pkgman-console-spinner');
+  if (spinner) spinner.classList.add('hidden');
+}
+
+function closePkgmanConsoleDrawer() {
+  const drawer = document.getElementById('pkgman-console-drawer');
+  if (drawer) drawer.classList.add('hidden');
+}
+
+function appendPkgmanConsoleLog(toolId, line) {
+  const id = String(toolId || '').toLowerCase();
+  if (!['npm', 'pnpm', 'yarn', 'corepack'].includes(id)) return;
+  const lines = getPkgmanConsoleLines();
+  if (!Array.isArray(lines[id])) lines[id] = [];
+  lines[id].push(String(line || ''));
+  const active = normalizePkgmanManagerId(appState.activePkgmanManager);
+  if (id === active || id === 'corepack') {
+    openPkgmanConsoleDrawer(`${id === 'corepack' ? 'Corepack' : pkgmanManagerLabel(active)} Output Console`);
+    renderPkgmanConsole();
+  }
+}
+
+function clearPkgmanConsoleLog() {
+  const active = normalizePkgmanManagerId(appState.activePkgmanManager);
+  const lines = getPkgmanConsoleLines();
+  lines[active] = [];
+  lines.corepack = [];
+  renderPkgmanConsole();
+}
+
+function showPkgmanReservedGuidance(name) {
+  showToast(`${name} is provisioned through Node.js/Corepack and cannot be managed as a global package here.`, true);
+}
+
+async function refreshPkgmanStatus() {
+  if (!canCallPkgman('pkgmanGetStatus')) return;
+  const status = await callPkgman('pkgmanGetStatus');
+  appState.pkgmanStatus = status || null;
+  appState.pkgmanError = null;
+}
+
+function applyPkgmanSnapshot(snapshot) {
+  if (!snapshot || !appState.pkgmanStatus) return;
+  const managers = Array.isArray(appState.pkgmanStatus.managers) ? appState.pkgmanStatus.managers.slice() : [];
+  const id = normalizePkgmanManagerId(snapshot.id);
+  const idx = managers.findIndex((manager) => manager && normalizePkgmanManagerId(manager.id) === id);
+  if (idx >= 0) managers[idx] = snapshot;
+  else managers.push(snapshot);
+  appState.pkgmanStatus.managers = managers;
+}
+
+async function loadPkgmanManagerData(managerId, force = false) {
+  const id = normalizePkgmanManagerId(managerId);
+  const manager = getPkgmanManagerStatus(id);
+  if (!manager) {
+    syncActivePkgmanCaches(appState.activePkgmanManager);
+    return;
+  }
+  const caps = getPkgmanCapabilities(manager);
+  if (!manager.available) {
+    appState.pkgmanPackagesByManager[id] = [];
+    syncActivePkgmanCaches(appState.activePkgmanManager);
+    return;
+  }
+
+  const errors = [];
+  const tasks = [];
+  if (caps.globalPackages && canCallPkgman('pkgmanGetGlobalPackages') && (force || !Object.prototype.hasOwnProperty.call(appState.pkgmanPackagesByManager, id))) {
+    tasks.push(callPkgman('pkgmanGetGlobalPackages', id).then((packages) => {
+      appState.pkgmanPackagesByManager[id] = Array.isArray(packages) ? packages : [];
+    }).catch((err) => {
+      errors.push(err);
+    }));
+  }
+  if (canCallPkgman('pkgmanGetSettings') && (force || !Object.prototype.hasOwnProperty.call(appState.pkgmanSettingsByManager, id))) {
+    tasks.push(callPkgman('pkgmanGetSettings', id).then((snapshot) => {
+      appState.pkgmanSettingsByManager[id] = snapshot || null;
+    }).catch((err) => {
+      errors.push(err);
+    }));
+  }
+  if (tasks.length > 0) await Promise.all(tasks);
+  syncActivePkgmanCaches(appState.activePkgmanManager);
+  if (errors.length > 0) {
+    appState.pkgmanError = errors[0].message || String(errors[0]);
+    showToast(`Node Package Managers data error: ${appState.pkgmanError}`, true);
+  }
+}
+
+async function setActivePkgmanManager(managerId) {
+  appState.activePkgmanManager = normalizePkgmanManagerId(managerId);
+  syncActivePkgmanCaches();
+  renderPkgmanShell();
+  if (hasPkgmanApi()) {
+    await loadPkgmanManagerData(appState.activePkgmanManager, false);
+    renderPkgmanShell();
+  }
+}
+
+function switchPkgmanSubTab(subTabId) {
+  appState.activePkgmanSubTab = normalizePkgmanSubTab(subTabId);
+  syncPkgmanSubTabs();
+  renderPkgmanShell();
+}
+
+async function loadPkgmanTab(force = false) {
+  if (!hasPkgmanApi()) {
+    appState.pkgmanStatus = null;
+    appState.pkgmanError = null;
+    syncActivePkgmanCaches();
+    renderPkgmanShell();
+    return;
+  }
+
+  try {
+    const status = await callPkgman('pkgmanGetStatus');
+    appState.pkgmanStatus = status || null;
+    appState.pkgmanError = null;
+  } catch (err) {
+    appState.pkgmanError = err && err.message ? err.message : String(err);
+    showToast(`Node Package Managers status failed: ${appState.pkgmanError}`, true);
+  }
+
+  syncActivePkgmanCaches();
+  renderPkgmanShell();
+
+  if (!appState.pkgmanError) {
+    await loadPkgmanManagerData(appState.activePkgmanManager, force);
+    renderPkgmanShell();
+  }
+}
+
+async function reloadPkgmanManagerAndRender(managerId = appState.activePkgmanManager) {
+  if (hasPkgmanApi()) {
+    try {
+      await refreshPkgmanStatus();
+      await loadPkgmanManagerData(managerId, true);
+    } catch (err) {
+      appState.pkgmanError = err && err.message ? err.message : String(err);
+      showToast(`Node Package Managers error: ${appState.pkgmanError}`, true);
+    }
+  }
+  syncActivePkgmanCaches(appState.activePkgmanManager);
+  renderPkgmanShell();
+}
+
+function pkgmanMutationBlocked(manager) {
+  const status = appState.pkgmanStatus;
+  if (!status || !status.dependencySatisfied) {
+    showToast(status && status.dependencyMessage ? status.dependencyMessage : 'Activate and enable Node.js first.', true);
+    return true;
+  }
+  if (!manager || !manager.available) {
+    showToast(`${manager && manager.displayName ? manager.displayName : 'Manager'} is unavailable. Install it or enable Corepack shims.`, true);
+    return true;
+  }
+  const caps = getPkgmanCapabilities(manager);
+  if (caps.projectLocalOnly) {
+    showToast('This manager is project-local only; use yarn dlx for one-off executables.', true);
+    return true;
+  }
+  if (!caps.globalPackages) {
+    showToast('Global package operations are not supported by this manager.', true);
+    return true;
+  }
+  if (!hasPkgmanApi()) {
+    showToast('Node Package Managers bridge is pending.', true);
+    return true;
+  }
+  return false;
+}
+
+async function handlePkgmanInstall() {
+  const managerId = normalizePkgmanManagerId(appState.activePkgmanManager);
+  const manager = getPkgmanManagerStatus(managerId);
+  const nameInput = document.getElementById('pkgman-package-input');
+  const versionInput = document.getElementById('pkgman-package-version-input');
+  const name = nameInput ? nameInput.value.trim() : '';
+  const version = versionInput ? versionInput.value.trim() : '';
+  if (!name) {
+    showToast('Enter a package name.', true);
+    return;
+  }
+  if (isReservedPkgmanPackage(name)) {
+    showPkgmanReservedGuidance(name);
+    return;
+  }
+  if (pkgmanMutationBlocked(manager)) return;
+
+  openPkgmanConsoleDrawer(`${manager.displayName} install ${name}`);
+  try {
+    const result = await callPkgman('pkgmanInstallGlobalPackage', { managerId, packageName: name, version });
+    renderPkgmanOperationResult(result, `Install ${name}`);
+    showToast(result && result.success ? `Installed ${name}.` : `Install ${name} failed.`, !(result && result.success));
+    if (nameInput) nameInput.value = '';
+    if (versionInput) versionInput.value = '';
+    await reloadPkgmanManagerAndRender(managerId);
+  } catch (err) {
+    showToast(`Install ${name} failed: ${err.message}`, true);
+  } finally {
+    finishPkgmanConsoleDrawer();
+  }
+}
+
+async function handlePkgmanCheckUpdates() {
+  const managerId = normalizePkgmanManagerId(appState.activePkgmanManager);
+  const manager = getPkgmanManagerStatus(managerId);
+  const caps = getPkgmanCapabilities(manager);
+  if (!caps.outdatedCheck) {
+    showToast(pkgmanOutdatedGuidance(manager) || 'Outdated checks are not supported for this manager.', true);
+    return;
+  }
+  if (!hasPkgmanApi()) {
+    showToast('Node Package Managers bridge is pending.', true);
+    return;
+  }
+  try {
+    const packages = await callPkgman('pkgmanCheckGlobalPackageUpdates', managerId);
+    appState.pkgmanPackagesByManager[managerId] = Array.isArray(packages) ? packages : [];
+    await reloadPkgmanManagerAndRender(managerId);
+    showToast(`Checked ${pkgmanManagerLabel(managerId)} updates.`);
+  } catch (err) {
+    showToast(`Update check failed: ${err.message}`, true);
+  }
+}
+
+async function handlePkgmanUpdateAll() {
+  const managerId = normalizePkgmanManagerId(appState.activePkgmanManager);
+  const manager = getPkgmanManagerStatus(managerId);
+  if (pkgmanMutationBlocked(manager)) return;
+  openPkgmanConsoleDrawer(`${manager.displayName} update all`);
+  try {
+    const result = await callPkgman('pkgmanUpdateGlobalPackages', { managerId, names: [], all: true });
+    renderPkgmanOperationResult(result, 'Update All');
+    showToast(result && result.success ? 'Updated global packages.' : 'Update All failed.', !(result && result.success));
+    await reloadPkgmanManagerAndRender(managerId);
+  } catch (err) {
+    showToast(`Update All failed: ${err.message}`, true);
+  } finally {
+    finishPkgmanConsoleDrawer();
+  }
+}
+
+async function handlePkgmanRepairAll() {
+  const managerId = normalizePkgmanManagerId(appState.activePkgmanManager);
+  const manager = getPkgmanManagerStatus(managerId);
+  if (pkgmanMutationBlocked(manager)) return;
+  const label = pkgmanRepairLabel(manager);
+  if (!label) {
+    showToast('Global repair is not supported for Yarn Modern; use yarn dlx.', true);
+    return;
+  }
+  openPkgmanConsoleDrawer(`${manager.displayName} ${label.toLowerCase()}`);
+  try {
+    const result = await callPkgman('pkgmanRebuildGlobalPackages', { managerId, names: [] });
+    renderPkgmanOperationResult(result, label);
+    showToast(result && result.success ? `${label} completed.` : `${label} failed.`, !(result && result.success));
+    await reloadPkgmanManagerAndRender(managerId);
+  } catch (err) {
+    showToast(`${label} failed: ${err.message}`, true);
+  } finally {
+    finishPkgmanConsoleDrawer();
+  }
+}
+
+async function handlePkgmanUpdatePackage(name) {
+  const managerId = normalizePkgmanManagerId(appState.activePkgmanManager);
+  const manager = getPkgmanManagerStatus(managerId);
+  if (isReservedPkgmanPackage(name)) {
+    showPkgmanReservedGuidance(name);
+    return;
+  }
+  if (pkgmanMutationBlocked(manager)) return;
+  openPkgmanConsoleDrawer(`${manager.displayName} update ${name}`);
+  try {
+    const result = await callPkgman('pkgmanUpdateGlobalPackages', { managerId, names: [name], all: false });
+    renderPkgmanOperationResult(result, `Update ${name}`);
+    showToast(result && result.success ? `Updated ${name}.` : `Update ${name} failed.`, !(result && result.success));
+    await reloadPkgmanManagerAndRender(managerId);
+  } catch (err) {
+    showToast(`Update ${name} failed: ${err.message}`, true);
+  } finally {
+    finishPkgmanConsoleDrawer();
+  }
+}
+
+async function handlePkgmanRemovePackage(name) {
+  return handlePkgmanRemovePackages([name]);
+}
+
+async function handlePkgmanRemovePackages(names) {
+  const managerId = normalizePkgmanManagerId(appState.activePkgmanManager);
+  const manager = getPkgmanManagerStatus(managerId);
+  if (pkgmanMutationBlocked(manager)) return;
+  const targets = [];
+  const skippedReserved = [];
+  (Array.isArray(names) ? names : []).forEach((name) => {
+    if (isReservedPkgmanPackage(name)) skippedReserved.push(name);
+    else targets.push(name);
+  });
+  if (targets.length === 0) {
+    if (skippedReserved.length > 0) showPkgmanReservedGuidance(skippedReserved[0]);
+    else showToast('Select at least one package to remove.', true);
+    return;
+  }
+  const confirmed = await showConfirmModal({
+    title: `Remove ${targets.length} Global Package${targets.length === 1 ? '' : 's'}?`,
+    message: `Remove from ${manager.displayName}? Reserved manager packages are skipped.`,
+    items: targets,
+    confirmLabel: 'Remove Packages'
+  });
+  if (!confirmed) return;
+
+  openPkgmanConsoleDrawer(`${manager.displayName} remove`);
+  try {
+    const result = await callPkgman('pkgmanRemoveGlobalPackages', { managerId, packageNames: targets });
+    if (skippedReserved.length > 0 && result && Array.isArray(result.skipped)) {
+      skippedReserved.forEach((name) => result.skipped.push({ name, code: 'reserved-package' }));
+    }
+    renderPkgmanOperationResult(result, 'Remove Packages');
+    showToast(result && result.success ? 'Removed global packages.' : 'Remove failed.', !(result && result.success));
+    const selection = getPkgmanSelection(managerId);
+    targets.forEach((name) => selection.delete(name));
+    await reloadPkgmanManagerAndRender(managerId);
+  } catch (err) {
+    showToast(`Remove failed: ${err.message}`, true);
+  } finally {
+    finishPkgmanConsoleDrawer();
+  }
+}
+
+async function handlePkgmanRemoveSelected() {
+  const managerId = normalizePkgmanManagerId(appState.activePkgmanManager);
+  const selection = getPkgmanSelection(managerId);
+  return handlePkgmanRemovePackages(Array.from(selection));
+}
+
+function applyPkgmanPreset(name) {
+  const input = document.getElementById('pkgman-package-input');
+  if (input) input.value = String(name || '');
+}
+
+function selectAllPkgmanPackages(checked) {
+  const managerId = normalizePkgmanManagerId(appState.activePkgmanManager);
+  const manager = getPkgmanManagerStatus(managerId);
+  if (!pkgmanIsMutable(manager)) return;
+  const selection = getPkgmanSelection(managerId);
+  const packages = getPkgmanPackagesCache(managerId);
+  packages.forEach((pkg) => {
+    if (!pkg || pkg.reserved || isReservedPkgmanPackage(pkg.name) || pkg.removable === false) return;
+    if (checked) selection.add(pkg.name);
+    else selection.delete(pkg.name);
+  });
+  renderPkgmanPackages();
+}
+
+function togglePkgmanPackageSelection(name, selected) {
+  if (isReservedPkgmanPackage(name)) return;
+  const managerId = normalizePkgmanManagerId(appState.activePkgmanManager);
+  const selection = getPkgmanSelection(managerId);
+  if (selected) selection.add(name);
+  else selection.delete(name);
+  renderPkgmanPackages();
+}
+
+async function handlePkgmanSaveSettings(updatesOverride) {
+  const managerId = normalizePkgmanManagerId(appState.activePkgmanManager);
+  const manager = getPkgmanManagerStatus(managerId);
+  if (!hasPkgmanApi() || !canCallPkgman('pkgmanSetSettings')) {
+    showToast('Settings bridge is pending.', true);
+    return;
+  }
+  let updates = updatesOverride;
+  if (!updates || typeof updates !== 'object') {
+    updates = {};
+    if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+      document.querySelectorAll('[data-pkgman-setting-key]').forEach((input) => {
+        const key = input.getAttribute && input.getAttribute('data-pkgman-setting-key');
+        const secret = input.getAttribute && input.getAttribute('data-pkgman-setting-secret') === 'true';
+        const value = input.value == null ? '' : String(input.value);
+        if (!key) return;
+        if (secret && (value === '' || value.startsWith('••'))) return;
+        updates[key] = value;
+      });
+    }
+  }
+  if (Object.keys(updates).length === 0) {
+    showToast('No setting changes to save.', true);
+    return;
+  }
+  const cleanedUpdates = {};
+  Object.keys(updates).forEach((key) => {
+    const value = String(updates[key] == null ? '' : updates[key]);
+    if (value.startsWith('••')) return;
+    cleanedUpdates[key] = value;
+  });
+  if (Object.keys(cleanedUpdates).length === 0) {
+    showToast('Masked secret placeholders cannot be saved.', true);
+    return;
+  }
+  try {
+    const snapshot = await callPkgman('pkgmanSetSettings', { managerId, updates: cleanedUpdates });
+    appState.pkgmanSettingsByManager[managerId] = snapshot || null;
+    syncActivePkgmanCaches(managerId);
+    renderPkgmanShell();
+    showToast(`Saved ${pkgmanManagerLabel(managerId)} settings.`);
+  } catch (err) {
+    showToast(`Save settings failed: ${err.message}`, true);
+  }
+}
+
+async function handlePkgmanResetSettings(keysOverride) {
+  const managerId = normalizePkgmanManagerId(appState.activePkgmanManager);
+  if (!hasPkgmanApi() || !canCallPkgman('pkgmanUnsetSettings')) {
+    showToast('Settings bridge is pending.', true);
+    return;
+  }
+  let keys = keysOverride;
+  if (!Array.isArray(keys)) {
+    const snapshot = appState.pkgmanSettings || getPkgmanSettingsCache(managerId);
+    const curated = snapshot && Array.isArray(snapshot.curated) ? snapshot.curated : [];
+    keys = curated.filter((entry) => entry && (entry.hasOverride || entry.overrideScope)).map((entry) => entry.key);
+  }
+  if (keys.length === 0) {
+    showToast('No overrides to reset.', true);
+    return;
+  }
+  try {
+    const snapshot = await callPkgman('pkgmanUnsetSettings', { managerId, keys });
+    appState.pkgmanSettingsByManager[managerId] = snapshot || null;
+    syncActivePkgmanCaches(managerId);
+    renderPkgmanShell();
+    showToast(`Reset ${pkgmanManagerLabel(managerId)} overrides.`);
+  } catch (err) {
+    showToast(`Reset settings failed: ${err.message}`, true);
+  }
+}
+
+async function handlePkgmanToggleGlobalBinPath() {
+  const managerId = normalizePkgmanManagerId(appState.activePkgmanManager);
+  const manager = getPkgmanManagerStatus(managerId);
+  if (!manager || !manager.available || !hasPkgmanApi() || !canCallPkgman('pkgmanToggleGlobalBinPath')) {
+    showToast('PATH toggling is unavailable for this manager.', true);
+    return;
+  }
+  const currentlyInPath = Boolean(manager.isGlobalBinInPath);
+  let force = false;
+  if (currentlyInPath && manager.globalBinPathState === 'pre-existing') {
+    const confirmed = await showConfirmModal({
+      title: 'Remove Pre-existing PATH Entry?',
+      message: 'This global bin entry was not added by YAWPS. Confirm removal only if you understand it may affect other tools.',
+      items: [manager.globalBinDir],
+      confirmLabel: 'Remove Entry'
+    });
+    if (!confirmed) return;
+    force = true;
+  }
+  try {
+    await callPkgman('pkgmanToggleGlobalBinPath', { managerId, enable: !currentlyInPath, force });
+    await reloadPkgmanManagerAndRender(managerId);
+    showToast(currentlyInPath ? 'Removed global bin from PATH.' : 'Added global bin to PATH.');
+  } catch (err) {
+    showToast(`PATH update failed: ${err.message}`, true);
+  }
+}
+
+async function handlePkgmanCacheAction(action) {
+  const managerId = normalizePkgmanManagerId(appState.activePkgmanManager);
+  const manager = getPkgmanManagerStatus(managerId);
+  if (!manager || !manager.available || !hasPkgmanApi() || !canCallPkgman('pkgmanCleanCache')) {
+    showToast('Cache actions are unavailable for this manager.', true);
+    return;
+  }
+  openPkgmanConsoleDrawer(`${manager.displayName} ${action}`);
+  try {
+    const result = await callPkgman('pkgmanCleanCache', { managerId, action });
+    renderPkgmanOperationResult(result, action === 'status' ? 'Cache Info' : action);
+    showToast(result && result.success ? 'Cache action completed.' : 'Cache action failed.', !(result && result.success));
+    await reloadPkgmanManagerAndRender(managerId);
+  } catch (err) {
+    showToast(`Cache action failed: ${err.message}`, true);
+  } finally {
+    finishPkgmanConsoleDrawer();
+  }
+}
+
+async function handlePkgmanDismissDrift() {
+  const managerId = normalizePkgmanManagerId(appState.activePkgmanManager);
+  if (!canCallPkgman('pkgmanDismissDrift')) {
+    showToast('Drift bridge is pending.', true);
+    return;
+  }
+  try {
+    const snapshot = await callPkgman('pkgmanDismissDrift', managerId);
+    applyPkgmanSnapshot(snapshot);
+    renderPkgmanShell();
+  } catch (err) {
+    showToast(`Dismiss drift failed: ${err.message}`, true);
+  }
+}
+
+async function handlePkgmanDriftRepair() {
+  return handlePkgmanRepairAll();
+}
+
+async function handlePkgmanDriftUpdate() {
+  return handlePkgmanUpdateAll();
+}
+
+function getPkgmanCorepackSelection() {
+  const select = document.getElementById('pkgman-corepack-manager-select');
+  const versionInput = document.getElementById('pkgman-corepack-version-input');
+  return {
+    manager: select ? normalizePkgmanManagerId(select.value || 'pnpm') === 'pnpm' ? 'pnpm' : 'yarn' : 'pnpm',
+    version: versionInput ? String(versionInput.value || '').trim() : ''
+  };
+}
+
+function renderPkgmanCorepackResult(action, result, errorMessage = '') {
+  if (typeof document === 'undefined') return;
+  const el = document.getElementById('pkgman-corepack-result');
+  if (!el) return;
+  const parts = [`Corepack ${action}`];
+  if (errorMessage) {
+    parts.push(`failed: ${errorMessage}`);
+  } else {
+    parts.push('completed');
+    if (result && (result.source || result.version)) {
+      parts.push(`${result.source || ''} ${result.version || ''}`.trim());
+    }
+    if (result && Array.isArray(result.managedManagers) && result.managedManagers.length > 0) {
+      const available = result.managedManagers.filter((entry) => entry && entry.available).length;
+      parts.push(`${available}/${result.managedManagers.length} managers available`);
+    }
+  }
+  el.textContent = parts.filter(Boolean).join(' - ');
+  el.classList.remove('hidden');
+}
+
+async function handlePkgmanCorepackAction(action) {
+  if (!hasPkgmanApi() || !canCallPkgman('pkgmanCorepackAction')) {
+    showToast('Corepack bridge is pending.', true);
+    return null;
+  }
+  const payload = { action };
+  if (action === 'set-version') {
+    const sel = getPkgmanCorepackSelection();
+    if (!sel.version) {
+      showToast('Enter a Corepack manager version to provision.', true);
+      return null;
+    }
+    payload.manager = sel.manager;
+    payload.version = sel.version;
+  }
+  openPkgmanConsoleDrawer(`Corepack ${action}`);
+  try {
+    const result = await callPkgman('pkgmanCorepackAction', payload);
+    renderPkgmanCorepackResult(action, result);
+    if (appState.pkgmanStatus) appState.pkgmanStatus.corepack = result || appState.pkgmanStatus.corepack;
+    if (['enable', 'disable', 'set-version'].includes(action) && canCallPkgman('pkgmanGetStatus')) {
+      try {
+        await refreshPkgmanStatus();
+      } catch (err) {
+        appState.pkgmanError = err && err.message ? err.message : String(err);
+        showToast(`Corepack status refresh failed: ${appState.pkgmanError}`, true);
+      }
+    }
+    renderPkgmanShell();
+    showToast(`Corepack ${action} completed.`);
+    return result;
+  } catch (err) {
+    renderPkgmanCorepackResult(action, null, err.message);
+    showToast(`Corepack ${action} failed: ${err.message}`, true);
+    return null;
+  } finally {
+    finishPkgmanConsoleDrawer();
+  }
+}
+
+async function handlePkgmanCorepackProvision() {
+  const corepack = appState.pkgmanStatus && appState.pkgmanStatus.corepack;
+  const shouldEnable = Boolean(corepack && corepack.enabled);
+  const result = await handlePkgmanCorepackAction('set-version');
+  if (result && shouldEnable) {
+    await handlePkgmanCorepackAction('enable');
+  }
+}
+
+function openPkgmanCleanupModal() {
+  const modal = document.getElementById('modal-pkgman-cleanup');
+  if (!modal) return;
+  const manager = getPkgmanManagerStatus(appState.activePkgmanManager);
+  const modern = getPkgmanVariant(manager) === 'yarn-modern';
+  const descEl = document.getElementById('pkgman-cleanup-desc');
+  if (descEl) descEl.textContent = `Clean ${manager ? manager.displayName : 'this manager'} safely.`;
+  const guidanceEl = document.getElementById('pkgman-cleanup-guidance');
+  if (guidanceEl) {
+    guidanceEl.textContent = 'Yarn Modern is project-local. Cleanup is guidance-only: use yarn dlx for one-off tools and disable Corepack shims if needed.';
+    guidanceEl.classList.toggle('hidden', !modern);
+  }
+  const optionsEl = document.getElementById('pkgman-cleanup-options');
+  if (optionsEl) optionsEl.classList.toggle('hidden', modern);
+  const confirmBtn = document.getElementById('btn-pkgman-cleanup-confirm');
+  if (confirmBtn) confirmBtn.classList.toggle('hidden', modern);
+  const keepPath = document.getElementById('chk-pkgman-keep-path');
+  const keepShims = document.getElementById('chk-pkgman-keep-shims');
+  const cleanCache = document.getElementById('chk-pkgman-clean-cache');
+  const purgePackages = document.getElementById('chk-pkgman-purge-packages');
+  if (keepPath) keepPath.checked = false;
+  if (keepShims) keepShims.checked = false;
+  if (cleanCache) cleanCache.checked = false;
+  if (purgePackages) purgePackages.checked = false;
+  renderPkgmanCleanupResult(null);
+  modal.classList.remove('hidden');
+}
+
+function closePkgmanCleanupModal() {
+  const modal = document.getElementById('modal-pkgman-cleanup');
+  if (modal) modal.classList.add('hidden');
+}
+
+async function confirmPkgmanCleanup() {
+  const managerId = normalizePkgmanManagerId(appState.activePkgmanManager);
+  const manager = getPkgmanManagerStatus(managerId);
+  if (getPkgmanVariant(manager) === 'yarn-modern') {
+    closePkgmanCleanupModal();
+    return;
+  }
+  if (!hasPkgmanApi() || !canCallPkgman('pkgmanCleanup')) {
+    showToast('Cleanup bridge is pending.', true);
+    return;
+  }
+  const keepPath = Boolean(document.getElementById('chk-pkgman-keep-path') && document.getElementById('chk-pkgman-keep-path').checked);
+  const keepCorepackShims = Boolean(document.getElementById('chk-pkgman-keep-shims') && document.getElementById('chk-pkgman-keep-shims').checked);
+  const cleanCache = Boolean(document.getElementById('chk-pkgman-clean-cache') && document.getElementById('chk-pkgman-clean-cache').checked);
+  const purgePackages = Boolean(document.getElementById('chk-pkgman-purge-packages') && document.getElementById('chk-pkgman-purge-packages').checked);
+  openPkgmanConsoleDrawer(`${manager.displayName} cleanup`);
+  try {
+    const result = await callPkgman('pkgmanCleanup', {
+      managerId,
+      keepPath,
+      cleanCache,
+      purgePackages,
+      keepCorepackShims
+    });
+    renderPkgmanCleanupResult(result);
+    showToast(result && result.success ? 'Cleanup completed.' : 'Cleanup finished with warnings.', !(result && result.success));
+    await reloadPkgmanManagerAndRender(managerId);
+  } catch (err) {
+    showToast(`Cleanup failed: ${err.message}`, true);
+  } finally {
+    finishPkgmanConsoleDrawer();
+  }
+}
+
 
 // ==========================================
 // COMPOSER TOOL IMPLEMENTATION
@@ -4027,8 +5937,11 @@ if (typeof module !== 'undefined' && module.exports) {
     handleSwitchVersion,
     handleUpdateVersion,
     syncGoBranchSelect,
+    syncNodeFilterControls,
     loadRemoteReleases,
     renderRemoteList,
+    typeBadgeClass,
+    renderNodeMetaBadges,
     populateVersionDropdowns,
     loadExtensions,
     renderExtensionsList,
@@ -4058,6 +5971,56 @@ if (typeof module !== 'undefined' && module.exports) {
     clearGoToolsConsoleLog,
     renderCliCheatSheet,
     renderEnvironmentTab,
+    loadPkgmanTab,
+    renderPkgmanShell,
+    renderPkgmanStatusCard,
+    renderPkgmanManagerSelector,
+    syncPkgmanSubTabs,
+    setActivePkgmanManager,
+    switchPkgmanSubTab,
+    getPkgmanManagerStatus,
+    hasPkgmanApi,
+    isReservedPkgmanPackage,
+    pkgmanSkipLabel,
+    pkgmanIsMutable,
+    pkgmanOutdatedGuidance,
+    pkgmanRepairLabel,
+    getPkgmanSelection,
+    getPkgmanPackagesCache,
+    renderPkgmanPackages,
+    renderPkgmanSettings,
+    renderPkgmanEnvironment,
+    renderPkgmanCorepack,
+    renderPkgmanCorepackResult,
+    renderPkgmanDriftBanner,
+    renderPkgmanConflictBanner,
+    renderPkgmanYarnModernNotice,
+    renderPkgmanOperationResult,
+    renderPkgmanCleanupResult,
+    applyPkgmanPreset,
+    selectAllPkgmanPackages,
+    togglePkgmanPackageSelection,
+    handlePkgmanInstall,
+    handlePkgmanCheckUpdates,
+    handlePkgmanUpdateAll,
+    handlePkgmanRepairAll,
+    handlePkgmanUpdatePackage,
+    handlePkgmanRemovePackage,
+    handlePkgmanRemovePackages,
+    handlePkgmanRemoveSelected,
+    handlePkgmanSaveSettings,
+    handlePkgmanResetSettings,
+    handlePkgmanToggleGlobalBinPath,
+    handlePkgmanCacheAction,
+    handlePkgmanDismissDrift,
+    handlePkgmanCorepackAction,
+    handlePkgmanCorepackProvision,
+    openPkgmanCleanupModal,
+    closePkgmanCleanupModal,
+    confirmPkgmanCleanup,
+    appendPkgmanConsoleLog,
+    clearPkgmanConsoleLog,
+    renderPkgmanConsole,
     loadComposerTab,
     renderComposerPackages,
     handleRemoveComposerPackages

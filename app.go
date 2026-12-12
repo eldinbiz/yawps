@@ -7,29 +7,35 @@ import (
 	"strings"
 
 	"yawps/pkg/engines/golang"
+	"yawps/pkg/engines/nodejs"
 	"yawps/pkg/engines/php"
 	"yawps/pkg/platform"
 	rt "yawps/pkg/runtime"
 	"yawps/pkg/tools/composer"
+	"yawps/pkg/tools/pkgman"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // App exposes YAWPS multi-engine and tool RPC bindings to the embedded Wails frontend.
 type App struct {
-	ctx      context.Context
-	reg      *rt.Registry
-	phpEng   *php.Engine
-	goEng    *golang.Engine
-	compTool *composer.Tool
+	ctx        context.Context
+	reg        *rt.Registry
+	phpEng     *php.Engine
+	goEng      *golang.Engine
+	nodeEng    *nodejs.Engine
+	compTool   *composer.Tool
+	pkgmanTool *pkgman.Tool
 }
 
-func NewApp(reg *rt.Registry, phpEng *php.Engine, goEng *golang.Engine, compTool *composer.Tool) *App {
+func NewApp(reg *rt.Registry, phpEng *php.Engine, goEng *golang.Engine, nodeEng *nodejs.Engine, compTool *composer.Tool, pkgmanTool *pkgman.Tool) *App {
 	return &App{
-		reg:      reg,
-		phpEng:   phpEng,
-		goEng:    goEng,
-		compTool: compTool,
+		reg:        reg,
+		phpEng:     phpEng,
+		goEng:      goEng,
+		nodeEng:    nodeEng,
+		compTool:   compTool,
+		pkgmanTool: pkgmanTool,
 	}
 }
 
@@ -56,10 +62,18 @@ func (a *App) emitToolLog(toolID, line string) {
 	if a.ctx == nil {
 		return
 	}
+	normalized := normalizeToolLogID(toolID)
+	if normalized == "" {
+		return
+	}
 	runtime.EventsEmit(a.ctx, "tool-log", map[string]interface{}{
-		"toolId": toolID,
+		"toolId": normalized,
 		"text":   line,
 	})
+}
+
+func normalizeToolLogID(toolID string) string {
+	return strings.ToLower(strings.TrimSpace(toolID))
 }
 
 // Workspace & Generic RPCs
@@ -151,6 +165,7 @@ func (a *App) EngineInstall(engineID string, options map[string]interface{}) (*r
 			ArchiveURL: getString(relRaw, "archiveUrl"),
 			SHA256:     getString(relRaw, "sha256"),
 			Size:       getString(relRaw, "size"),
+			Meta:       getStringMap(relRaw, "meta"),
 		}
 	}
 
@@ -481,6 +496,23 @@ func getString(m map[string]interface{}, key string) string {
 		return val
 	}
 	return ""
+}
+
+func getStringMap(m map[string]interface{}, key string) map[string]string {
+	if m == nil {
+		return nil
+	}
+	raw, ok := m[key].(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	out := make(map[string]string, len(raw))
+	for k, v := range raw {
+		if text, ok := v.(string); ok {
+			out[k] = text
+		}
+	}
+	return out
 }
 
 func getStringSlice(m map[string]interface{}, key string) []string {

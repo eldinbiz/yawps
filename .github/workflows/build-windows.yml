@@ -14,6 +14,31 @@ on:
           - "14"
           - "30"
           - "90"
+      destructive_smoke:
+        description: "Run destructive Node/pkgman smoke tests on this disposable runner"
+        required: false
+        type: boolean
+        default: false
+      node_lts:
+        description: "Node.js LTS version/channel for destructive smoke"
+        required: false
+        type: string
+        default: "lts"
+      node_previous:
+        description: "Previous Node.js major for drift smoke"
+        required: false
+        type: string
+        default: "24"
+      skip_yarn:
+        description: "Skip Yarn Classic/Modern smoke checks"
+        required: false
+        type: boolean
+        default: false
+      skip_drift:
+        description: "Skip per-manager ABI drift smoke checks"
+        required: false
+        type: boolean
+        default: false
 
 run-name: "Build Windows (Wails) on ${{ github.ref_name }}"
 
@@ -55,6 +80,8 @@ jobs:
       - name: Verify Go packages and tests
         shell: pwsh
         run: |
+          $gitBin = 'C:\Program Files\Git\bin'
+          if (Test-Path $gitBin) { $env:PATH = "$gitBin;$env:PATH" }
           go vet ./...
           go test ./...
 
@@ -80,6 +107,8 @@ jobs:
       - name: Smoke-test CLI entrypoints
         shell: pwsh
         run: |
+          # Native status commands can emit stderr; keep errors non-terminating for this smoke step.
+          $ErrorActionPreference = 'Continue'
           $exe = "build\bin\yawps.exe"
           if (-not (Test-Path $exe)) { throw "Expected binary not found: $exe" }
           $verOutput = & .\$exe --version 2>&1 | Out-String
@@ -88,6 +117,20 @@ jobs:
           $statusOutput = & .\$exe status 2>&1 | Out-String
           Write-Host "CLI status output: $statusOutput"
           if ($LASTEXITCODE -ne 0) { throw "yawps.exe status exited with code $LASTEXITCODE" }
+          $smokeCommands = @(
+            @{ Name = "pkgman"; Args = @("status") },
+            @{ Name = "npm"; Args = @("status") },
+            @{ Name = "pnpm"; Args = @("status") },
+            @{ Name = "yarn"; Args = @("status") },
+            @{ Name = "corepack"; Args = @("status") }
+          )
+          foreach ($smoke in $smokeCommands) {
+            $commandArgs = @($smoke.Name) + $smoke.Args
+            $label = ($commandArgs -join " ")
+            $output = & .\$exe @commandArgs 2>&1 | Out-String
+            Write-Host "CLI $label output: $output"
+            if ($LASTEXITCODE -ne 0) { throw "yawps.exe $label exited with code $LASTEXITCODE" }
+          }
 
       - name: Package .exe, .zip, and SHA256 checksums
         id: pkg
@@ -120,4 +163,48 @@ jobs:
           name: yawps-wails-windows-amd64-${{ steps.meta.outputs.safe_branch }}-${{ steps.meta.outputs.short_sha }}
           path: ${{ steps.pkg.outputs.stage_dir }}
           if-no-files-found: error
+          retention-days: ${{ inputs.retention_days || '1' }}
+
+  smoke-destructive:
+    name: Destructive Node/pkgman smoke (manual)
+    needs: build-wails
+    if: ${{ inputs.destructive_smoke == true }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Download Wails artifact
+        uses: actions/download-artifact@v7
+        with:
+          pattern: yawps-wails-windows-amd64-*
+          merge-multiple: true
+          path: smoke-artifacts
+
+      - name: Run destructive Windows smoke
+        shell: pwsh
+        env:
+          NODE_LTS: ${{ inputs.node_lts }}
+          NODE_PREVIOUS: ${{ inputs.node_previous }}
+          SKIP_YARN: ${{ inputs.skip_yarn }}
+          SKIP_DRIFT: ${{ inputs.skip_drift }}
+        run: |
+          $scriptArgs = @(
+            '-YawpsExe', (Resolve-Path 'smoke-artifacts\yawps.exe').Path,
+            '-NodeLts', $env:NODE_LTS,
+            '-NodePrevious', $env:NODE_PREVIOUS
+          )
+          if ($env:SKIP_YARN -eq 'true') { $scriptArgs += '-SkipYarn' }
+          if ($env:SKIP_DRIFT -eq 'true') { $scriptArgs += '-SkipDrift' }
+          & ./.github/scripts/windows-smoke.ps1 @scriptArgs
+
+      - name: Upload destructive smoke results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-smoke-results-${{ github.run_id }}-${{ github.run_attempt }}
+          path: windows-smoke-results.txt
+          if-no-files-found: warn
           retention-days: ${{ inputs.retention_days || '1' }}

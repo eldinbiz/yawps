@@ -1,0 +1,121 @@
+package pkgman
+
+import (
+	"fmt"
+	"strings"
+)
+
+// The exported facade below keeps app.go/CLI wiring independent of private
+// adapter types while preserving the canonical manager DTOs.
+
+func (t *Tool) GetManagerStatus(managerID string) (*PackageManagerStatus, error) {
+	manager, err := t.managerForID(managerID)
+	if err != nil {
+		return nil, err
+	}
+	return manager.GetStatus()
+}
+
+func (t *Tool) GetManagerSettings(managerID string) (*PackageManagerSettingsSnapshot, error) {
+	manager, err := t.managerForID(managerID)
+	if err != nil {
+		return nil, err
+	}
+	return manager.GetSettings()
+}
+
+func (t *Tool) SetManagerSettings(managerID string, updates map[string]string) (*PackageManagerSettingsSnapshot, error) {
+	manager, err := t.managerForID(managerID)
+	if err != nil {
+		return nil, err
+	}
+	return manager.SetSettings(updates)
+}
+
+func (t *Tool) UnsetManagerSettings(managerID string, keys []string) (*PackageManagerSettingsSnapshot, error) {
+	manager, err := t.managerForID(managerID)
+	if err != nil {
+		return nil, err
+	}
+	return manager.UnsetSettings(keys)
+}
+
+func (t *Tool) GetManagerGlobalPackages(managerID string) ([]GlobalPackage, error) {
+	manager, err := t.managerForID(managerID)
+	if err != nil {
+		return nil, err
+	}
+	return manager.GetGlobalPackages()
+}
+
+func (t *Tool) CheckManagerGlobalPackageUpdates(managerID string) ([]GlobalPackage, error) {
+	manager, err := t.managerForID(managerID)
+	if err != nil {
+		return nil, err
+	}
+	return manager.CheckGlobalPackageUpdates()
+}
+
+func (t *Tool) InstallManagerGlobalPackage(managerID, name, version string, onLine func(string)) (*PackageManagerOperationResult, error) {
+	manager, err := t.managerForID(managerID)
+	if err != nil {
+		return nil, err
+	}
+	return manager.InstallGlobalPackage(name, version, onLine)
+}
+
+func (t *Tool) UpdateManagerGlobalPackages(managerID string, names []string, all bool, onLine func(string)) (*PackageManagerOperationResult, error) {
+	manager, err := t.managerForID(managerID)
+	if err != nil {
+		return nil, err
+	}
+	return manager.UpdateGlobalPackages(names, all, onLine)
+}
+
+func (t *Tool) RebuildManagerGlobalPackages(managerID string, names []string, onLine func(string)) (*PackageManagerOperationResult, error) {
+	manager, err := t.managerForID(managerID)
+	if err != nil {
+		return nil, err
+	}
+	return manager.RebuildGlobalPackages(names, onLine)
+}
+
+func (t *Tool) RemoveManagerGlobalPackages(managerID string, names []string, onLine func(string)) (*PackageManagerOperationResult, error) {
+	manager, err := t.managerForID(managerID)
+	if err != nil {
+		return nil, err
+	}
+	return manager.RemoveGlobalPackages(names, onLine)
+}
+
+func (t *Tool) ToggleManagerGlobalBinPath(managerID string, enable, force bool) (bool, error) {
+	manager, err := t.managerForID(managerID)
+	if err != nil {
+		return false, err
+	}
+	return manager.ToggleGlobalBinPath(enable, force)
+}
+
+func (t *Tool) CleanManagerCache(managerID, action string, onLine func(string)) (*PackageManagerOperationResult, error) {
+	manager, err := t.managerForID(managerID)
+	if err != nil {
+		return nil, err
+	}
+	return manager.CleanCache(action, onLine)
+}
+
+func (t *Tool) CleanupManager(managerID string, opts PackageManagerCleanupOptions, onLine func(string)) (*PackageManagerCleanupResult, error) {
+	manager, err := t.managerForID(managerID)
+	if err != nil {
+		return nil, err
+	}
+	if opts.ManagerID != "" && !equalFoldTrim(opts.ManagerID, managerID) {
+		return nil, fmt.Errorf("cleanup managerId %q does not match selected manager %q", opts.ManagerID, managerID)
+	}
+	opts.ManagerID = managerID
+	return manager.Cleanup(opts, onLine)
+}
+
+func equalFoldTrim(a, b string) bool {
+	return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b))
+}

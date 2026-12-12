@@ -10,10 +10,12 @@ import (
 	"strings"
 
 	"yawps/pkg/engines/golang"
+	"yawps/pkg/engines/nodejs"
 	"yawps/pkg/engines/php"
 	"yawps/pkg/platform"
 	rt "yawps/pkg/runtime"
 	"yawps/pkg/tools/composer"
+	"yawps/pkg/tools/pkgman"
 )
 
 const AppBanner = "YAWPS v0.2.0 (YAWPS Ain't a Windows PHP-only Switcher)"
@@ -23,14 +25,16 @@ type Runner struct {
 	Php    *php.Engine
 	Go     rt.Engine
 	GoEng  *golang.Engine
+	Node   *nodejs.Engine
 	Comp   *composer.Tool
+	Pkgman *pkgman.Tool
 	Stdout io.Writer
 	Stderr io.Writer
 	Stdin  io.Reader
 	IsTTY  func() bool
 }
 
-func NewRunner(reg *rt.Registry, phpEng *php.Engine, goEng *golang.Engine, comp *composer.Tool) *Runner {
+func NewRunner(reg *rt.Registry, phpEng *php.Engine, goEng *golang.Engine, nodeEng *nodejs.Engine, comp *composer.Tool, pkgmanTool *pkgman.Tool) *Runner {
 	var goRuntime rt.Engine
 	if goEng != nil {
 		goRuntime = goEng
@@ -47,7 +51,9 @@ func NewRunner(reg *rt.Registry, phpEng *php.Engine, goEng *golang.Engine, comp 
 		Php:    phpEng,
 		Go:     goRuntime,
 		GoEng:  goEng,
+		Node:   nodeEng,
 		Comp:   comp,
+		Pkgman: pkgmanTool,
 		Stdout: os.Stdout,
 		Stderr: os.Stderr,
 		Stdin:  os.Stdin,
@@ -61,8 +67,8 @@ func NewRunner(reg *rt.Registry, phpEng *php.Engine, goEng *golang.Engine, comp 
 	}
 }
 
-func Run(reg *rt.Registry, phpEng *php.Engine, goEng *golang.Engine, comp *composer.Tool, args []string) (bool, int) {
-	return NewRunner(reg, phpEng, goEng, comp).Run(args)
+func Run(reg *rt.Registry, phpEng *php.Engine, goEng *golang.Engine, nodeEng *nodejs.Engine, comp *composer.Tool, pkgmanTool *pkgman.Tool, args []string) (bool, int) {
+	return NewRunner(reg, phpEng, goEng, nodeEng, comp, pkgmanTool).Run(args)
 }
 
 func (r *Runner) resolveEngine(id string) rt.Engine {
@@ -76,6 +82,9 @@ func (r *Runner) resolveEngine(id string) rt.Engine {
 		if r.Go != nil {
 			return r.Go
 		}
+	}
+	if id == "node" && r.Node != nil {
+		return r.Node
 	}
 	if r.Reg != nil {
 		if eng, err := r.Reg.GetEngine(id); err == nil {
@@ -130,6 +139,18 @@ func (r *Runner) Run(args []string) (bool, int) {
 
 	case "go":
 		return true, r.handleGo(args[1:])
+
+	case "node":
+		return true, r.handleNode(args[1:])
+
+	case "npm", "pnpm", "yarn":
+		return true, r.handlePackageManager(cmd, args[1:])
+
+	case "corepack":
+		return true, r.handleCorepack(args[1:])
+
+	case "pkgman":
+		return true, r.handlePkgman(args[1:])
 
 	case "composer":
 		return true, r.handleComposer(args[1:])
@@ -213,7 +234,7 @@ func (r *Runner) handleStatus() int {
 		if !tool.DependencySatisfied {
 			depLabel = "waiting on " + tool.DependsOnEngine
 		}
-		fmt.Fprintf(r.Stdout, "  - %-10s [%s] (dependency: %s)\n", tool.ID, instLabel, depLabel)
+		fmt.Fprintf(r.Stdout, "  - %-10s %-22s [%s] (dependency: %s)\n", tool.ID, tool.DisplayName, instLabel, depLabel)
 	}
 	fmt.Fprintln(r.Stdout, "")
 	return 0
@@ -1455,6 +1476,9 @@ func (r *Runner) handleCleanup(args []string) int {
 	if res.BaseDirDeleted {
 		fmt.Fprintf(r.Stdout, "  - Deleted %s directory.\n", r.Reg.Paths().BaseDir)
 	}
+	for _, warning := range res.Warnings {
+		fmt.Fprintf(r.Stdout, "  - Warning: %s\n", warning)
+	}
 	fmt.Fprintln(r.Stdout, "")
 	return 0
 }
@@ -1714,6 +1738,32 @@ Go Engine Commands:
   go tools [list|check|install|update|rebuild|remove|path]  Manage global Go CLI tools
   go cache clean [version]                  Clean cached Go zip archives
   go uninstall <version> [--clean-cache] [--no-switch] [-y]  Uninstall a Go version
+
+Node.js Engine Commands:
+  node list, ls                             List installed Node.js versions
+  node list-remote [--channel lts|current|all] [--prerelease] [--arch x64|arm64|x86] [--limit N]  List official Node.js releases
+  node install <version> [--channel lts|current|all] [--prerelease] [--arch x64|arm64|x86] [--no-use]  Install Node.js
+  node use <version>                        Switch active Node.js version
+  node current                              Show active Node.js version and run node --version
+  node update [version]                     Check or install same-major Node.js updates
+  node enable | disable                     Enable or disable Node.js PATH/junction
+  node env [check|fix|remove]               Inspect or mutate Node.js User PATH & junction
+  node cache clean [version]                Clean cached Node.js zip archives
+  node uninstall <version> [--clean-cache] [--no-switch] [-y]  Uninstall a Node.js version
+
+Package Manager Commands:
+  npm|pnpm|yarn status                     Show manager status and capability summary
+  npm|pnpm|yarn packages [--outdated]      List global packages (outdated where supported)
+  npm|pnpm|yarn install <pkg>[@version]    Install a global package
+  npm|pnpm|yarn update [pkg...|--all]      Update global packages
+  npm rebuild [pkg...] | pnpm|yarn reinstall [pkg...]  Repair global packages
+  npm|pnpm|yarn remove <pkg...>            Remove global packages
+  npm|pnpm|yarn settings [list|get|set|unset]  Inspect or edit manager settings
+  npm|pnpm|yarn path [status|enable|disable] [--force]  Manage manager global-bin PATH
+  npm|pnpm|yarn cache [clean|verify|prune|status|dir]  Manager cache/store maintenance
+  npm|pnpm|yarn cleanup [--keep-path] [--keep-corepack-shims] [--clean-cache] [--purge-packages] [-y]  Safe cleanup
+  corepack [status|install|enable|disable|set-version <manager>@<version>|cache clean]  Manage Corepack and shims
+  pkgman status                            Show the unified Node Package Managers matrix
 
 Composer Tool Commands:
   composer status                           Inspect Composer and active PHP dependency

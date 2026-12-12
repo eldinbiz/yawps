@@ -271,7 +271,7 @@ func (r *Registry) GetWorkspaceState() WorkspaceState {
 
 // FullCleanup decouples all registered engines and tools (plus legacy PATH/junction artifacts) and optionally purges baseDir.
 func (r *Registry) FullCleanup(purgeAll bool) (CleanupResult, error) {
-	res := CleanupResult{}
+	res := CleanupResult{Warnings: []string{}}
 	var errs []string
 
 	// 1. Decouple all engines
@@ -324,7 +324,20 @@ func (r *Registry) FullCleanup(purgeAll bool) (CleanupResult, error) {
 	res.JunctionRemoved = junctionRemovedAll
 	res.EnvVarsRemoved = envVarsRemovedAll
 
-	// 4. Purge root baseDir if requested
+	// 4. Collect cleanup warnings from engines/tools before an optional purge.
+	// Concrete tools such as pkgman provide preserved-PATH warnings in task 3.12.
+	for _, e := range r.Engines() {
+		if warner, ok := e.(CleanupWarner); ok {
+			res.Warnings = append(res.Warnings, warner.CleanupWarnings()...)
+		}
+	}
+	for _, t := range r.Tools() {
+		if warner, ok := t.(CleanupWarner); ok {
+			res.Warnings = append(res.Warnings, warner.CleanupWarnings()...)
+		}
+	}
+
+	// 5. Purge root baseDir if requested
 	if purgeAll {
 		if err := os.RemoveAll(r.paths.BaseDir); err != nil {
 			errs = append(errs, fmt.Sprintf("purge %s: %v", r.paths.BaseDir, err))

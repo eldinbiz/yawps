@@ -19,7 +19,7 @@ This `TODO.md` document captures **every parity gap, live Wails/UI contract bug,
 
 ### 1.3 Canonical OpenSpec Capability IDs (`openspec/specs/`)
 
-Every `TODO-*` item maps to one or more of the 9 canonical capabilities:
+Every `TODO-*` item maps to one or more canonical capabilities. The original nine cover the pre-Node baseline; `add-nodejs-engine-with-npm` adds three more that become canonical on archive:
 
 1. `platform-runtime-and-storage`
 2. `php-release-catalog-and-installer`
@@ -30,6 +30,9 @@ Every `TODO-*` item maps to one or more of the 9 canonical capabilities:
 7. `desktop-gui-workspace`
 8. `cli-interface`
 9. `portable-build-and-packaging`
+10. `engine-and-tool-registry`
+11. `nodejs-engine-lifecycle`
+12. `node-package-managers`
 
 ### 1.4 `0.2.0` Resolution Status (Go/Wails Multi-Engine Rearchitecture)
 
@@ -37,6 +40,24 @@ With the **`rearchitect-multi-engine-workspace`** change (`v0.2.0`), YAWPS retir
 - **Resolved (`0.2.0`)**: `TODO-001`..`TODO-024`, `TODO-026`..`TODO-030`, and `TODO-032`..`TODO-035` (all Go/Wails runtime defects, DTO contracts, registry safety, archive staging, Composer concurrency/shimming, strict CLI routing/exit codes, UI XSS/layout/state/timezone/Packagist fixes, Go `1.27.0` build scripts/CI, and Go + Node test suites). Note: Electron-specific halves of shared items were retired along with Electron.
 - **Retired (`0.2.0 — Node/Electron Removed`)**: `TODO-025`, `TODO-031`.
 - **Open**: `TODO-036` (wire `openspec validate --all --strict` into `.github/workflows/build-windows.yml` / `package.json`).
+
+### 1.5 Node.js Engine & Node Package Managers (`add-nodejs-engine-with-npm`)
+
+**Completed scope**
+- **Node.js engine (`ENGINES -> Node`)**: LTS-first `nodejs.org/dist/index.json` catalog (LTS/Current/All, pre-release, x64/arm64/x86, search/limit), SHA-256 verified ZIP installs, LTS/npm/ABI/date/security metadata, `engines/node/current` junction and root PATH, same-major updates, uninstall/cache cleanup, enable/disable without deleting versions, and environment/PATH inspection.
+- **`pkgman` (`TOOLS -> Node Package Managers`)**: npm, pnpm, Yarn Classic, Yarn Modern, and Corepack detection/status/settings/packages/drift/PATH ownership/cleanup; typed skip codes, reserved names, manager-independent presets, masked secrets, isolated `tool-log` consoles, and safe project-local Yarn Modern behavior.
+- **CLI + GUI + bindings**: `yawps node`, `yawps npm|pnpm|yarn`, `yawps corepack`, `yawps pkgman status`, renderer Node/pkgman views, 15 `Pkgman*` RPCs, bridge methods, and generated Wails models.
+- **Tests/CI foundation**: Node lifecycle, pkgman unit tests, renderer tests, binding drift guard, and safe non-destructive status smoke checks.
+
+**Remaining risks / follow-ups**
+- Corepack is absent from newer Node.js distributions (including Node 25+); bootstrap remains explicit and offline status must stay graceful.
+- Yarn Classic/Modern behavior differs materially (global vs project-local, outdated support, repair semantics); keep the UI/CLI split explicit.
+- pnpm `PNPM_HOME`/`pnpm bin -g`/store paths and build-approval guidance are environment-sensitive.
+- Corepack shim conflicts with npm-global pnpm/Yarn are surfaced but not auto-resolved.
+- `pnpm runtime` can manage Node outside YAWPS; YAWPS warns and never invokes it.
+- Manager detection/version differences, reserved-name edge cases, and cache command differences remain platform-dependent.
+- PATH ownership must continue preserving pre-existing entries during toggles/cleanup.
+- Composer tests require a POSIX `sh`; Windows environments without it still report environment-only failures.
 
 ---
 
