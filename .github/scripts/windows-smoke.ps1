@@ -195,11 +195,41 @@ function Remove-UserPathEntry {
     Set-UserPathValue ($parts -join ';')
 }
 
+function Add-PathEntries {
+    param(
+        [System.Collections.Generic.List[string]]$Target,
+        [System.Collections.Generic.HashSet[string]]$Seen,
+        [string]$PathValue
+    )
+    if ([string]::IsNullOrWhiteSpace($PathValue)) { return }
+    foreach ($rawEntry in ($PathValue -split ';')) {
+        $entry = $rawEntry.Trim()
+        if ($entry -eq '') { continue }
+        $normalized = $entry.TrimEnd([char[]]@('\', '/'))
+        if ($normalized -match '^[A-Za-z]:$') { $normalized += '\' }
+        if ($normalized -eq '') { $normalized = $entry }
+        if ($Seen.Add($normalized)) { $Target.Add($entry) }
+    }
+}
+
 function Refresh-SessionPath {
     $machine = [Environment]::GetEnvironmentVariable('Path', 'Machine')
     $user = [Environment]::GetEnvironmentVariable('Path', 'User')
-    # Preserve the process PATH so tools from the runner image (git, Go helpers, etc.) remain available.
-    $env:PATH = (@($machine, $user, $script:OriginalProcessPath) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) -join ';'
+    # Smoke-only precedence: YAWPS Node and Corepack shims must win over runner system Node/Yarn.
+    # Production conflict reporting is unchanged.
+    $entries = [System.Collections.Generic.List[string]]::new()
+    $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    if (-not [string]::IsNullOrWhiteSpace($env:YAWPS_HOME)) {
+        $nodeCurrent = Join-Path $env:YAWPS_HOME 'engines\node\current'
+        $shimsDir = Join-Path $env:YAWPS_HOME 'tools\pkgman\shims'
+        if (Test-Path -LiteralPath $nodeCurrent) { Add-PathEntries -Target $entries -Seen $seen -PathValue $nodeCurrent }
+        if (Test-Path -LiteralPath $shimsDir) { Add-PathEntries -Target $entries -Seen $seen -PathValue $shimsDir }
+    }
+    Add-PathEntries -Target $entries -Seen $seen -PathValue $user
+    Add-PathEntries -Target $entries -Seen $seen -PathValue $machine
+    # Preserve runner tools (git, Go helpers, etc.) after YAWPS-managed entries.
+    Add-PathEntries -Target $entries -Seen $seen -PathValue $script:OriginalProcessPath
+    $env:PATH = $entries -join ';'
 }
 
 function Assert-Contains {
