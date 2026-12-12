@@ -29,6 +29,7 @@ $script:OriginalProcessPath = $env:PATH
 $script:OriginalEnv = @{}
 $script:FakeEntryAdded = $false
 $script:PreExistingEntry = 'C:\yawps-smoke-preexisting'
+$script:HiddenYarn = [System.Collections.Generic.List[object]]::new()
 
 function Write-Log {
     param([string]$Message)
@@ -71,6 +72,7 @@ function Write-DryRunPlan {
     $plan.Add('yawps pnpm cache prune')
 
     if (-not $script:SkipYarn) {
+        $plan.Add('hide external Yarn executables outside YAWPS_HOME (where.exe yarn/yarnpkg + PATH scan)')
         $plan.Add('yawps corepack set-version yarn@1.22.22')
         $plan.Add('yawps corepack enable')
         $plan.Add('yawps yarn status')
@@ -131,6 +133,9 @@ function Write-DryRunPlan {
     $plan.Add('yawps corepack enable')
     $plan.Add('yawps npm cleanup --keep-corepack-shims -y')
     $plan.Add('yawps cleanup --purge -y')
+    if (-not $script:SkipYarn) {
+        $plan.Add('restore hidden external Yarn executables')
+    }
 
     Write-Host 'DRY-RUN: no commands will be executed and no PATH/environment mutations will be made.'
     Write-Host "DRY-RUN: isolated YAWPS_HOME would be under `$env:RUNNER_TEMP\yawps-smoke-<id>."
@@ -230,6 +235,146 @@ function Refresh-SessionPath {
     # Preserve runner tools (git, Go helpers, etc.) after YAWPS-managed entries.
     Add-PathEntries -Target $entries -Seen $seen -PathValue $script:OriginalProcessPath
     $env:PATH = $entries -join ';'
+}
+
+function Get-WhereExePaths {
+    param([string]$Name)
+    $results = [System.Collections.Generic.List[string]]::new()
+    $previousEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $lines = & where.exe $Name 2>$null
+        $whereExit = $LASTEXITCODE
+    } catch {
+        $lines = @()
+        $whereExit = 1
+    } finally {
+        $ErrorActionPreference = $previousEap
+    }
+    if ($whereExit -ne 0) { return $results }
+    foreach ($line in @($lines)) {
+        $value = "$line".Trim()
+        if ($value -ne '') { $results.Add($value) }
+    }
+    return $results
+}
+
+function Test-UnderYawpsHome {
+    param([string]$PathValue)
+    if ([string]::IsNullOrWhiteSpace($env:YAWPS_HOME)) { return $false }
+    try {
+        $homePath = [IO.Path]::GetFullPath($env:YAWPS_HOME).TrimEnd([char[]]@('\', '/'))
+        $full = [IO.Path]::GetFullPath($PathValue)
+    } catch {
+        return $false
+    }
+    if ($full.Equals($homePath, [System.StringComparison]::OrdinalIgnoreCase)) { return $true }
+    return $full.StartsWith($homePath + [IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)
+}
+
+function Get-ExternalYarnFiles {
+    $knownNames = @('yarn', 'yarn.cmd', 'yarn.ps1', 'yarn.exe', 'yarnpkg', 'yarnpkg.cmd', 'yarnpkg.ps1', 'yarnpkg.exe')
+    $candidates = [System.Collections.Generic.List[string]]::new()
+    $candidateSeen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $directories = [System.Collections.Generic.List[string]]::new()
+    $directorySeen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+
+    $addDirectory = {
+        param([string]$Directory)
+        if ([string]::IsNullOrWhiteSpace($Directory)) { return }
+        $cleaned = $Directory.Trim().Trim('"')
+        try { $full = [IO.Path]::GetFullPath($cleaned) } catch { return }
+        if (-not (Test-Path -LiteralPath $full -PathType Container)) { return }
+        if (Test-UnderYawpsHome $full) { return }
+        if ($directorySeen.Add($full)) { $directories.Add($full) }
+    }
+
+    $addCandidate = {
+        param([string]$Candidate)
+        if ([string]::IsNullOrWhiteSpace($Candidate)) { return }
+        $cleaned = $Candidate.Trim().Trim('"')
+        try { $full = [IO.Path]::GetFullPath($cleaned) } catch { return }
+        if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { return }
+        if (Test-UnderYawpsHome $full) { return }
+        if ($candidateSeen.Add($full)) { $candidates.Add($full) }
+    }
+
+    $whereFiles = [System.Collections.Generic.List[string]]::new()
+    foreach ($name in @('yarn', 'yarnpkg')) {
+        foreach ($found in @(Get-WhereExePaths -Name $name)) {
+            if (-not [string]::IsNullOrWhiteSpace($found)) { $whereFiles.Add($found) }
+        }
+    }
+
+    foreach ($found in $whereFiles) {
+        try { $parent = [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($found)) } catch { continue }
+        & $addDirectory $parent
+    }
+
+    foreach ($source in @(
+        [Environment]::GetEnvironmentVariable('Path', 'Machine'),
+        [Environment]::GetEnvironmentVariable('Path', 'User'),
+        $env:PATH
+    )) {
+        if ([string]::IsNullOrWhiteSpace($source)) { continue }
+        foreach ($dir in ($source -split ';')) { & $addDirectory $dir }
+    }
+
+    foreach ($found in $whereFiles) { & $addCandidate $found }
+    foreach ($dir in $directories) {
+        foreach ($name in $knownNames) { & $addCandidate (Join-Path $dir $name) }
+    }
+
+    return $candidates
+}
+
+function Hide-ExternalYarn {
+    $files = @(Get-ExternalYarnFiles)
+    if ($files.Count -eq 0) {
+        Write-Log 'No external Yarn executables found outside YAWPS_HOME; continuing.'
+        Refresh-SessionPath
+        return
+    }
+    foreach ($file in $files) {
+        $backup = $file + '.yawps-smoke-bak'
+        $suffix = 1
+        while (Test-Path -LiteralPath $backup) {
+            $backup = $file + '.yawps-smoke-bak-' + $suffix
+            $suffix++
+        }
+        try {
+            Move-Item -LiteralPath $file -Destination $backup -Force
+            $script:HiddenYarn.Add([pscustomobject]@{ Original = $file; Backup = $backup }) | Out-Null
+            Write-Log "HIDDEN external yarn: $file -> $backup"
+        } catch {
+            Write-Log "WARN: failed to hide external yarn '$file': $($_.Exception.Message)"
+        }
+    }
+    Refresh-SessionPath
+}
+
+function Restore-ExternalYarn {
+    if ($script:HiddenYarn.Count -eq 0) { return }
+    for ($i = $script:HiddenYarn.Count - 1; $i -ge 0; $i--) {
+        $record = $script:HiddenYarn[$i]
+        $original = $record.Original
+        $backup = $record.Backup
+        try {
+            if (-not (Test-Path -LiteralPath $backup)) {
+                Write-Host "WARN: external yarn backup missing, cannot restore '$original' (expected '$backup')."
+                continue
+            }
+            if (Test-Path -LiteralPath $original) {
+                Write-Host "WARN: external yarn restore skipped because '$original' already exists; backup kept at '$backup'."
+                continue
+            }
+            Move-Item -LiteralPath $backup -Destination $original -Force
+            Write-Host "RESTORED external yarn: $backup -> $original"
+        } catch {
+            Write-Host "WARN: failed to restore external yarn '$original': $($_.Exception.Message)"
+        }
+    }
+    $script:HiddenYarn.Clear()
 }
 
 function Assert-Contains {
@@ -528,6 +673,9 @@ try {
 
     if (-not $script:SkipYarn) {
         # 9.9 Yarn Classic and Yarn Modern.
+        # YAWPS reads the persisted Machine+User PATH, so temporarily hide runner-provided
+        # Yarn executables; the YAWPS Corepack shims are then the only Yarn on PATH.
+        Hide-ExternalYarn
         Invoke-Yawps -Command @('corepack', 'set-version', 'yarn@1.22.22') -Mutation | Out-Null
         Invoke-Yawps -Command @('corepack', 'enable') -Mutation | Out-Null
         $yarnClassicStatus = (Invoke-Yawps -Command @('yarn', 'status')).Output
@@ -655,6 +803,7 @@ try {
     $script:Failures.Add($message) | Out-Null
     Write-Host "FAIL: $message"
 } finally {
+    try { Restore-ExternalYarn } catch { Write-Host "WARN: failed to restore hidden Yarn executables: $($_.Exception.Message)" }
     if ($script:FakeEntryAdded) {
         try { Remove-UserPathEntry $script:PreExistingEntry } catch { Write-Host "WARN: failed to remove fake PATH entry: $($_.Exception.Message)" }
     }
