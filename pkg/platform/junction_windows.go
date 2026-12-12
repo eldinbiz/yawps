@@ -26,6 +26,7 @@ func (w *WindowsJunctionOps) Remove(linkPath string) error {
 
 	if fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 || fi.Mode()&os.ModeIrregular != 0 {
 		cmd := exec.Command("cmd.exe", "/c", "rmdir", linkPath)
+		ConfigureHiddenCmd(cmd)
 		_ = cmd.Run()
 	}
 	err = os.Remove(linkPath)
@@ -44,6 +45,7 @@ func (w *WindowsJunctionOps) Create(linkPath, targetPath string) error {
 	}
 
 	cmd := exec.Command("cmd.exe", "/c", "mklink", "/J", linkPath, targetPath)
+	ConfigureHiddenCmd(cmd)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to create directory junction: %s (%w)", string(out), err)
 	}
