@@ -3,6 +3,7 @@ package pkgman
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 )
@@ -46,12 +47,82 @@ func (t *Tool) pnpmConfigPath() string {
 	return filepath.Join(t.pnpmHome(), "config", "rc")
 }
 
+func pnpmEnvValue(env map[string]string, key string) (string, bool) {
+	for name, value := range env {
+		if strings.EqualFold(name, key) {
+			return value, true
+		}
+	}
+	return "", false
+}
+
+func pnpmSetEnv(env map[string]string, key, value string) {
+	for name := range env {
+		if strings.EqualFold(name, key) {
+			env[name] = value
+			return
+		}
+	}
+	env[key] = value
+}
+
+func cloneStringMap(source map[string]string) map[string]string {
+	if len(source) == 0 {
+		return map[string]string{}
+	}
+	clone := make(map[string]string, len(source))
+	for key, value := range source {
+		clone[key] = value
+	}
+	return clone
+}
+
+// pnpmGlobalBin resolves the pnpm global bin for child processes. It prefers
+// `pnpm bin -g` when available and falls back to <PNPM_HOME>\bin.
+func (t *Tool) pnpmGlobalBin(exe, home string, env map[string]string) string {
+	fallback := filepath.Join(home, "bin")
+	probeEnv := cloneStringMap(env)
+	if provided, ok := pnpmEnvValue(probeEnv, "PNPM_HOME"); !ok || strings.TrimSpace(provided) == "" {
+		pnpmSetEnv(probeEnv, "PNPM_HOME", home)
+	}
+	result := t.execManager(CommandSpec{Name: exe, Args: []string{"bin", "-g"}, Env: probeEnv})
+	if result.Err == nil {
+		if value := strings.TrimSpace(result.Stdout); value != "" {
+			return filepath.Clean(value)
+		}
+	}
+	return fallback
+}
+
 func (t *Tool) pnpmCommand(args []string, env map[string]string) (CommandSpec, error) {
 	candidates := t.managerCandidates("pnpm")
 	if len(candidates) == 0 {
 		return CommandSpec{}, fmt.Errorf("pnpm is not installed; install it through Corepack or PATH")
 	}
-	return CommandSpec{Name: candidates[0].Path, Args: args, Env: env}, nil
+	exe := candidates[0].Path
+	home := t.pnpmHome()
+	if provided, ok := pnpmEnvValue(env, "PNPM_HOME"); ok && strings.TrimSpace(provided) != "" {
+		home = filepath.Clean(provided)
+	}
+	globalBin := t.pnpmGlobalBin(exe, home, env)
+
+	childEnv := cloneStringMap(env)
+	if provided, ok := pnpmEnvValue(childEnv, "PNPM_HOME"); !ok || strings.TrimSpace(provided) == "" {
+		pnpmSetEnv(childEnv, "PNPM_HOME", home)
+	}
+
+	callerPath, hasCallerPath := pnpmEnvValue(childEnv, "PATH")
+	processPath := t.lookupValue("PATH")
+	pathParts := []string{globalBin}
+	if hasCallerPath && strings.TrimSpace(callerPath) != "" {
+		pathParts = append(pathParts, callerPath)
+	}
+	if strings.TrimSpace(processPath) != "" && !strings.EqualFold(strings.TrimSpace(processPath), strings.TrimSpace(callerPath)) {
+		pathParts = append(pathParts, processPath)
+	}
+	pnpmSetEnv(childEnv, "PATH", strings.Join(pathParts, string(os.PathListSeparator)))
+
+	return CommandSpec{Name: exe, Args: args, Env: childEnv}, nil
 }
 
 func (m *pnpmManager) Detect() (PackageManagerStatus, error) {

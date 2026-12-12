@@ -415,3 +415,114 @@ func TestPnpmNeverInvokesRuntimeSubcommand(t *testing.T) {
 		}
 	}
 }
+
+func TestPnpmCommandsInjectGlobalBinEnvironment(t *testing.T) {
+	tool, paths, store, _ := newPkgmanHarness(t)
+	seedNodeCurrent(t, paths, "node-v24.11.1-win-x64", nodeSeedOptions{CreateLink: true})
+	binDir := filepath.Join(t.TempDir(), "bin")
+	makeExecutableFile(t, binDir, "pnpm.cmd")
+	setManagerPath(t, tool, store, binDir)
+
+	home := `C:\Users\dev\AppData\Local\pnpm`
+	processPath := `C:\Windows\System32`
+	tool.SetLookupEnvForTesting(func(key string) (string, bool) {
+		switch key {
+		case "LOCALAPPDATA":
+			return `C:\Users\dev\AppData\Local`, true
+		case "PATH":
+			return processPath, true
+		default:
+			return "", false
+		}
+	})
+
+	fake := pnpmFake()
+	tool.SetCommandRunnersForTesting(fake.Run, fake.Run)
+	stream := &fakeExecutor{}
+	tool.SetStreamRunnersForTesting(stream.Stream, stream.Stream)
+
+	resolvedBin := `C:\pnpm\bin`
+	assertEnv := func(t *testing.T, env map[string]string, wantHome, wantPathPrefix string) {
+		t.Helper()
+		if got := env["PNPM_HOME"]; got != wantHome {
+			t.Fatalf("expected PNPM_HOME %q, got %q (env=%#v)", wantHome, got, env)
+		}
+		pathValue := env["PATH"]
+		if !strings.HasPrefix(pathValue, wantPathPrefix+string(os.PathListSeparator)) {
+			t.Fatalf("expected PATH to start with %q, got %q (env=%#v)", wantPathPrefix+string(os.PathListSeparator), pathValue, env)
+		}
+	}
+
+	spec, err := tool.pnpmCommand([]string{"list", "-g", "--json"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertEnv(t, spec.Env, home, resolvedBin)
+	if !strings.Contains(spec.Env["PATH"], processPath) {
+		t.Fatalf("expected process PATH preserved, got %q", spec.Env["PATH"])
+	}
+
+	callerPath := `C:\custom-tools`
+	callerHome := `C:\custom-pnpm`
+	spec, err = tool.pnpmCommand([]string{"add", "-g", "typescript"}, map[string]string{
+		"PATH":      callerPath,
+		"PNPM_HOME": callerHome,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertEnv(t, spec.Env, callerHome, resolvedBin)
+	if !strings.Contains(spec.Env["PATH"], callerPath) || !strings.Contains(spec.Env["PATH"], processPath) {
+		t.Fatalf("expected caller and process PATH preserved, got %q", spec.Env["PATH"])
+	}
+
+	operations := []struct {
+		name string
+		run  func() error
+	}{
+		{"install", func() error {
+			_, err := tool.pnpmManager().InstallGlobalPackage("typescript", "5.6.0", nil)
+			return err
+		}},
+		{"update", func() error {
+			_, err := tool.pnpmManager().UpdateGlobalPackages([]string{"typescript"}, false, nil)
+			return err
+		}},
+		{"reinstall", func() error {
+			_, err := tool.pnpmManager().RebuildGlobalPackages([]string{"typescript"}, nil)
+			return err
+		}},
+		{"remove", func() error {
+			_, err := tool.pnpmManager().RemoveGlobalPackages([]string{"typescript"}, nil)
+			return err
+		}},
+		{"cache-prune", func() error { _, err := tool.pnpmManager().CleanCache("prune", nil); return err }},
+		{"cache-status", func() error { _, err := tool.pnpmManager().CleanCache("status", nil); return err }},
+	}
+	for _, operation := range operations {
+		stream.reset()
+		if err := operation.run(); err != nil {
+			t.Fatalf("%s failed: %v", operation.name, err)
+		}
+		specs := stream.snapshot()
+		if len(specs) == 0 {
+			t.Fatalf("%s did not stream a pnpm command", operation.name)
+		}
+		assertEnv(t, specs[len(specs)-1].Env, home, resolvedBin)
+	}
+
+	// When `pnpm bin -g` is unavailable, fall back to <PNPM_HOME>\\bin.
+	fallback := &fakeExecutor{}
+	fallback.setFunc(func(spec CommandSpec) CommandResult {
+		if hasCall([]CommandSpec{spec}, "bin -g") {
+			return CommandResult{Stderr: "no global bin", Err: errors.New("exit status 1")}
+		}
+		return CommandResult{}
+	})
+	tool.SetCommandRunnersForTesting(fallback.Run, fallback.Run)
+	spec, err = tool.pnpmCommand([]string{"list", "-g", "--json"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertEnv(t, spec.Env, home, filepath.Join(home, "bin"))
+}
