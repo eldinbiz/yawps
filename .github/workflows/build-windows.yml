@@ -191,14 +191,28 @@ jobs:
           SKIP_YARN: ${{ inputs.skip_yarn }}
           SKIP_DRIFT: ${{ inputs.skip_drift }}
         run: |
-          $scriptArgs = @(
-            '-YawpsExe', (Resolve-Path 'smoke-artifacts\yawps.exe').Path,
-            '-NodeLts', $env:NODE_LTS,
-            '-NodePrevious', $env:NODE_PREVIOUS
-          )
-          if ($env:SKIP_YARN -eq 'true') { $scriptArgs += '-SkipYarn' }
-          if ($env:SKIP_DRIFT -eq 'true') { $scriptArgs += '-SkipDrift' }
-          & ./.github/scripts/windows-smoke.ps1 @scriptArgs
+          $ErrorActionPreference = 'Stop'
+          $exe = (Resolve-Path 'smoke-artifacts\yawps.exe').Path
+          $scriptParams = @{
+            YawpsExe = $exe
+            NodeLts = $env:NODE_LTS
+            NodePrevious = $env:NODE_PREVIOUS
+          }
+          if ($env:SKIP_YARN -eq 'true') { $scriptParams.SkipYarn = $true }
+          if ($env:SKIP_DRIFT -eq 'true') { $scriptParams.SkipDrift = $true }
+
+          $exitCode = 0
+          try {
+            & ./.github/scripts/windows-smoke.ps1 @scriptParams
+            if ($null -ne $LASTEXITCODE) { $exitCode = $LASTEXITCODE }
+          } catch {
+            $_ | Out-String | Add-Content -Path 'windows-smoke-results.txt'
+            $exitCode = 1
+          }
+          if (-not (Test-Path 'windows-smoke-results.txt')) {
+            'Smoke script failed before producing a summary.' | Set-Content -Path 'windows-smoke-results.txt'
+          }
+          exit $exitCode
 
       - name: Upload destructive smoke results
         if: always()
