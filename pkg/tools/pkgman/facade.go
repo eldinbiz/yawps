@@ -16,6 +16,25 @@ func (t *Tool) GetManagerStatus(managerID string) (*PackageManagerStatus, error)
 	return manager.GetStatus()
 }
 
+// GetManagerStatusDetailed returns a manager status enriched with global package
+// counts, outdated data, and ABI drift, matching the per-manager view produced by
+// Tool.GetStatus. Read-only callers that need accurate package/drift reporting
+// (such as the CLI status command) should use this instead of the cheap
+// GetManagerStatus facade.
+func (t *Tool) GetManagerStatusDetailed(managerID string) (*PackageManagerStatus, error) {
+	manager, err := t.managerForID(managerID)
+	if err != nil {
+		return nil, err
+	}
+	managerStatus, detectErr := t.detectManagerStatus(manager.ID())
+	if detectErr != nil {
+		managerStatus = managerStatusBase(manager.ID(), manager.DisplayName(), "missing")
+		managerStatus.Notes = append(managerStatus.Notes, fmt.Sprintf("manager detection failed: %v", detectErr))
+	}
+	t.populateManagerStatus(manager, &managerStatus)
+	return &managerStatus, nil
+}
+
 func (t *Tool) GetManagerSettings(managerID string) (*PackageManagerSettingsSnapshot, error) {
 	manager, err := t.managerForID(managerID)
 	if err != nil {

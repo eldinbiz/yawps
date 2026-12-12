@@ -101,3 +101,92 @@ func TestGetStatusAggregatesCountsOutdatedStalePathsAndDegradation(t *testing.T)
 		t.Fatalf("expected degraded missing Corepack, got %+v", status.Corepack)
 	}
 }
+
+func TestGetManagerStatusDetailedEnrichesPackagesOutdatedAndDrift(t *testing.T) {
+	tool, paths, _, _ := newPkgmanHarness(t)
+	seedNodeCurrent(t, paths, "node-v24.11.1-win-x64", nodeSeedOptions{ABI: "137", CreateLink: true})
+	prefix := filepath.Join(t.TempDir(), "npm-prefix")
+	setNpmPrefixEnv(tool, prefix)
+
+	fake := &fakeExecutor{}
+	fake.setFunc(func(spec CommandSpec) CommandResult {
+		line := strings.ToLower(commandLine(spec))
+		switch {
+		case strings.Contains(line, "ls -g --json"):
+			return CommandResult{Stdout: `{"dependencies":{"npm":{"version":"10.9.0"},"typescript":{"version":"5.4.0"}}}`}
+		case strings.Contains(line, "outdated -g --json"):
+			return CommandResult{Stdout: `{"typescript":{"current":"5.4.0","latest":"5.6.0"}}`, ExitCode: 1}
+		default:
+			return CommandResult{}
+		}
+	})
+	tool.SetCommandRunnersForTesting(fake.Run, fake.Run)
+	tool.SetStreamRunnersForTesting(fake.Stream, fake.Stream)
+
+	state := NewPkgmanState()
+	npmState := tool.stateManager(state, "npm")
+	npmState.LastNodeAbi = "100"
+	npmState.LastNodeVersion = "22.0.0"
+	if err := tool.saveState(state); err != nil {
+		t.Fatal(err)
+	}
+
+	status, err := tool.GetManagerStatusDetailed("npm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !status.Available || status.PackagesCount != 2 || status.OutdatedCount != 1 {
+		t.Fatalf("expected enriched npm counts, got %+v", status)
+	}
+	if status.Drift == nil {
+		t.Fatalf("expected npm ABI drift, got %+v", status)
+	}
+	if status.Drift.LastNodeAbi != "100" || status.Drift.CurrentNodeAbi != "137" {
+		t.Fatalf("unexpected drift ABI: %+v", status.Drift)
+	}
+	if status.Drift.AffectedPackages != 2 {
+		t.Fatalf("expected drift to track the package count, got %+v", status.Drift)
+	}
+}
+
+func TestGetManagerStatusDetailedYarnModernSuppressesDrift(t *testing.T) {
+	tool, paths, store, _ := newPkgmanHarness(t)
+	seedNodeCurrent(t, paths, "node-v24.11.1-win-x64", nodeSeedOptions{ABI: "137", CreateLink: true})
+	binDir := filepath.Join(t.TempDir(), "bin")
+	makeExecutableFile(t, binDir, "yarn.cmd")
+	setManagerPath(t, tool, store, binDir)
+
+	fake := &fakeExecutor{}
+	fake.setFunc(func(spec CommandSpec) CommandResult {
+		line := strings.ToLower(commandLine(spec))
+		switch {
+		case strings.Contains(line, "yarn") && strings.HasSuffix(line, "--version"):
+			return CommandResult{Stdout: "4.5.0\n"}
+		case strings.Contains(line, "cache dir"):
+			return CommandResult{Stdout: `C:\Yarn\Berry\cache` + "\n"}
+		default:
+			return CommandResult{}
+		}
+	})
+	tool.SetCommandRunnersForTesting(fake.Run, fake.Run)
+	tool.SetStreamRunnersForTesting(fake.Stream, fake.Stream)
+
+	state := NewPkgmanState()
+	yarnState := tool.stateManager(state, "yarn")
+	yarnState.LastNodeAbi = "100"
+	yarnState.LastNodeVersion = "22.0.0"
+	if err := tool.saveState(state); err != nil {
+		t.Fatal(err)
+	}
+
+	status, err := tool.GetManagerStatusDetailed("yarn")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status.Variant != "yarn-modern" {
+		t.Fatalf("expected yarn-modern variant, got %+v", status)
+	}
+	if status.Drift != nil {
+		t.Fatalf("expected Yarn Modern to suppress drift, got %+v", status.Drift)
+	}
+}

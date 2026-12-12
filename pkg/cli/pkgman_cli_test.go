@@ -417,6 +417,40 @@ func TestCLIPkgmanMutationsAndYarnGuidance(t *testing.T) {
 	_ = home
 }
 
+func TestCLIPkgmanStatusReportsDetailedPackagesAndDrift(t *testing.T) {
+	runner, out, errBuf, reg, _ := newTestCLI(t)
+	seedCLINode(t, reg.Paths())
+	fake := defaultCLIPkgmanFake()
+	configureCLIPkgman(t, runner, reg, fake)
+
+	toolDir := reg.Paths().ToolDir("pkgman")
+	if err := os.MkdirAll(toolDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	state := pkgman.NewPkgmanState()
+	npmState := pkgman.NewPkgmanManagerState()
+	npmState.LastNodeAbi = "100"
+	npmState.LastNodeVersion = "22.0.0"
+	state.Managers["npm"] = npmState
+	raw, _ := json.Marshal(state)
+	if err := os.WriteFile(filepath.Join(toolDir, "state.json"), raw, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if _, code := runner.Run([]string{"npm", "status"}); code != 0 {
+		t.Fatalf("npm status failed: code=%d err=%q", code, errBuf.String())
+	}
+	text := out.String()
+	if !strings.Contains(text, "2 installed, 1 outdated") {
+		t.Fatalf("expected detailed package counts from npm status, got:\n%s", text)
+	}
+	if !strings.Contains(text, "Drift:") || !strings.Contains(text, "100") || !strings.Contains(text, "137") {
+		t.Fatalf("expected drift line with last/current ABI from npm status, got:\n%s", text)
+	}
+}
+
 func TestCLICorepackBootstrap(t *testing.T) {
 	runner, out, errBuf, reg, _ := newTestCLI(t)
 	seedCLINode(t, reg.Paths())

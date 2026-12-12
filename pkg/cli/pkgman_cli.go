@@ -136,7 +136,7 @@ func (r *Runner) handlePackageManager(managerID string, args []string) int {
 			fmt.Fprintf(r.Stderr, "Unknown argument: %s\nUsage: yawps %s status\n", rest[0], managerID)
 			return 1
 		}
-		status, err := tool.GetManagerStatus(managerID)
+		status, err := tool.GetManagerStatusDetailed(managerID)
 		if err != nil {
 			fmt.Fprintf(r.Stderr, "Error checking %s: %v\n", managerID, err)
 			return 1

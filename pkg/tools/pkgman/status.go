@@ -37,31 +37,7 @@ func (t *Tool) GetStatus() (*PackageManagerToolStatus, error) {
 			managerStatus.Notes = append(managerStatus.Notes, fmt.Sprintf("manager detection failed: %v", err))
 		}
 
-		if managerStatus.Available {
-			if packages, pkgErr := manager.GetGlobalPackages(); pkgErr == nil {
-				managerStatus.PackagesCount = len(packages)
-			} else {
-				managerStatus.Notes = append(managerStatus.Notes, fmt.Sprintf("failed to list global packages: %v", pkgErr))
-			}
-			if managerStatus.Capabilities.OutdatedCheck {
-				if outdated, outdatedErr := manager.CheckGlobalPackageUpdates(); outdatedErr == nil {
-					managerStatus.OutdatedCount = len(outdated)
-					managerStatus.OutdatedError = ""
-				} else {
-					managerStatus.OutdatedError = outdatedErr.Error()
-				}
-			} else {
-				managerStatus.OutdatedError = unsupportedOutdatedMessage(managerStatus.Variant)
-			}
-		} else if !managerStatus.Capabilities.OutdatedCheck && managerStatus.Variant != "missing" {
-			managerStatus.OutdatedError = unsupportedOutdatedMessage(managerStatus.Variant)
-		}
-
-		if managerStatus.Variant == "yarn-modern" {
-			managerStatus.Drift = nil
-		} else {
-			managerStatus.Drift = t.driftInfo(managerStatus.ID, managerStatus.PackagesCount)
-		}
+		t.populateManagerStatus(manager, &managerStatus)
 		currentDirs = append(currentDirs, managerStatus.GlobalBinDir)
 		if managerStatus.ConflictMessage != "" {
 			status.Conflicts = append(status.Conflicts, managerStatus.ConflictMessage)
@@ -76,6 +52,38 @@ func (t *Tool) GetStatus() (*PackageManagerToolStatus, error) {
 	status.Conflicts = dedupeStrings(status.Conflicts)
 	status.StalePathEntries = t.staleOwnedPaths(currentDirs)
 	return status, nil
+}
+
+// populateManagerStatus enriches a detected manager status with package counts,
+// outdated data, unsupported-outdated guidance, and ABI drift. It is shared by
+// the aggregate Tool.GetStatus and the detailed per-manager facade so both
+// report the same numbers.
+func (t *Tool) populateManagerStatus(manager Manager, managerStatus *PackageManagerStatus) {
+	if managerStatus.Available {
+		if packages, pkgErr := manager.GetGlobalPackages(); pkgErr == nil {
+			managerStatus.PackagesCount = len(packages)
+		} else {
+			managerStatus.Notes = append(managerStatus.Notes, fmt.Sprintf("failed to list global packages: %v", pkgErr))
+		}
+		if managerStatus.Capabilities.OutdatedCheck {
+			if outdated, outdatedErr := manager.CheckGlobalPackageUpdates(); outdatedErr == nil {
+				managerStatus.OutdatedCount = len(outdated)
+				managerStatus.OutdatedError = ""
+			} else {
+				managerStatus.OutdatedError = outdatedErr.Error()
+			}
+		} else {
+			managerStatus.OutdatedError = unsupportedOutdatedMessage(managerStatus.Variant)
+		}
+	} else if !managerStatus.Capabilities.OutdatedCheck && managerStatus.Variant != "missing" {
+		managerStatus.OutdatedError = unsupportedOutdatedMessage(managerStatus.Variant)
+	}
+
+	if managerStatus.Variant == "yarn-modern" {
+		managerStatus.Drift = nil
+	} else {
+		managerStatus.Drift = t.driftInfo(managerStatus.ID, managerStatus.PackagesCount)
+	}
 }
 
 func dedupeStrings(values []string) []string {
