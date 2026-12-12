@@ -195,6 +195,8 @@ func TestEnableDisableFixRemovePathPreservesVersions(t *testing.T) {
 
 func TestGetPathStatusPrecedenceAndOptionalReadOnlyEnv(t *testing.T) {
 	eng, paths, store := newNodeTestEngine(t)
+	// Keep this test independent of ambient CI process variables such as NPM_CONFIG_PREFIX.
+	eng.SetLookupEnvForTesting(func(string) (string, bool) { return "", false })
 	seedInstalledNode(t, paths, "node-v24.11.1-win-x64", seedNodeOptions{LTS: "Krypton"})
 	if _, err := eng.Switch("24"); err != nil {
 		t.Fatal(err)
