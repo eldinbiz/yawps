@@ -343,6 +343,42 @@ func TestToolCleanupRemovesOwnedPathsShimsAndCollectsWarnings(t *testing.T) {
 	}
 }
 
+func TestCleanupWarnsPreExistingManagerBinWithoutActiveNode(t *testing.T) {
+	tool, _, store, _ := newPkgmanHarness(t)
+	prefix := filepath.Join(t.TempDir(), "npm-prefix")
+	setNpmPrefixEnv(tool, prefix)
+
+	// Simulate the post-Node state that FullCleanup leaves behind: no current
+	// junction, no manager-owned/current PATH entries, only the pre-existing
+	// NPM_CONFIG_PREFIX entry in User PATH.
+	if err := tool.saveState(NewPkgmanState()); err != nil {
+		t.Fatal(err)
+	}
+	store.UserPath = prefix
+
+	pathRemoved, envVarsRemoved, err := tool.Cleanup()
+	if err != nil || !envVarsRemoved {
+		t.Fatalf("cleanup should succeed without active Node: path=%v env=%v err=%v", pathRemoved, envVarsRemoved, err)
+	}
+	if !pathRemoved {
+		t.Fatalf("expected pathRemoved=true when only a pre-existing entry remains, got %v", pathRemoved)
+	}
+
+	want := "preserved pre-existing PATH entry: " + prefix
+	found := false
+	for _, warning := range tool.CleanupWarnings() {
+		if strings.Contains(warning, want) {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected warning %q without active Node, got %v", want, tool.CleanupWarnings())
+	}
+	if countUserPathEntry(store, prefix) != 1 {
+		t.Fatalf("pre-existing npm prefix must remain in User PATH, got %q", store.UserPath)
+	}
+}
+
 func TestRegistryFullCleanupPkgmanWarningsBeforeBaseDirPurge(t *testing.T) {
 	tmp := t.TempDir()
 	paths := platform.NewPaths(filepath.Join(tmp, "yawps"))

@@ -2,6 +2,7 @@ package pkgman
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 )
 
@@ -212,29 +213,73 @@ func cleanupCacheAction(caps PackageManagerCapabilities) string {
 	}
 }
 
+// managerGlobalBinCandidates returns every directory that may hold a manager's
+// global binaries, independent of whether Node is currently active. Detect()
+// is only one source: cleanup often runs after the engine was disabled or
+// decoupled, so persisted state and env-derived defaults must be consulted too.
+func (t *Tool) managerGlobalBinCandidates(state *PkgmanState, manager Manager) []string {
+	candidates := make([]string, 0, 4)
+	candidates = append(candidates, t.stateManager(state, manager.ID()).CurrentGlobalBinDir)
+	if status, err := manager.Detect(); err == nil {
+		candidates = append(candidates, status.GlobalBinDir)
+	}
+	switch manager.ID() {
+	case "npm":
+		prefix, _, _, _ := t.npmPrefix()
+		candidates = append(candidates, prefix)
+	case "pnpm":
+		candidates = append(candidates, filepath.Join(t.pnpmHome(), "bin"))
+	case "yarn":
+		prefix, _, _, _ := t.npmPrefix()
+		candidates = append(candidates, filepath.Join(prefix, "bin"))
+		candidates = append(candidates, filepath.Join(t.localAppDataDir(), "Yarn", "bin"))
+	}
+	return dedupeCleanupCandidates(candidates)
+}
+
+func dedupeCleanupCandidates(candidates []string) []string {
+	seen := make(map[string]struct{}, len(candidates))
+	out := make([]string, 0, len(candidates))
+	for _, candidate := range candidates {
+		trimmed := strings.TrimSpace(candidate)
+		if trimmed == "" {
+			continue
+		}
+		key := normalizePath(trimmed)
+		if key == "" {
+			continue
+		}
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		out = append(out, filepath.Clean(trimmed))
+	}
+	return out
+}
+
 func (t *Tool) cleanupAll() (bool, bool, error) {
 	t.stateMu.Lock()
 	defer t.stateMu.Unlock()
 	state := t.loadState()
 	pathRemoved := true
 	warnings := make([]string, 0)
+	warnedPaths := make(map[string]struct{})
 
 	for _, manager := range []Manager{t.npmManager(), t.pnpmManager(), t.yarnManager()} {
-		status, err := manager.Detect()
-		if err != nil {
-			pathRemoved = false
-			continue
-		}
-		if strings.TrimSpace(status.GlobalBinDir) == "" {
-			continue
-		}
-		switch t.globalBinPathState(manager.ID(), status.GlobalBinDir, state) {
-		case GlobalBinPathYawpsOwned:
-			if _, err := t.removeUserPathDir(status.GlobalBinDir); err != nil {
-				pathRemoved = false
+		for _, candidate := range t.managerGlobalBinCandidates(state, manager) {
+			if t.globalBinPathState(manager.ID(), candidate, state) != GlobalBinPathPreExisting {
+				continue
 			}
-		case GlobalBinPathPreExisting:
-			warnings = append(warnings, fmt.Sprintf("preserved pre-existing PATH entry: %s", status.GlobalBinDir))
+			key := normalizePath(candidate)
+			if key == "" {
+				continue
+			}
+			if _, ok := warnedPaths[key]; ok {
+				continue
+			}
+			warnedPaths[key] = struct{}{}
+			warnings = append(warnings, fmt.Sprintf("preserved pre-existing PATH entry: %s", candidate))
 		}
 	}
 
