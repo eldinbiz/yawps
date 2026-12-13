@@ -222,7 +222,7 @@ Yarn Modern (2+):
 - `.yarnrc.yml` is read-only, represented as raw lines or best-effort top-level keys with no YAML dependency.
 - Corepack provides Yarn versions/shims. Project `packageManager` pins affect user shells through Corepack shims, not YAWPS-invoked commands because YAWPS runs in a neutral temp directory.
 - Global mutations/repair refuse with project-local guidance and `yarn dlx` suggestions; YAWPS never edits project files.
-- Cache commands are `yarn cache clean` / `yarn cache dir` with no verify and never change project files.
+- Cache commands are `yarn cache clean` / `yarn config get cacheFolder` with no verify and never change project files.
 
 ### 13. Corepack lifecycle
 
@@ -300,7 +300,7 @@ State file `<baseDir>/tools/pkgman/state.json`:
 | Yarn Modern | none | guidance only (project-local) | guidance only: no global PATH/package/cache/shim changes; message points to `yarn dlx` and the Corepack card/`PkgmanCorepackAction("disable")` |
 | Corepack | `<baseDir>\tools\pkgman\shims` | `corepack cache clean` | remove YAWPS-owned Corepack shims unless `--keep-corepack-shims` |
 
-- `PkgmanCleanCache` actions are `clean`, `verify`, `prune`, and `status`; `status` means "cache directory/status" for Yarn (`yarn cache dir`) and "store status" for pnpm (`pnpm store status`). The CLI exposes `dir` as an alias for the canonical `cache-status` action.
+- `PkgmanCleanCache` actions are `clean`, `verify`, `prune`, and `status`; `status` means "cache directory/status" for Yarn (Classic `yarn cache dir`, Modern `yarn config get cacheFolder`) and "store status" for pnpm (`pnpm store status`). The CLI exposes `dir` as an alias for the canonical `cache-status` action.
 - `PkgmanCleanup` for Yarn Modern is guidance-only: it returns success with a message directing users to `yarn dlx` for one-off tools and to the Corepack card/`PkgmanCorepackAction("disable")` to remove shims, and performs no global PATH, package, cache, or shim change.
 - `PackageManagerCleanupOptions` defaults: remove only the selected manager's current `yawps-owned` entry, its stale `ownedPathEntries` still in User `PATH`, and YAWPS-owned Corepack shims; pre-existing PATH entries are never removed by cleanup, only preserved and reported in `preservedPathEntries`. Cache clean and package purge are opt-in, and `KeepCorepackShims` preserves the shims. `purgePackages` skips reserved packages and reports them in `Skipped []PackageManagerSkip` with code `"reserved-package"`.
 - `PkgmanToggleGlobalBinPath` disabling a YAWPS-owned entry removes it without force; disabling a non-owned/pre-existing entry returns a confirmation-required error unless `force: true`, in which case it removes the entry. CLI `path disable` prompts in TTYs and `--force` bypasses; GUI uses the Brutalist confirmation modal and passes `force: true`.

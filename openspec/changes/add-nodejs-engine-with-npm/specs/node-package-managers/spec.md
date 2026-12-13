@@ -174,7 +174,7 @@ The Yarn adapter SHALL distinguish Classic (1.x) from Modern (2+), expose Classi
 #### Scenario: Yarn Modern Config and Cache Are Project-Local Read-Only
 
 - **WHEN** Yarn Modern settings, cache, or version provisioning are inspected
-- **THEN** `.yarnrc.yml` is shown read-only as raw lines or best-effort top-level keys with no YAML dependency, Corepack-managed Yarn versions/shims are reported, project `packageManager` pins affect user shells through shims but not YAWPS-invoked commands (neutral temp directory), and cache commands are `yarn cache clean`/`yarn cache dir` with no verify
+- **THEN** `.yarnrc.yml` is shown read-only as raw lines or best-effort top-level keys with no YAML dependency, Corepack-managed Yarn versions/shims are reported, project `packageManager` pins affect user shells through shims but not YAWPS-invoked commands (neutral temp directory), and cache commands are `yarn cache clean`/`yarn config get cacheFolder` with no verify
 
 #### Scenario: Unsupported Outdated Checks Return Guidance Without Error
 
@@ -406,7 +406,7 @@ YAWPS SHALL toggle each manager that exposes a global bin in User `PATH`, mainta
 #### Scenario: Yarn Classic PATH and Cache; Yarn Modern Has No PATH Entry
 
 - **WHEN** Yarn Classic or Yarn Modern is selected
-- **THEN** Classic toggles `yarn global bin` and can run `yarn cache clean`/`yarn cache dir` on request, while Modern runs only `yarn cache clean`/`yarn cache dir` and never adds a global package bin to `PATH`; `yarn cache dir` maps to the `cache-status` action, and neither offers cache verify
+- **THEN** Classic toggles `yarn global bin` and can run `yarn cache clean`/`yarn cache dir` on request, while Modern runs only `yarn cache clean`/`yarn config get cacheFolder` and never adds a global package bin to `PATH`; each manager's cache-directory probe maps to the `cache-status` action, and neither offers cache verify
 
 #### Scenario: Yarn Modern Cleanup Is Guidance-Only
 

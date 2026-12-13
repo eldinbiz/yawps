@@ -170,7 +170,7 @@ Selecting `TOOLS -> Node Package Managers` SHALL render `#view-tool-pkgman` with
 #### Scenario: Yarn Manager Pane Adapts to Classic or Modern
 
 - **WHEN** Yarn is selected and the detected major is Classic versus Modern
-- **THEN** Classic shows global packages, read-only `.yarnrc`, cache (`yarn cache clean`/`yarn cache dir`), global bin/PATH controls, and `yarn global upgrade` guidance because outdated is unsupported, while Modern shows a project-local notice, read-only `.yarnrc.yml` (raw lines/top-level keys), Corepack version/shims, and `yarn dlx` guidance with global mutations/repair disabled
+- **THEN** Classic shows global packages, read-only `.yarnrc`, cache (`yarn cache clean`/`yarn cache dir`), global bin/PATH controls, and `yarn global upgrade` guidance because outdated is unsupported, while Modern shows a project-local notice, read-only `.yarnrc.yml` (raw lines/top-level keys), Corepack version/shims, cache (`yarn cache clean`/`yarn config get cacheFolder`), and `yarn dlx` guidance with global mutations/repair disabled
 
 #### Scenario: Packages Pane Is Capability-Driven and Reserved-Name Guarded
 
