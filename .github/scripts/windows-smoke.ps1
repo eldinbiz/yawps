@@ -104,6 +104,7 @@ function Write-DryRunPlan {
         $plan.Add("yawps node install $($script:NodePrevious) --no-use")
         $plan.Add('yawps node list')
         $plan.Add('yawps node use <installed-lts-id>')
+        $plan.Add('yawps corepack set-version pnpm@latest')
         if (-not $script:SkipYarn) {
             $plan.Add('yawps corepack set-version yarn@1.22.22')
             $plan.Add('yawps corepack enable')
@@ -737,6 +738,10 @@ try {
             throw "NodePrevious '$($script:NodePrevious)' resolved to the same build as LTS ($nodeLtsId); choose a different previous major."
         }
         Invoke-Yawps -Command @('node', 'use', $nodeLtsId) -Mutation | Out-Null
+
+        # 9.10 cache clean removed Corepack's cached managers; re-provision pnpm
+        # before the drift/reinstall package operations run offline.
+        Invoke-Yawps -Command @('corepack', 'set-version', 'pnpm@latest') -Mutation | Out-Null
 
         if (-not $script:SkipYarn) {
             Invoke-Yawps -Command @('corepack', 'set-version', 'yarn@1.22.22') -Mutation | Out-Null
