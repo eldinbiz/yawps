@@ -698,6 +698,7 @@ try {
         Assert-NotContains $yarnModernStatus 'Shadowed:' 'Yarn Modern shim shadowing'
         $yarnModernCache = (Invoke-Yawps -Command @('yarn', 'cache', 'status')).Output
         Assert-Contains $yarnModernCache 'cache' 'Yarn Modern cache status'
+        Assert-NotContains $yarnModernCache 'undefined' 'Yarn Modern cache directory value'
         $yarnModernRefusal = (Invoke-Yawps -Command @('yarn', 'install', 'typescript') -ExpectedExitCodes @(1)).Output
         Assert-ContainsAny $yarnModernRefusal @('project-local', 'yarn dlx') 'Yarn Modern global install refusal'
         $yarnModernOutdated = (Invoke-Yawps -Command @('yarn', 'packages', '--outdated') -AllowDataExit).Output

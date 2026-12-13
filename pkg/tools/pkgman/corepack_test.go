@@ -236,6 +236,24 @@ func TestCorepackEnableDisableSetVersionAndCache(t *testing.T) {
 	if !hasCall(corepack.snapshot(), "install -g yarn@4.5.0") {
 		t.Fatalf("expected corepack install -g, got %#v", corepack.snapshot())
 	}
+	primingFound := false
+	for _, spec := range callsContaining(corepack.snapshot(), "yarn", "--version") {
+		if spec.Env["COREPACK_ENABLE_NETWORK"] != "0" {
+			primingFound = true
+		}
+	}
+	if !primingFound {
+		t.Fatalf("expected network-enabled priming validation, got %#v", corepack.snapshot())
+	}
+	provisioned := false
+	for _, entry := range setStatus.ManagedManagers {
+		if entry.ID == "yarn" && entry.Provisioned {
+			provisioned = true
+		}
+	}
+	if !provisioned {
+		t.Fatalf("expected provisioned Yarn status, got %+v", setStatus.ManagedManagers)
+	}
 	state = tool.loadState()
 	if state.Corepack.Provisioned["yarn"] != "4.5.0" || state.Corepack.LastAction != "set-version" {
 		t.Fatalf("unexpected provisioned state: %+v", state.Corepack)
@@ -252,6 +270,71 @@ func TestCorepackEnableDisableSetVersionAndCache(t *testing.T) {
 	}
 	if _, err := tool.CorepackAction("set-version", "npm", "10.0.0"); err == nil {
 		t.Fatal("expected unsupported manager for set-version")
+	}
+}
+
+func TestCorepackSetVersionPrimingFailureDoesNotRecord(t *testing.T) {
+	tool, paths, _, _ := newPkgmanHarness(t)
+	seedNodeCurrent(t, paths, "node-v24.11.1-win-x64", nodeSeedOptions{CreateLink: true})
+	writeTestFile(t, filepath.Join(paths.EngineCurrentLink("node"), "corepack.cmd"), "corepack")
+	base := corepackFake()
+	fake := &fakeExecutor{}
+	fake.setFunc(func(spec CommandSpec) CommandResult {
+		line := strings.ToLower(commandLine(spec))
+		offline := spec.Env["COREPACK_ENABLE_NETWORK"] == "0"
+		switch {
+		case strings.Contains(line, "install -g yarn@4.5.0"):
+			return CommandResult{Stdout: "ok\n"}
+		case strings.Contains(line, "yarn") && strings.HasSuffix(line, "--version") && !offline:
+			return CommandResult{Stderr: "download failed", Err: errors.New("exit status 1")}
+		default:
+			return base.Run(spec)
+		}
+	})
+	tool.SetCommandRunnersForTesting(fake.Run, fake.Run)
+	tool.SetStreamRunnersForTesting(fake.Stream, fake.Stream)
+
+	_, err := tool.CorepackAction("set-version", "yarn", "4.5.0")
+	if err == nil || !strings.Contains(err.Error(), "validation failed") {
+		t.Fatalf("expected priming validation failure, got %v", err)
+	}
+	if got := tool.loadState().Corepack.Provisioned["yarn"]; got != "" {
+		t.Fatalf("priming failure must not record a provisioned version, got %q", got)
+	}
+}
+
+func TestCorepackSetVersionOfflineProvisionCheckFailureDoesNotRecord(t *testing.T) {
+	tool, paths, _, _ := newPkgmanHarness(t)
+	seedNodeCurrent(t, paths, "node-v24.11.1-win-x64", nodeSeedOptions{CreateLink: true})
+	writeTestFile(t, filepath.Join(paths.EngineCurrentLink("node"), "corepack.cmd"), "corepack")
+	base := corepackFake()
+	fake := &fakeExecutor{}
+	fake.setFunc(func(spec CommandSpec) CommandResult {
+		line := strings.ToLower(commandLine(spec))
+		offline := spec.Env["COREPACK_ENABLE_NETWORK"] == "0"
+		switch {
+		case strings.Contains(line, "install -g yarn@4.5.0"):
+			return CommandResult{Stdout: "ok\n"}
+		case strings.Contains(line, "yarn") && strings.HasSuffix(line, "--version") && offline:
+			return CommandResult{Stderr: "offline cache missing", Err: errors.New("exit status 1")}
+		case strings.Contains(line, "yarn") && strings.HasSuffix(line, "--version"):
+			return CommandResult{Stdout: "4.5.0\n"}
+		default:
+			return base.Run(spec)
+		}
+	})
+	tool.SetCommandRunnersForTesting(fake.Run, fake.Run)
+	tool.SetStreamRunnersForTesting(fake.Stream, fake.Stream)
+
+	_, err := tool.CorepackAction("set-version", "yarn", "4.5.0")
+	if err == nil || !strings.Contains(err.Error(), "could not provision") {
+		t.Fatalf("expected offline provision failure, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "Not provisioned") && !strings.Contains(err.Error(), "could not be resolved offline") {
+		t.Fatalf("expected provision reason in error, got %v", err)
+	}
+	if got := tool.loadState().Corepack.Provisioned["yarn"]; got != "" {
+		t.Fatalf("provision failure must not record a provisioned version, got %q", got)
 	}
 }
 

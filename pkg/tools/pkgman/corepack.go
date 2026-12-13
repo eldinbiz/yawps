@@ -276,6 +276,30 @@ func (t *Tool) CorepackAction(action, manager, version string) (*CorepackStatus,
 		if result.Err != nil {
 			return nil, fmt.Errorf("corepack set-version failed: %v (%s)", result.Err, strings.TrimSpace(result.Stderr))
 		}
+		// `corepack install -g` can exit 0 without populating the offline cache.
+		// Prime with network enabled so Corepack resolves/downloads the manager.
+		priming := t.execCorepack(t.corepackSpec(res, []string{manager, "--version"}, nil))
+		if priming.Err != nil {
+			return nil, fmt.Errorf("corepack set-version validation failed for %s@%s: %v (%s)", manager, version, priming.Err, strings.TrimSpace(priming.Stderr))
+		}
+		// The offline managed probe is authoritative for provisioned state.
+		provisionStatus := t.corepackStatus()
+		provisioned := false
+		reason := "manager was not reported by corepack status"
+		for _, entry := range provisionStatus.ManagedManagers {
+			if !strings.EqualFold(entry.ID, manager) {
+				continue
+			}
+			if entry.Provisioned {
+				provisioned = true
+			} else if strings.TrimSpace(entry.Reason) != "" {
+				reason = entry.Reason
+			}
+			break
+		}
+		if !provisioned {
+			return nil, fmt.Errorf("corepack set-version could not provision %s@%s offline: %s", manager, version, reason)
+		}
 		if err := t.mutateState(func(state *PkgmanState) error {
 			if state.Corepack.Provisioned == nil {
 				state.Corepack.Provisioned = map[string]string{}

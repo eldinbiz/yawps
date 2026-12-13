@@ -183,7 +183,7 @@ The Yarn adapter SHALL distinguish Classic (1.x) from Modern (2+), expose Classi
 
 ### Requirement: Corepack Detection, Bootstrap, Shims and Version Provisioning
 
-YAWPS SHALL resolve Corepack from bundled Node below 25, npm-prefix `corepack.cmd`/`corepack.js`, or PATH; `install` bootstraps through npm, `enable` creates YAWPS shims, `set-version` installs manager versions, `disable --install-directory <baseDir>\tools\pkgman\shims` removes shims, and `cache clean` clears Corepack cache; conflicts are surfaced without auto-removal.
+YAWPS SHALL resolve Corepack from bundled Node below 25, npm-prefix `corepack.cmd`/`corepack.js`, or PATH; `install` bootstraps through npm, `enable` creates YAWPS shims, `set-version` installs and validates manager versions online, `disable --install-directory <baseDir>\tools\pkgman\shims` removes shims, and `cache clean` clears Corepack cache; conflicts are surfaced without auto-removal.
 
 #### Scenario: Bundled Corepack Is Detected on Node Below 25
 
@@ -208,7 +208,7 @@ YAWPS SHALL resolve Corepack from bundled Node below 25, npm-prefix `corepack.cm
 #### Scenario: Manager Versions Are Provisioned Through Corepack
 
 - **WHEN** the user runs `corepack set-version yarn@<version>` or `corepack set-version pnpm@<version>`
-- **THEN** YAWPS runs `corepack install -g yarn@<version>`, `corepack install -g pnpm@<version>`, or the combined form and reports the resulting manager version/source
+- **THEN** YAWPS runs `corepack install -g yarn@<version>`, `corepack install -g pnpm@<version>`, or the combined form, primes the manager with a network-enabled `corepack <manager> --version` validation, confirms the offline managed probe reports it `provisioned`, and only then records the provisioned version and reports the resulting manager version/source
 - **AND** `corepack install -g` alone does not make the manager available; if shims are not enabled, status reports `available: false`, `source: "corepack-disabled"`, and the detected cached version, and the UI prompts Enable
 
 #### Scenario: Provision Is Explicit and Passive Status Stays Offline
