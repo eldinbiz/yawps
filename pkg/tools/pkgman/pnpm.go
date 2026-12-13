@@ -165,6 +165,14 @@ func (m *pnpmManager) Detect() (PackageManagerStatus, error) {
 		status.Notes = append(status.Notes, "Corepack shims are not enabled; run: yawps corepack enable")
 	}
 
+	if strings.TrimSpace(version) == "" {
+		status.Available = false
+		if winner.Source == "corepack" || winner.Source == "corepack-disabled" {
+			status.Capabilities.VersionProvisioning = "corepack"
+			status.Notes = append(status.Notes, "pnpm version could not be resolved offline; re-provision with: yawps corepack set-version pnpm@<version>")
+		}
+	}
+
 	if result := t.execManager(CommandSpec{Name: winner.Path, Args: []string{"bin", "-g"}}); result.Err == nil && strings.TrimSpace(result.Stdout) != "" {
 		status.GlobalBinDir = filepath.Clean(strings.TrimSpace(result.Stdout))
 	} else {

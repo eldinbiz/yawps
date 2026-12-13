@@ -104,6 +104,25 @@ func (m *yarnManager) Detect() (PackageManagerStatus, error) {
 		return status, nil
 	}
 
+	// A Corepack shim whose version cannot be resolved offline must stay
+	// attributed to Corepack instead of collapsing to a missing PATH manager.
+	if strings.TrimSpace(version) == "" && (winner.Source == "corepack" || winner.Source == "corepack-disabled") {
+		status.Variant = "missing"
+		status.Capabilities = classicCapabilities()
+		status.Capabilities.VersionProvisioning = "corepack"
+		status.Available = false
+		status.Source = winner.Source
+		status.Version = version
+		status.ExecutablePath = winner.Path
+		status.ShadowedPaths = shadowed
+		status.ConflictMessage = conflictMessageFor("yarn", winner, shadowed)
+		if winner.Source == "corepack-disabled" {
+			status.Notes = append(status.Notes, "Corepack shims are not enabled; run: yawps corepack enable")
+		}
+		status.Notes = append(status.Notes, "Yarn version could not be resolved offline; re-provision with: yawps corepack set-version yarn@<version>")
+		return status, nil
+	}
+
 	major := yarnMajor(version)
 	switch {
 	case major == 1:
@@ -158,7 +177,7 @@ func (m *yarnManager) Detect() (PackageManagerStatus, error) {
 		status.GlobalBinDir = ""
 		status.GlobalBinPathState = GlobalBinPathAbsent
 		status.CacheDir = filepath.Join(t.localAppDataDir(), "Yarn", "Berry", "cache")
-		if result := t.execManager(CommandSpec{Name: winner.Path, Args: []string{"cache", "dir"}}); result.Err == nil {
+		if result := t.execManager(CommandSpec{Name: winner.Path, Args: []string{"config", "get", "cacheFolder"}}); result.Err == nil {
 			if value := strings.TrimSpace(result.Stdout); value != "" {
 				status.CacheDir = value
 			}
@@ -492,12 +511,14 @@ func (m *yarnManager) CleanCache(action string, onLine func(string)) (*PackageMa
 	if err := m.tool.requireManager("yarn"); err != nil {
 		return nil, err
 	}
+	modern := false
 	if _, err := m.requireClassic("cache maintenance"); err != nil {
 		// Yarn Modern supports cache clean/dir without global mutations.
 		status, detectErr := m.Detect()
 		if detectErr != nil || status.Variant != "yarn-modern" {
 			return nil, err
 		}
+		modern = true
 	}
 	var args []string
 	var resultAction string
@@ -506,7 +527,12 @@ func (m *yarnManager) CleanCache(action string, onLine func(string)) (*PackageMa
 		args = []string{"cache", "clean"}
 		resultAction = "cache-clean"
 	case "status":
-		args = []string{"cache", "dir"}
+		if modern {
+			// Yarn 4 removed `yarn cache dir`; cacheFolder is the supported probe.
+			args = []string{"config", "get", "cacheFolder"}
+		} else {
+			args = []string{"cache", "dir"}
+		}
 		resultAction = "cache-status"
 	default:
 		return nil, fmt.Errorf("Yarn does not support cache action '%s'", action)

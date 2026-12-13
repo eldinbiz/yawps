@@ -171,10 +171,24 @@ func (t *Tool) managerLock(id string) *sync.Mutex {
 }
 
 func (t *Tool) execManager(spec CommandSpec) CommandResult {
+	spec = t.withOfflineCorepackEnv(spec)
 	if t.runManagerCommand == nil {
 		return defaultCommandRunner(spec)
 	}
 	return t.runManagerCommand(spec)
+}
+
+// withOfflineCorepackEnv forces passive manager probes offline so an external
+// Corepack shim cannot download a missing manager during status/list/settings.
+// Streaming mutations stay online so install/update/set-version can provision.
+func (t *Tool) withOfflineCorepackEnv(spec CommandSpec) CommandSpec {
+	env := make(map[string]string, len(spec.Env)+1)
+	for key, value := range spec.Env {
+		env[key] = value
+	}
+	env["COREPACK_ENABLE_NETWORK"] = "0"
+	spec.Env = env
+	return spec
 }
 
 func (t *Tool) execCorepack(spec CommandSpec) CommandResult {

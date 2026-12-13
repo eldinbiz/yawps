@@ -162,7 +162,7 @@ func TestGetManagerStatusDetailedYarnModernSuppressesDrift(t *testing.T) {
 		switch {
 		case strings.Contains(line, "yarn") && strings.HasSuffix(line, "--version"):
 			return CommandResult{Stdout: "4.5.0\n"}
-		case strings.Contains(line, "cache dir"):
+		case strings.Contains(line, "config get cachefolder"):
 			return CommandResult{Stdout: `C:\Yarn\Berry\cache` + "\n"}
 		default:
 			return CommandResult{}

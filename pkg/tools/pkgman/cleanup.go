@@ -12,6 +12,20 @@ func (t *Tool) toggleGlobalBinPath(managerID, dir string, enable, force bool) (b
 		return false, fmt.Errorf("manager does not expose a global bin directory")
 	}
 	if enable {
+		alreadyInPath := t.pathContainsDir(dir)
+		state := t.loadState()
+		owned := false
+		manager := t.stateManager(state, managerID)
+		for _, entry := range manager.OwnedPathEntries {
+			if normalizePath(entry) == normalizePath(dir) {
+				owned = true
+				break
+			}
+		}
+		// A no-op on a pre-existing user-managed entry must not rewrite PATH.
+		if alreadyInPath && !owned {
+			return true, nil
+		}
 		if err := t.addUserPathDir(dir); err != nil {
 			return false, err
 		}

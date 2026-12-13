@@ -246,7 +246,7 @@ func TestManagerDetectionMatrix(t *testing.T) {
 			switch {
 			case strings.Contains(line, "yarn") && strings.HasSuffix(line, "--version"):
 				return CommandResult{Stdout: "4.5.0\n"}
-			case strings.Contains(line, "yarn cache dir"):
+			case strings.Contains(line, "config get cachefolder"):
 				return CommandResult{Stdout: `C:\Users\tester\AppData\Local\Yarn\Berry\cache` + "\n"}
 			case strings.Contains(line, "ls -g --json"):
 				return CommandResult{Stdout: `{"dependencies":{}}`}
@@ -262,6 +262,9 @@ func TestManagerDetectionMatrix(t *testing.T) {
 		status, err := tool.GetStatus()
 		if err != nil {
 			t.Fatal(err)
+		}
+		if hasCall(fake.snapshot(), "cache dir") {
+			t.Fatalf("Yarn Modern detection must not call yarn cache dir: %#v", fake.snapshot())
 		}
 		yarn := status.Managers[2]
 		if yarn.Variant != "yarn-modern" || !yarn.Available || yarn.Source != "path" {
@@ -314,5 +317,85 @@ func TestManagerDetectionMatrix(t *testing.T) {
 		if len(status.Conflicts) == 0 {
 			t.Fatalf("expected tool-level conflict, got %+v", status)
 		}
+	})
+}
+
+func TestManagerCandidatesCollapseSameDirectoryLaunchers(t *testing.T) {
+	assertNoConflict := func(t *testing.T, tool *Tool, managerID string) {
+		t.Helper()
+		status, err := tool.detectManagerStatus(managerID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(status.ShadowedPaths) != 0 || status.ConflictMessage != "" {
+			t.Fatalf("%s same-directory launchers must not conflict: %+v", managerID, status)
+		}
+		full, err := tool.GetStatus()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(full.Conflicts) != 0 {
+			t.Fatalf("%s same-directory launchers must not raise tool conflicts: %+v", managerID, full.Conflicts)
+		}
+		if full.Corepack.ConflictMessage != "" {
+			t.Fatalf("%s same-directory launchers must not raise Corepack conflicts: %+v", managerID, full.Corepack)
+		}
+	}
+
+	t.Run("pnpm cmd and ps1 in one PATH directory", func(t *testing.T) {
+		tool, _, store, _ := newPkgmanHarness(t)
+		binDir := filepath.Join(t.TempDir(), "bin")
+		makeExecutableFile(t, binDir, "pnpm.cmd")
+		makeExecutableFile(t, binDir, "pnpm.ps1")
+		setManagerPath(t, tool, store, binDir)
+		fake := managerFake()
+		tool.SetCommandRunnersForTesting(fake.Run, fake.Run)
+		tool.SetStreamRunnersForTesting(fake.Stream, fake.Stream)
+
+		candidates := tool.managerCandidates("pnpm")
+		if len(candidates) != 1 || !strings.HasSuffix(strings.ToLower(candidates[0].Path), "pnpm.cmd") {
+			t.Fatalf("expected a single .cmd candidate, got %#v", candidates)
+		}
+		assertNoConflict(t, tool, "pnpm")
+	})
+
+	t.Run("yarn cmd and ps1 in one PATH directory", func(t *testing.T) {
+		tool, _, store, _ := newPkgmanHarness(t)
+		binDir := filepath.Join(t.TempDir(), "bin")
+		makeExecutableFile(t, binDir, "yarn.cmd")
+		makeExecutableFile(t, binDir, "yarn.ps1")
+		setManagerPath(t, tool, store, binDir)
+		fake := managerFake()
+		tool.SetCommandRunnersForTesting(fake.Run, fake.Run)
+		tool.SetStreamRunnersForTesting(fake.Stream, fake.Stream)
+
+		candidates := tool.managerCandidates("yarn")
+		if len(candidates) != 1 || !strings.HasSuffix(strings.ToLower(candidates[0].Path), "yarn.cmd") {
+			t.Fatalf("expected a single .cmd candidate, got %#v", candidates)
+		}
+		assertNoConflict(t, tool, "yarn")
+	})
+
+	t.Run("corepack shim cmd and ps1 in one directory", func(t *testing.T) {
+		tool, _, store, _ := newPkgmanHarness(t)
+		makeExecutableFile(t, tool.ShimsDir(), "pnpm.cmd")
+		makeExecutableFile(t, tool.ShimsDir(), "pnpm.ps1")
+		store.EffectivePathDirs = []string{tool.ShimsDir()}
+		tool.SetLookPathForTesting(func(name string) (string, error) {
+			path := filepath.Join(tool.ShimsDir(), name+".cmd")
+			if fileExists(path) {
+				return path, nil
+			}
+			return "", fmt.Errorf("not found")
+		})
+		fake := managerFake()
+		tool.SetCommandRunnersForTesting(fake.Run, fake.Run)
+		tool.SetStreamRunnersForTesting(fake.Stream, fake.Stream)
+
+		candidates := tool.managerCandidates("pnpm")
+		if len(candidates) != 1 || candidates[0].Source != "corepack" {
+			t.Fatalf("expected a single corepack shim candidate, got %#v", candidates)
+		}
+		assertNoConflict(t, tool, "pnpm")
 	})
 }

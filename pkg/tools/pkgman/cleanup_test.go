@@ -442,3 +442,48 @@ func TestRegistryFullCleanupPkgmanWarningsBeforeBaseDirPurge(t *testing.T) {
 		t.Fatal("expected baseDir deleted with FullCleanup(true)")
 	}
 }
+
+func TestEnableGlobalBinPathDoesNotAdoptPreExistingEntry(t *testing.T) {
+	tool, paths, store, _ := newPkgmanHarness(t)
+	seedNodeCurrent(t, paths, "node-v24.11.1-win-x64", nodeSeedOptions{CreateLink: true})
+	prefix := filepath.Join(t.TempDir(), "npm-prefix")
+	setNpmPrefixEnv(tool, prefix)
+	originalPath := strings.Join([]string{`C:\first`, prefix, `C:\last`}, ";")
+	store.UserPath = originalPath
+
+	changed, err := tool.npmManager().ToggleGlobalBinPath(true, false)
+	if err != nil || !changed {
+		t.Fatalf("enable on pre-existing entry failed: %v %v", changed, err)
+	}
+	if store.UserPath != originalPath {
+		t.Fatalf("no-op enable must not rewrite PATH order, got %q want %q", store.UserPath, originalPath)
+	}
+	if countUserPathEntry(store, prefix) != 1 {
+		t.Fatalf("expected pre-existing entry kept once, got %q", store.UserPath)
+	}
+	state := tool.loadState()
+	if len(tool.stateManager(state, "npm").OwnedPathEntries) != 0 {
+		t.Fatalf("pre-existing entry must not be adopted, got %+v", tool.stateManager(state, "npm"))
+	}
+	if got := tool.globalBinPathState("npm", prefix, state); got != GlobalBinPathPreExisting {
+		t.Fatalf("expected pre-existing PATH state, got %q", got)
+	}
+
+	pathRemoved, _, err := tool.Cleanup()
+	if err != nil || !pathRemoved {
+		t.Fatalf("cleanup failed: path=%v err=%v", pathRemoved, err)
+	}
+	want := "preserved pre-existing PATH entry: " + prefix
+	found := false
+	for _, warning := range tool.CleanupWarnings() {
+		if strings.Contains(warning, want) {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected preserved warning %q, got %v", want, tool.CleanupWarnings())
+	}
+	if countUserPathEntry(store, prefix) != 1 {
+		t.Fatalf("cleanup must preserve the pre-existing entry, got %q", store.UserPath)
+	}
+}

@@ -132,3 +132,49 @@ func TestPNPMSettingsReadOnlyConfigSecretsAndSharedOverrides(t *testing.T) {
 		t.Fatalf("expected registry unset, got %q", raw)
 	}
 }
+
+func TestGetManagerSettingsReportsNodeDependency(t *testing.T) {
+	t.Run("active node", func(t *testing.T) {
+		tool, paths, _, _ := newPkgmanHarness(t)
+		seedNodeCurrent(t, paths, "node-v24.11.1-win-x64", nodeSeedOptions{CreateLink: true})
+		snapshot, err := tool.GetManagerSettings("npm")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !snapshot.DependencySatisfied || snapshot.DependencyMessage != "" {
+			t.Fatalf("expected satisfied Node dependency, got %+v", snapshot)
+		}
+	})
+
+	t.Run("no active node", func(t *testing.T) {
+		tool, _, _, _ := newPkgmanHarness(t)
+		snapshot, err := tool.GetManagerSettings("npm")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if snapshot.DependencySatisfied || strings.TrimSpace(snapshot.DependencyMessage) == "" {
+			t.Fatalf("expected unsatisfied Node dependency message, got %+v", snapshot)
+		}
+	})
+}
+
+func TestSetAndUnsetManagerSettingsReportNodeDependency(t *testing.T) {
+	tool, paths, _, _ := newPkgmanHarness(t)
+	seedNodeCurrent(t, paths, "node-v24.11.1-win-x64", nodeSeedOptions{CreateLink: true})
+
+	set, err := tool.SetManagerSettings("npm", map[string]string{"registry": "https://example.invalid/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !set.DependencySatisfied || set.DependencyMessage != "" {
+		t.Fatalf("expected satisfied Node dependency after set, got %+v", set)
+	}
+
+	unset, err := tool.UnsetManagerSettings("npm", []string{"registry"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !unset.DependencySatisfied || unset.DependencyMessage != "" {
+		t.Fatalf("expected satisfied Node dependency after unset, got %+v", unset)
+	}
+}

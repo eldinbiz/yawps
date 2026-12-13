@@ -27,11 +27,15 @@ var pnpmCuratedKeys = []string{
 
 func isSecretConfigKey(key string) bool {
 	lower := strings.ToLower(strings.TrimSpace(key))
+	if lower == "" {
+		return false
+	}
 	return strings.Contains(lower, "_auth") ||
 		strings.Contains(lower, "_authtoken") ||
-		strings.Contains(lower, "_password") ||
-		lower == "password" ||
-		lower == "token"
+		strings.Contains(lower, "authtoken") ||
+		strings.Contains(lower, "authident") ||
+		strings.Contains(lower, "password") ||
+		strings.HasSuffix(lower, "token")
 }
 
 func isCredentialValue(value string) bool {

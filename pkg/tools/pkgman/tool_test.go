@@ -2,6 +2,7 @@ package pkgman
 
 import (
 	"errors"
+	"path/filepath"
 	"testing"
 
 	"yawps/pkg/platform"
@@ -97,5 +98,50 @@ func TestToolEnvironmentHomeAndManagerDetectionSeams(t *testing.T) {
 	})
 	if _, err := tool.detectManagerStatus("pnpm"); err == nil {
 		t.Fatal("expected detection error")
+	}
+}
+
+func TestExecManagerForcesOfflineCorepackForPassiveProbes(t *testing.T) {
+	tool := newTestTool(t)
+	fake := &fakeExecutor{}
+	stream := &fakeExecutor{}
+	tool.SetCommandRunnersForTesting(fake.Run, fake.Run)
+	tool.SetStreamRunnersForTesting(stream.Stream, stream.Stream)
+
+	shimPath := filepath.Join(tool.ShimsDir(), "pnpm.cmd")
+	makeExecutableFile(t, tool.ShimsDir(), "pnpm.cmd")
+	callerEnv := map[string]string{
+		"PNPM_HOME": `C:\pnpm`,
+		"PATH":      `C:\pnpm\bin`,
+	}
+	_ = tool.execManager(CommandSpec{Name: shimPath, Args: []string{"bin", "-g"}, Env: callerEnv})
+	if callerEnv["COREPACK_ENABLE_NETWORK"] != "" {
+		t.Fatal("execManager must not mutate the caller's env map")
+	}
+	specs := fake.snapshot()
+	if len(specs) != 1 {
+		t.Fatalf("expected one exec spec, got %#v", specs)
+	}
+	if specs[0].Env["COREPACK_ENABLE_NETWORK"] != "0" {
+		t.Fatalf("expected passive probes offline, got %#v", specs[0].Env)
+	}
+	if specs[0].Env["PNPM_HOME"] != `C:\pnpm` || specs[0].Env["PATH"] != `C:\pnpm\bin` {
+		t.Fatalf("expected existing env preserved, got %#v", specs[0].Env)
+	}
+
+	binDir := filepath.Join(t.TempDir(), "bin")
+	makeExecutableFile(t, binDir, "pnpm.cmd")
+	fake.reset()
+	_ = tool.execManager(CommandSpec{Name: filepath.Join(binDir, "pnpm.cmd"), Args: []string{"--version"}})
+	specs = fake.snapshot()
+	if len(specs) != 1 || specs[0].Env["COREPACK_ENABLE_NETWORK"] != "0" {
+		t.Fatalf("all passive execManager probes must be offline, got %#v", specs)
+	}
+
+	// Streaming mutations must remain online so Corepack can provision.
+	_, _ = tool.streamManager(CommandSpec{Name: shimPath, Args: []string{"add", "-g", "typescript"}}, nil)
+	streamSpecs := stream.snapshot()
+	if len(streamSpecs) != 1 || streamSpecs[0].Env["COREPACK_ENABLE_NETWORK"] == "0" {
+		t.Fatalf("streamed mutations must stay online, got %#v", streamSpecs)
 	}
 }

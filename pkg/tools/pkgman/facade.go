@@ -35,12 +35,26 @@ func (t *Tool) GetManagerStatusDetailed(managerID string) (*PackageManagerStatus
 	return &managerStatus, nil
 }
 
+func (t *Tool) decorateSettingsSnapshot(snapshot *PackageManagerSettingsSnapshot) *PackageManagerSettingsSnapshot {
+	if snapshot == nil {
+		return nil
+	}
+	ok, _, message := t.dependency(t.registry)
+	snapshot.DependencySatisfied = ok
+	snapshot.DependencyMessage = message
+	return snapshot
+}
+
 func (t *Tool) GetManagerSettings(managerID string) (*PackageManagerSettingsSnapshot, error) {
 	manager, err := t.managerForID(managerID)
 	if err != nil {
 		return nil, err
 	}
-	return manager.GetSettings()
+	snapshot, err := manager.GetSettings()
+	if err != nil {
+		return nil, err
+	}
+	return t.decorateSettingsSnapshot(snapshot), nil
 }
 
 func (t *Tool) SetManagerSettings(managerID string, updates map[string]string) (*PackageManagerSettingsSnapshot, error) {
@@ -48,7 +62,11 @@ func (t *Tool) SetManagerSettings(managerID string, updates map[string]string) (
 	if err != nil {
 		return nil, err
 	}
-	return manager.SetSettings(updates)
+	snapshot, err := manager.SetSettings(updates)
+	if err != nil {
+		return nil, err
+	}
+	return t.decorateSettingsSnapshot(snapshot), nil
 }
 
 func (t *Tool) UnsetManagerSettings(managerID string, keys []string) (*PackageManagerSettingsSnapshot, error) {
@@ -56,7 +74,11 @@ func (t *Tool) UnsetManagerSettings(managerID string, keys []string) (*PackageMa
 	if err != nil {
 		return nil, err
 	}
-	return manager.UnsetSettings(keys)
+	snapshot, err := manager.UnsetSettings(keys)
+	if err != nil {
+		return nil, err
+	}
+	return t.decorateSettingsSnapshot(snapshot), nil
 }
 
 func (t *Tool) GetManagerGlobalPackages(managerID string) ([]GlobalPackage, error) {

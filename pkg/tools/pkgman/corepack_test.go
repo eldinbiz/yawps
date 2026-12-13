@@ -47,7 +47,7 @@ func managerDetectFake() *fakeExecutor {
 			return CommandResult{Stdout: `C:\pnpm\bin` + "\n"}
 		case strings.Contains(line, "store path"):
 			return CommandResult{Stdout: `C:\pnpm\store` + "\n"}
-		case strings.Contains(line, "cache dir"):
+		case strings.Contains(line, "config get cachefolder"):
 			return CommandResult{Stdout: `C:\Yarn\Berry\cache` + "\n"}
 		default:
 			return CommandResult{}

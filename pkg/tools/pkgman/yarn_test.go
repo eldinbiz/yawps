@@ -233,7 +233,7 @@ func TestYarnModernProjectLocalAndReadOnly(t *testing.T) {
 		if strings.HasSuffix(line, "--version") {
 			return CommandResult{Stdout: "4.5.0\n"}
 		}
-		if strings.Contains(line, "cache dir") {
+		if strings.Contains(line, "config get cachefolder") {
 			return CommandResult{Stdout: " \n"}
 		}
 		return CommandResult{}
@@ -305,8 +305,14 @@ func TestYarnModernProjectLocalAndReadOnly(t *testing.T) {
 	if _, err := tool.yarnManager().CleanCache("status", nil); err != nil {
 		t.Fatalf("Yarn Modern cache status should work: %v", err)
 	}
-	if !hasCall(stream.snapshot(), "cache clean") || !hasCall(stream.snapshot(), "cache dir") {
+	if !hasCall(stream.snapshot(), "cache clean") || !hasCall(stream.snapshot(), "config get cachefolder") {
 		t.Fatalf("expected Yarn Modern cache commands, got %#v", stream.snapshot())
+	}
+	if hasCall(stream.snapshot(), "cache dir") {
+		t.Fatalf("Yarn 4 removed yarn cache dir; got %#v", stream.snapshot())
+	}
+	if !hasCall(fake.snapshot(), "config get cachefolder") || hasCall(fake.snapshot(), "cache dir") {
+		t.Fatalf("Yarn Modern detection must use config get cacheFolder, got %#v", fake.snapshot())
 	}
 
 	cleanup, err := tool.yarnManager().Cleanup(PackageManagerCleanupOptions{}, nil)
@@ -346,7 +352,7 @@ func TestYarnModernNeverEditsProjectFiles(t *testing.T) {
 		if strings.HasSuffix(line, "--version") {
 			return CommandResult{Stdout: "4.5.0\n"}
 		}
-		if strings.Contains(line, "cache dir") {
+		if strings.Contains(line, "config get cachefolder") {
 			return CommandResult{Stdout: `C:\Yarn\Berry\cache` + "\n"}
 		}
 		return CommandResult{}
@@ -405,5 +411,76 @@ func TestYarnModernNeverEditsProjectFiles(t *testing.T) {
 		if string(raw) != before[file] {
 			t.Fatalf("Yarn Modern operations must not edit project file %s", file)
 		}
+	}
+}
+
+func TestYarnModernSettingsMaskCamelCaseCredentials(t *testing.T) {
+	tool, paths, store, home := newPkgmanHarness(t)
+	seedNodeCurrent(t, paths, "node-v24.11.1-win-x64", nodeSeedOptions{CreateLink: true})
+	binDir := filepath.Join(t.TempDir(), "bin")
+	makeExecutableFile(t, binDir, "yarn.cmd")
+	setManagerPath(t, tool, store, binDir)
+	fake := &fakeExecutor{}
+	fake.setFunc(func(spec CommandSpec) CommandResult {
+		line := strings.ToLower(commandLine(spec))
+		switch {
+		case strings.HasSuffix(line, "--version"):
+			return CommandResult{Stdout: "4.5.0\n"}
+		case strings.Contains(line, "config get cachefolder"):
+			return CommandResult{Stdout: `C:\Yarn\Berry\cache` + "\n"}
+		default:
+			return CommandResult{}
+		}
+	})
+	tool.SetCommandRunnersForTesting(fake.Run, fake.Run)
+	tool.SetStreamRunnersForTesting(fake.Stream, fake.Stream)
+
+	writeTestFile(t, filepath.Join(home, ".yarnrc.yml"),
+		"npmRegistryServer: \"https://registry.yarnpkg.com\"\nnpmAuthToken: \"secret-token\"\nnpmAuthIdent: \"user:pass\"\n")
+	settings, err := tool.yarnManager().GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !settings.HasSecrets {
+		t.Fatal("expected HasSecrets for camelCase Yarn Modern credentials")
+	}
+	for _, key := range []string{"npmAuthToken", "npmAuthIdent"} {
+		entry, ok := keyExists(settings.Entries, key)
+		if !ok || !entry.IsSecret || entry.Value == "" || entry.Value == "secret-token" ||
+			entry.Value == "user:pass" || entry.MaskedValue == "" {
+			t.Fatalf("expected masked %s entry, got %+v", key, entry)
+		}
+	}
+}
+
+func TestYarnCorepackShimWithoutVersionKeepsCorepackSource(t *testing.T) {
+	tool, paths, store, _ := newPkgmanHarness(t)
+	seedNodeCurrent(t, paths, "node-v24.11.1-win-x64", nodeSeedOptions{CreateLink: true})
+	makeExecutableFile(t, tool.ShimsDir(), "yarn.cmd")
+	store.EffectivePathDirs = nil
+	tool.SetLookPathForTesting(func(string) (string, error) { return "", errors.New("not found") })
+	fake := &fakeExecutor{}
+	fake.setFunc(func(spec CommandSpec) CommandResult {
+		if strings.HasSuffix(strings.ToLower(commandLine(spec)), "--version") {
+			return CommandResult{Stderr: "offline", Err: errors.New("exit status 1")}
+		}
+		return CommandResult{}
+	})
+	tool.SetCommandRunnersForTesting(fake.Run, fake.Run)
+	tool.SetStreamRunnersForTesting(fake.Stream, fake.Stream)
+
+	status, err := tool.yarnManager().GetStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status.Source != "corepack-disabled" || status.Available {
+		t.Fatalf("expected unavailable corepack-disabled Yarn shim, got %+v", status)
+	}
+	if status.Capabilities.VersionProvisioning != "corepack" {
+		t.Fatalf("expected Corepack version provisioning, got %+v", status.Capabilities)
+	}
+	notes := strings.ToLower(strings.Join(status.Notes, " "))
+	if !strings.Contains(notes, "corepack enable") || !strings.Contains(notes, "re-provision") {
+		t.Fatalf("expected disabled and re-provision notes, got %v", status.Notes)
 	}
 }

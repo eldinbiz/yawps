@@ -120,10 +120,10 @@ func (t *Tool) DismissDrift(managerID string) (*PackageManagerStatus, error) {
 		}); err != nil {
 			return nil, err
 		}
-		return status, nil
+		return t.GetManagerStatusDetailed(managerID)
 	}
 	if err := t.dismissDrift(managerID); err != nil {
 		return nil, err
 	}
-	return manager.GetStatus()
+	return t.GetManagerStatusDetailed(managerID)
 }

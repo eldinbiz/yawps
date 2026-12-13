@@ -70,8 +70,11 @@ func (t *Tool) managerCandidates(name string) []managerCandidate {
 	extensions := []string{".cmd", ".exe", ".bat", ".ps1"}
 	shimsDir := t.ShimsDir()
 	candidates := make([]managerCandidate, 0)
+	listedDirs := make(map[string]struct{})
 
 	for _, dir := range t.env.Store.GetEffectivePathDirs() {
+		// Corepack/npm create .cmd/.ps1 pairs in one directory. Treat the
+		// directory as a single installation, preferring the launcher order.
 		for _, ext := range extensions {
 			candidatePath := filepath.Join(dir, name+ext)
 			if !fileExists(candidatePath) {
@@ -82,23 +85,36 @@ func (t *Tool) managerCandidates(name string) []managerCandidate {
 				source = "corepack"
 			}
 			candidates = append(candidates, managerCandidate{Path: candidatePath, Source: source, InPath: true})
+			if key := normalizePath(dir); key != "" {
+				listedDirs[key] = struct{}{}
+			}
+			break
 		}
 	}
 
 	if path, err := t.lookupPath(name); err == nil && strings.TrimSpace(path) != "" {
-		source := "path"
-		if isUnderDir(path, shimsDir) {
-			source = "corepack"
+		dirKey := normalizePath(filepath.Dir(path))
+		if _, listed := listedDirs[dirKey]; !listed {
+			source := "path"
+			if isUnderDir(path, shimsDir) {
+				source = "corepack"
+			}
+			candidates = append(candidates, managerCandidate{Path: path, Source: source, InPath: true})
+			if dirKey != "" {
+				listedDirs[dirKey] = struct{}{}
+			}
 		}
-		candidates = append(candidates, managerCandidate{Path: path, Source: source, InPath: true})
 	}
 
 	// Corepack shims are detected even when their directory is not on PATH.
-	for _, ext := range extensions {
-		candidatePath := filepath.Join(shimsDir, name+ext)
-		if fileExists(candidatePath) {
-			candidates = append(candidates, managerCandidate{Path: candidatePath, Source: "corepack-disabled", InPath: false})
-			break
+	shimsKey := normalizePath(shimsDir)
+	if _, listed := listedDirs[shimsKey]; !listed {
+		for _, ext := range extensions {
+			candidatePath := filepath.Join(shimsDir, name+ext)
+			if fileExists(candidatePath) {
+				candidates = append(candidates, managerCandidate{Path: candidatePath, Source: "corepack-disabled", InPath: false})
+				break
+			}
 		}
 	}
 

@@ -124,14 +124,17 @@ func TestGlobalBinPathStateExpandsUserPathVariables(t *testing.T) {
 		t.Fatalf("toggle enable failed: %v %v", changed, err)
 	}
 	state = tool.loadState()
-	if got := tool.globalBinPathState("npm", prefix, state); got != GlobalBinPathYawpsOwned {
-		t.Fatalf("expected yawps-owned after toggle, got %s", got)
+	if got := tool.globalBinPathState("npm", prefix, state); got != GlobalBinPathPreExisting {
+		t.Fatalf("expected pre-existing entry to stay unowned after toggle, got %s", got)
 	}
-	if strings.Contains(strings.ToUpper(store.UserPath), "%YAWPS_TEST_BIN%") {
-		t.Fatalf("expected expanded PATH entry, got %q", store.UserPath)
+	if len(tool.stateManager(state, "npm").OwnedPathEntries) != 0 {
+		t.Fatalf("pre-existing entry must not be adopted, got %+v", tool.stateManager(state, "npm"))
 	}
-	if countUserPathEntry(store, prefix) != 1 {
-		t.Fatalf("expected one expanded PATH entry, got %q", store.UserPath)
+	if store.UserPath != "%YAWPS_TEST_BIN%" {
+		t.Fatalf("pre-existing no-op enable must not rewrite PATH, got %q", store.UserPath)
+	}
+	if !tool.pathContainsDir(prefix) {
+		t.Fatalf("env-expanded PATH entry must remain present, got %q", store.UserPath)
 	}
 
 	exactState := NewPkgmanState()
@@ -174,6 +177,20 @@ func TestConcurrentStateMutationsDoNotLoseManagers(t *testing.T) {
 func TestDriftIsolationAndDismissal(t *testing.T) {
 	tool, paths, _, _ := newPkgmanHarness(t)
 	seedNodeCurrent(t, paths, "node-v24.11.1-win-x64", nodeSeedOptions{ABI: "137", CreateLink: true})
+	fake := &fakeExecutor{}
+	fake.setFunc(func(spec CommandSpec) CommandResult {
+		line := strings.ToLower(commandLine(spec))
+		switch {
+		case strings.Contains(line, "ls -g --json"):
+			return CommandResult{Stdout: `{"dependencies":{"typescript":{"version":"5.4.0"}}}`}
+		case strings.Contains(line, "outdated -g --json"):
+			return CommandResult{Stdout: `{"typescript":{"current":"5.4.0","latest":"5.6.0"}}`, ExitCode: 1}
+		default:
+			return CommandResult{}
+		}
+	})
+	tool.SetCommandRunnersForTesting(fake.Run, fake.Run)
+	tool.SetStreamRunnersForTesting(fake.Stream, fake.Stream)
 
 	state := NewPkgmanState()
 	npmState := tool.stateManager(state, "npm")
@@ -198,8 +215,15 @@ func TestDriftIsolationAndDismissal(t *testing.T) {
 		t.Fatalf("expected no pnpm drift, got %+v", pnpmDrift)
 	}
 
-	if err := tool.dismissDrift("npm"); err != nil {
+	dismissed, err := tool.DismissDrift("npm")
+	if err != nil {
 		t.Fatal(err)
+	}
+	if dismissed.Drift == nil || dismissed.Drift.HasDrift || !dismissed.Drift.Dismissed {
+		t.Fatalf("expected dismissed npm drift from detailed status, got %+v", dismissed.Drift)
+	}
+	if dismissed.PackagesCount != 1 || dismissed.OutdatedCount != 1 {
+		t.Fatalf("expected detailed package counts after dismissal, got %+v", dismissed)
 	}
 	npmDrift = tool.driftInfo("npm", 3)
 	if npmDrift == nil || npmDrift.HasDrift || !npmDrift.Dismissed {

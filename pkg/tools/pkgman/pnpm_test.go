@@ -526,3 +526,40 @@ func TestPnpmCommandsInjectGlobalBinEnvironment(t *testing.T) {
 	}
 	assertEnv(t, spec.Env, home, filepath.Join(home, "bin"))
 }
+
+func TestPnpmCorepackShimWithoutVersionIsUnavailable(t *testing.T) {
+	tool, paths, store, _ := newPkgmanHarness(t)
+	seedNodeCurrent(t, paths, "node-v24.11.1-win-x64", nodeSeedOptions{CreateLink: true})
+	makeExecutableFile(t, tool.ShimsDir(), "pnpm.cmd")
+	store.EffectivePathDirs = []string{tool.ShimsDir()}
+	tool.SetLookPathForTesting(func(name string) (string, error) {
+		path := filepath.Join(tool.ShimsDir(), name+".cmd")
+		if fileExists(path) {
+			return path, nil
+		}
+		return "", errors.New("not found")
+	})
+	fake := &fakeExecutor{}
+	fake.setFunc(func(spec CommandSpec) CommandResult {
+		if strings.HasSuffix(strings.ToLower(commandLine(spec)), "--version") {
+			return CommandResult{Stderr: "offline", Err: errors.New("exit status 1")}
+		}
+		return CommandResult{}
+	})
+	tool.SetCommandRunnersForTesting(fake.Run, fake.Run)
+	tool.SetStreamRunnersForTesting(fake.Stream, fake.Stream)
+
+	status, err := tool.pnpmManager().GetStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status.Available || status.Source != "corepack" {
+		t.Fatalf("expected unavailable corepack pnpm shim, got %+v", status)
+	}
+	if status.Capabilities.VersionProvisioning != "corepack" {
+		t.Fatalf("expected Corepack version provisioning, got %+v", status.Capabilities)
+	}
+	if !strings.Contains(strings.ToLower(strings.Join(status.Notes, " ")), "re-provision") {
+		t.Fatalf("expected re-provision note, got %v", status.Notes)
+	}
+}
