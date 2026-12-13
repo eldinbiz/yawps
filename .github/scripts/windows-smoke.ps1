@@ -84,6 +84,7 @@ function Write-DryRunPlan {
         $plan.Add('yawps corepack set-version yarn@latest')
         $plan.Add('yawps corepack enable')
         $plan.Add('yawps yarn status')
+        $plan.Add('yawps yarn cache status')
         $plan.Add('yawps yarn install typescript')
         $plan.Add('yawps yarn packages --outdated')
         $plan.Add('yawps yarn cleanup')
@@ -130,6 +131,8 @@ function Write-DryRunPlan {
 
     $plan.Add('yawps npm path disable')
     $plan.Add('yawps npm path disable --force')
+    $plan.Add('yawps npm path enable')
+    $plan.Add('yawps npm path status')
     $plan.Add('yawps corepack enable')
     $plan.Add('yawps npm cleanup --keep-corepack-shims -y')
     $plan.Add('yawps cleanup --purge -y')
@@ -680,6 +683,7 @@ try {
         Invoke-Yawps -Command @('corepack', 'enable') -Mutation | Out-Null
         $yarnClassicStatus = (Invoke-Yawps -Command @('yarn', 'status')).Output
         Assert-Contains $yarnClassicStatus 'yarn-classic' 'Yarn Classic status'
+        Assert-NotContains $yarnClassicStatus 'Shadowed:' 'Yarn Classic shim shadowing'
         Invoke-Yawps -Command @('yarn', 'packages') | Out-Null
         $yarnOutdated = (Invoke-Yawps -Command @('yarn', 'packages', '--outdated') -AllowDataExit).Output
         Assert-Contains $yarnOutdated 'yarn global upgrade' 'Yarn Classic outdated guidance'
@@ -691,6 +695,9 @@ try {
         Invoke-Yawps -Command @('corepack', 'enable') -Mutation | Out-Null
         $yarnModernStatus = (Invoke-Yawps -Command @('yarn', 'status')).Output
         Assert-Contains $yarnModernStatus 'yarn-modern' 'Yarn Modern status'
+        Assert-NotContains $yarnModernStatus 'Shadowed:' 'Yarn Modern shim shadowing'
+        $yarnModernCache = (Invoke-Yawps -Command @('yarn', 'cache', 'status')).Output
+        Assert-Contains $yarnModernCache 'cache' 'Yarn Modern cache status'
         $yarnModernRefusal = (Invoke-Yawps -Command @('yarn', 'install', 'typescript') -ExpectedExitCodes @(1)).Output
         Assert-ContainsAny $yarnModernRefusal @('project-local', 'yarn dlx') 'Yarn Modern global install refusal'
         $yarnModernOutdated = (Invoke-Yawps -Command @('yarn', 'packages', '--outdated') -AllowDataExit).Output
@@ -783,6 +790,9 @@ try {
 
     Add-UserPathEntry $env:NPM_CONFIG_PREFIX
     Refresh-SessionPath
+    Invoke-Yawps -Command @('npm', 'path', 'enable') -Mutation | Out-Null
+    $pathEnableStatus = (Invoke-Yawps -Command @('npm', 'path', 'status')).Output
+    Assert-Contains $pathEnableStatus 'pre-existing' 'npm path enable pre-existing preservation'
     Invoke-Yawps -Command @('corepack', 'enable') -Mutation | Out-Null
     Assert-UserPathContains $shimsDir 'cleanup keep-shims precondition'
     Invoke-Yawps -Command @('npm', 'cleanup', '--keep-corepack-shims', '-y') -Mutation | Out-Null
