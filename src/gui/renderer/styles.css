@@ -2895,7 +2895,7 @@ input[type="checkbox"]:not(.switch-input):indeterminate::after {
   font-family: var(--font-mono);
   font-weight: 700;
   color: var(--ink);
-  min-width: 82px;
+  min-width: 112px;
 }
 
 .path-origin-tag.warn {

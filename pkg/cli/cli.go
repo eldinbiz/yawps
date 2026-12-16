@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	goruntime "runtime"
 	"strconv"
 	"strings"
 
@@ -142,6 +143,12 @@ func (r *Runner) Run(args []string) (bool, int) {
 
 	case "node":
 		return true, r.handleNode(args[1:])
+
+	case "dart":
+		return true, r.handleDart(args[1:])
+
+	case "flutter":
+		return true, r.handleFlutter(args[1:])
 
 	case "npm", "pnpm", "yarn":
 		return true, r.handlePackageManager(cmd, args[1:])
@@ -640,6 +647,19 @@ func (r *Runner) handleEngineUse(cfg engineCLIConfig, eng rt.Engine, args []stri
 	return 0
 }
 
+func buildEngineCurrentCmd(goos, executablePath string, versionArgs []string) *exec.Cmd {
+	lower := strings.ToLower(strings.TrimSpace(executablePath))
+	if goos == "windows" && (strings.HasSuffix(lower, ".bat") || strings.HasSuffix(lower, ".cmd")) {
+		cmdArgs := make([]string, 0, 2+len(versionArgs))
+		cmdArgs = append(cmdArgs, "/c", executablePath)
+		cmdArgs = append(cmdArgs, versionArgs...)
+		cmd := exec.Command("cmd.exe", cmdArgs...)
+		platform.ConfigureHiddenCmd(cmd)
+		return cmd
+	}
+	return exec.Command(executablePath, versionArgs...)
+}
+
 func (r *Runner) handleEngineCurrent(cfg engineCLIConfig, eng rt.Engine) int {
 	cur := eng.GetCurrent()
 	if cur == nil {
@@ -650,7 +670,7 @@ func (r *Runner) handleEngineCurrent(cfg engineCLIConfig, eng rt.Engine) int {
 	fmt.Fprintf(r.Stdout, "\n* Active %s Version: %s\n", cfg.displayName, cur.ID)
 	fmt.Fprintf(r.Stdout, "  Junction: %s -> %s\n\n", eng.CurrentLink(), cur.Path)
 
-	cmd := exec.Command(cur.ExecutablePath, cfg.versionArgs...)
+	cmd := buildEngineCurrentCmd(goruntime.GOOS, cur.ExecutablePath, cfg.versionArgs)
 	cmd.Stdout = r.Stdout
 	cmd.Stderr = r.Stderr
 	if err := cmd.Run(); err != nil {
@@ -1319,7 +1339,25 @@ func (r *Runner) handleEngineEnv(cfg engineCLIConfig, eng rt.Engine, args []stri
 				if ev.IsConfigured {
 					state = "configured"
 				}
-				fmt.Fprintf(r.Stdout, "  - %-10s = %s [%s]\n", ev.Name, ev.Value, state)
+				if cfg.engineID == "dart" || cfg.engineID == "flutter" {
+					switch ev.Name {
+					case "FLUTTER_ROOT":
+						state = "external override, read-only"
+					case "PUB_CACHE":
+						if ev.IsConfigured {
+							state = "configured, read-only"
+						} else {
+							state = "default, read-only"
+						}
+					case "GIT_PATH":
+						if ev.IsConfigured {
+							state = "detected"
+						} else {
+							state = "missing - non-blocking"
+						}
+					}
+				}
+				fmt.Fprintf(r.Stdout, "  - %-12s = %s [%s]\n", ev.Name, ev.Value, state)
 			}
 		}
 		managedDir := status.PathEntry
@@ -1332,6 +1370,8 @@ func (r *Runner) handleEngineEnv(cfg engineCLIConfig, eng rt.Engine, args []stri
 				note := "(external)"
 				if platform.IsPathManagedByDir(loc, managedDir) {
 					note = "(managed by YAWPS)"
+				} else if cfg.engineID == "dart" && strings.Contains(strings.ToLower(loc), "flutter") {
+					note = "(external - Flutter bundled dart.bat shadowing)"
 				}
 				fmt.Fprintf(r.Stdout, "  - %s %s\n", loc, note)
 			}
@@ -1750,6 +1790,30 @@ Node.js Engine Commands:
   node env [check|fix|remove]               Inspect or mutate Node.js User PATH & junction
   node cache clean [version]                Clean cached Node.js zip archives
   node uninstall <version> [--clean-cache] [--no-switch] [-y]  Uninstall a Node.js version
+
+Dart Engine Commands:
+  dart list, ls                             List installed Dart versions
+  dart list-remote [--channel stable|beta|all] [--arch x64|arm64|ia32|x86] [--limit N]  List official Dart releases
+  dart install <version|latest|dev> [--channel stable|beta|dev|all] [--arch x64|arm64|ia32|x86] [--no-use]  Install Dart SDK
+  dart use <version>                        Switch active Dart version
+  dart current                              Show active Dart version and run dart --version
+  dart update [version]                     Check or install same-branch Dart updates
+  dart enable | disable                     Enable or disable Dart PATH/junction
+  dart env [check|fix|remove]               Inspect or mutate Dart User PATH & junction
+  dart cache clean [version]                Clean cached Dart zip archives
+  dart uninstall <version> [--clean-cache] [--no-switch] [-y]  Uninstall a Dart version
+
+Flutter Engine Commands:
+  flutter list, ls                          List installed Flutter versions
+  flutter list-remote [--channel stable|beta|all] [--limit N]  List official Flutter releases (x64)
+  flutter install <version|latest|beta> [--channel stable|beta|all] [--no-use]  Install Flutter SDK
+  flutter use <version>                     Switch active Flutter version
+  flutter current                           Show active Flutter version and run flutter --version
+  flutter update [version]                  Check or install same-branch Flutter hotfix updates
+  flutter enable | disable                  Enable or disable Flutter PATH/junction
+  flutter env [check|fix|remove]            Inspect or mutate Flutter User PATH & junction
+  flutter cache clean [version]             Clean cached Flutter zip archives
+  flutter uninstall <version> [--clean-cache] [--no-switch] [-y]  Uninstall a Flutter version
 
 Package Manager Commands:
   npm|pnpm|yarn status                     Show manager status and capability summary

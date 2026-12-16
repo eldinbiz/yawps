@@ -28,8 +28,10 @@ func DefaultConfig() *Config {
 	return &Config{
 		SchemaVersion: CurrentSchemaVersion,
 		Engines: map[string]*EngineConfig{
-			"php":  {Enabled: true},
-			"node": {Enabled: true},
+			"php":     {Enabled: true},
+			"node":    {Enabled: true},
+			"dart":    {Enabled: true},
+			"flutter": {Enabled: true},
 		},
 		Tools: map[string]*ToolConfig{
 			"composer": {Enabled: true},
@@ -50,6 +52,12 @@ func (c *Config) normalize() {
 	}
 	if _, ok := c.Engines["node"]; !ok {
 		c.Engines["node"] = &EngineConfig{Enabled: true}
+	}
+	if _, ok := c.Engines["dart"]; !ok {
+		c.Engines["dart"] = &EngineConfig{Enabled: true}
+	}
+	if _, ok := c.Engines["flutter"]; !ok {
+		c.Engines["flutter"] = &EngineConfig{Enabled: true}
 	}
 	if c.Tools == nil {
 		c.Tools = make(map[string]*ToolConfig)

@@ -349,6 +349,76 @@
                   </div>
                 </div>
               </div>
+
+              <div class="pane-filters hidden node-filter-panel" id="dart-download-filters">
+                <div class="flavor-toggle">
+                  <span class="label">Channel:</span>
+                  <button class="toggle-btn active" id="btn-dart-channel-stable" type="button">Stable</button>
+                  <button class="toggle-btn" id="btn-dart-channel-beta" type="button">Beta</button>
+                  <button class="toggle-btn" id="btn-dart-channel-all" type="button">All</button>
+                </div>
+                <div class="flavor-toggle arch-toggle">
+                  <span class="label">Arch:</span>
+                  <button class="toggle-btn active" id="btn-dart-arch-x64" type="button">x64</button>
+                  <button class="toggle-btn" id="btn-dart-arch-arm64" type="button">arm64</button>
+                  <button class="toggle-btn" id="btn-dart-arch-ia32" type="button">ia32</button>
+                </div>
+                <div class="node-filter-row">
+                  <div class="search-box node-search-box">
+                    <span class="search-icon" aria-hidden="true">
+                      <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                      </svg>
+                    </span>
+                    <input type="text" id="dart-release-search" placeholder="Search Dart version (e.g. 3.11, beta)...">
+                  </div>
+                  <div class="version-select-group">
+                    <label for="dart-release-limit">Limit:</label>
+                    <select id="dart-release-limit">
+                      <option value="10">10</option>
+                      <option value="30" selected>30</option>
+                      <option value="50">50</option>
+                      <option value="100">100</option>
+                      <option value="0">All</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pane-filters hidden node-filter-panel" id="flutter-download-filters">
+                <div class="flavor-toggle">
+                  <span class="label">Channel:</span>
+                  <button class="toggle-btn active" id="btn-flutter-channel-stable" type="button">Stable</button>
+                  <button class="toggle-btn" id="btn-flutter-channel-beta" type="button">Beta</button>
+                  <button class="toggle-btn" id="btn-flutter-channel-all" type="button">All</button>
+                </div>
+                <div class="flavor-toggle arch-toggle">
+                  <span class="label">Arch:</span>
+                  <span class="badge-tag badge-nts" id="flutter-arch-badge">x64 (Windows)</span>
+                </div>
+                <div class="node-filter-row">
+                  <div class="search-box node-search-box">
+                    <span class="search-icon" aria-hidden="true">
+                      <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                      </svg>
+                    </span>
+                    <input type="text" id="flutter-release-search" placeholder="Search Flutter or bundled Dart version (e.g. 3.50, 3.11)...">
+                  </div>
+                  <div class="version-select-group">
+                    <label for="flutter-release-limit">Limit:</label>
+                    <select id="flutter-release-limit">
+                      <option value="10">10</option>
+                      <option value="30" selected>30</option>
+                      <option value="50">50</option>
+                      <option value="100">100</option>
+                      <option value="0">All</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div class="filter-chips" id="branch-chips">
