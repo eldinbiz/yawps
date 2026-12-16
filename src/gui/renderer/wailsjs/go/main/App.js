@@ -154,6 +154,66 @@ export function PhpUpdateDirectives(arg1) {
   return window['go']['main']['App']['PhpUpdateDirectives'](arg1);
 }
 
+export function PkgmanCheckGlobalPackageUpdates(arg1) {
+  return window['go']['main']['App']['PkgmanCheckGlobalPackageUpdates'](arg1);
+}
+
+export function PkgmanCleanCache(arg1) {
+  return window['go']['main']['App']['PkgmanCleanCache'](arg1);
+}
+
+export function PkgmanCleanup(arg1) {
+  return window['go']['main']['App']['PkgmanCleanup'](arg1);
+}
+
+export function PkgmanCorepackAction(arg1) {
+  return window['go']['main']['App']['PkgmanCorepackAction'](arg1);
+}
+
+export function PkgmanDismissDrift(arg1) {
+  return window['go']['main']['App']['PkgmanDismissDrift'](arg1);
+}
+
+export function PkgmanGetGlobalPackages(arg1) {
+  return window['go']['main']['App']['PkgmanGetGlobalPackages'](arg1);
+}
+
+export function PkgmanGetSettings(arg1) {
+  return window['go']['main']['App']['PkgmanGetSettings'](arg1);
+}
+
+export function PkgmanGetStatus() {
+  return window['go']['main']['App']['PkgmanGetStatus']();
+}
+
+export function PkgmanInstallGlobalPackage(arg1) {
+  return window['go']['main']['App']['PkgmanInstallGlobalPackage'](arg1);
+}
+
+export function PkgmanRebuildGlobalPackages(arg1) {
+  return window['go']['main']['App']['PkgmanRebuildGlobalPackages'](arg1);
+}
+
+export function PkgmanRemoveGlobalPackages(arg1) {
+  return window['go']['main']['App']['PkgmanRemoveGlobalPackages'](arg1);
+}
+
+export function PkgmanSetSettings(arg1) {
+  return window['go']['main']['App']['PkgmanSetSettings'](arg1);
+}
+
+export function PkgmanToggleGlobalBinPath(arg1) {
+  return window['go']['main']['App']['PkgmanToggleGlobalBinPath'](arg1);
+}
+
+export function PkgmanUnsetSettings(arg1) {
+  return window['go']['main']['App']['PkgmanUnsetSettings'](arg1);
+}
+
+export function PkgmanUpdateGlobalPackages(arg1) {
+  return window['go']['main']['App']['PkgmanUpdateGlobalPackages'](arg1);
+}
+
 export function RetryLegacyMigration() {
   return window['go']['main']['App']['RetryLegacyMigration']();
 }

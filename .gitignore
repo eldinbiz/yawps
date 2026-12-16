@@ -7,6 +7,9 @@
 # Electron-builder & distribution output (contains 100MB+ exes)
 /dist/
 
+# Manual destructive smoke test output
+/windows-smoke-results.txt
+
 # ==========================================
 # Portable Build Tools (Go & Wails)
 # ==========================================

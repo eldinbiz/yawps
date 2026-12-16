@@ -4,7 +4,7 @@
 
 YAWPS is a portable, zero-UAC developer workstation manager for **Windows 10 and Windows 11 (x64)**. Re-architected around a multi-engine registry (`ENGINES` and `TOOLS`), YAWPS lets developers switch active runtimes, enable or disable engines on their workstation without deleting installed toolchains, tune configurations graphically, and operate entirely from a standalone GUI or CLI without Administrator rights.
 
-> **Milestone 1 (`0.2.0`)**: Migrates to a single **Go/Wails** runtime (`yawps.exe`), retiring the legacy Node.js/Electron backend while keeping full support for **PHP** (`ENGINES`) and **Composer** (`TOOLS`) and establishing the registry architecture for additional engines (`go`, `java`, `python`, etc.).
+> **Milestone 1 (`0.2.0`)**: Migrates to a single **Go/Wails** runtime (`yawps.exe`), retiring the legacy Node.js/Electron backend while keeping full support for **PHP**, **Go**, and **Node.js** (`ENGINES`), plus **Composer** and **Node Package Managers** (`TOOLS`).
 
 ---
 
@@ -12,8 +12,8 @@ YAWPS is a portable, zero-UAC developer workstation manager for **Windows 10 and
 
 - **Workspace Multi-Engine Architecture**:
   - **Global `68px` Top Bar**: Displays workspace-wide health (`WorkspaceHealth`), Light/Dark theme toggle (persisted in `localStorage` with `prefers-color-scheme` fallback), and manual workspace refresh.
-  - **Split `250px` Sidebar (`ENGINES` / `TOOLS`)**: Dynamically lists configured engines (`PHP`, `Go`) and tools (`Composer`) with live version/enable status badges.
-  - **Workstation Enable / Disable Switch**: Toggle an engine off (`yawps php disable`, `yawps go disable`, or Engine Header switch) to unlink its `current` junction and clean managed User `PATH`/env vars while preserving all installed versions for instant re-enable.
+  - **Split `250px` Sidebar (`ENGINES` / `TOOLS`)**: Dynamically lists configured engines (`PHP`, `Go`, `Node`) and tools (`Composer`, `Node Package Managers`) with live version/enable status badges.
+  - **Workstation Enable / Disable Switch**: Toggle an engine off (`yawps php disable`, `yawps go disable`, `yawps node disable`, or Engine Header switch) to unlink its `current` junction and clean managed User `PATH`/env vars while preserving all installed versions for instant re-enable.
 - **PHP Engine (`ENGINES -> PHP`)**:
   - **Installed Versions**: Instant switching via NTFS directory junction (`engines\php\current`), branch patch update alerts, `php.ini` patch migration, and uninstall with optional cache cleanup.
   - **Download & Install**: Browse official `windows.php.net` releases filtered by **NTS / TS**, **x64 / x86**, and **branch**, verified with SHA-256 checksums and `.part` atomic staging.
@@ -26,6 +26,15 @@ YAWPS is a portable, zero-UAC developer workstation manager for **Windows 10 and
   - **Go Settings**: Manage shared `go env -w`/`-u` settings across `GOPATH`, `GOBIN`, `GOMODCACHE`, `GOPROXY`, `GOPRIVATE`, `CGO_ENABLED`, and `GOTOOLCHAIN` (including `local` preset), browse a searchable read-only **All `go env`** inspector, detect `HKCU`/`HKLM`/Session overrides, and run zero-UAC opt-in `HKCU` -> `go/env` migration.
   - **Go Tools**: Scan compiled global Go CLI binaries under `GOBIN` / `GOPATH\bin` offline via `debug/buildinfo`, detect exact toolchain drift (`Stale`), run on-demand `@latest` checks, toggle the Go bin directory in User `PATH`, install via 8 curated presets (`gopls`, `dlv`, `staticcheck`, `govulncheck`, `air`, `gofumpt`, `goimports`, `golangci-lint`), and run continue-on-error `Update All` (`@latest`) or pinned `Rebuild All Stale` with live console log streaming.
   - **Environment, GOROOT & PATH**: Safely wires User `PATH` (`engines\go\current\bin`) and User `GOROOT` (`engines\go\current`), inspects read-only `GOPATH`, and displays `go.exe` resolution precedence in the GUI Environment sub-tab.
+- **Node.js Engine (`ENGINES -> Node`)**:
+  - **Installed Versions**: Instant switching via NTFS directory junction (`engines\node\current`), same-major update detection, and clean uninstall with optional archive cache removal. Disabling Node cleanly unlinks its junction/PATH without deleting installed versions.
+  - **Download & Install**: Fetch the official Node.js catalog from `nodejs.org/dist/index.json`, defaulting to **LTS**, with **Current**, **All**, pre-release opt-in, architecture (`x64`/`arm64`/`x86`), search, and result limits. Releases are SHA-256 verified, installed atomically from ZIP, and retain LTS codename, bundled npm version, Node ABI, release date, and security metadata.
+  - **Environment & PATH**: Exposes `engines\node\current` as the root PATH entry, shows `node.exe` precedence, and displays optional read-only `NODE_OPTIONS` / `NPM_CONFIG_PREFIX` values when present.
+- **Node Package Managers Tool (`TOOLS -> Node Package Managers`)**:
+  - **Manager Matrix**: One pkgman view for **npm**, **pnpm**, **Yarn Classic**, and **Yarn Modern**, with availability/source/variant, Node dependency/ABI, manager selector, and per-manager Packages, Settings, and Environment & Cache panes.
+  - **Manager Semantics**: npm uses its effective prefix, an **editable** user `.npmrc` for curated keys, and read-only global `etc/npmrc` plus raw user entries. pnpm distinguishes `PNPM_HOME` from the `pnpm bin -g` PATH entry, reads `<PNPM_HOME>\config\rc` read-only (values surfaced from `pnpm config list --json`), shares curated user `.npmrc` keys, and reports store/config/build-approval guidance. Yarn Classic exposes global packages/config/cache/PATH and `yarn global upgrade` guidance. Yarn Modern reads its user-level `~/.yarnrc.yml` read-only. Its capability remains project-local: project `.yarnrc.yml`, lockfiles, `package.json`, and `node_modules` are never read, edited, or managed; use `yarn dlx` guidance.
+  - **Corepack**: Detects `bundled`, `npm`, `path`, or `missing` Corepack (including Node 25+ absence/bootstrap), manages YAWPS shims, provisions pnpm/Yarn versions with offline probes, reports `provisioned`/`available`/`source`/`reason`, surfaces shim conflicts, and supports install/enable/disable/set-version/cache clean.
+  - **Safe Operations**: Global install/update/repair/remove with manager-independent presets, reserved-name (`npm`, `pnpm`, `yarn`, `yarnpkg`, `corepack`) rejection, typed skip codes, masked secrets, drift/conflict banners, PATH-ownership confirmation, cleanup with `Keep Corepack Shims`, and isolated `tool-log` consoles. YAWPS never self-updates npm, never directly installs pnpm/Yarn, and never invokes `pnpm runtime`.
 - **Composer Tool (`TOOLS -> Composer`)**:
   - **PHP Engine Dependency Gate**: Automatically detects whether PHP is active and enabled before running installs, updates, or global package commands.
   - **Global Package Manager**: Install/update Composer (`tools\composer\bin`), toggle `%COMPOSER_HOME%\vendor\bin` in `PATH`, inspect packages from `composer.json`/`composer.lock`, require/update/remove packages with live console log streaming, and open Packagist pages in your system browser.
@@ -59,14 +68,29 @@ Directory layout (`v0.2.0`):
 │   │   ├── current\             # NTFS Directory Junction -> active PHP version
 │   │   ├── versions\            # Installed PHP builds (e.g. php-8.4.5-nts-x64)
 │   │   └── downloads\           # Cached PHP release ZIPs
-│   └── go\
-│       ├── current\             # NTFS Directory Junction -> active Go version (PATH -> current\bin)
-│       ├── versions\            # Installed Go builds (e.g. go-1.24.2-amd64)
-│       └── downloads\           # Cached Go release ZIPs
+│   ├── go\
+│   │   ├── current\             # NTFS Directory Junction -> active Go version (PATH -> current\bin)
+│   │   ├── versions\            # Installed Go builds (e.g. go-1.24.2-amd64)
+│   │   └── downloads\           # Cached Go release ZIPs
+│   └── node\
+│       ├── current\             # NTFS Directory Junction -> active Node.js version (root PATH entry)
+│       ├── versions\            # Installed Node.js builds (e.g. node-v24.11.1-win-x64)
+│       └── downloads\           # Cached Node.js release ZIPs
 └── tools\
-    └── composer\
-        └── bin\                 # composer.phar, composer.bat, POSIX composer shim
+    ├── composer\
+    │   └── bin\                 # composer.phar, composer.bat, POSIX composer shim
+    └── pkgman\
+        ├── state.json           # Manager/Corepack ownership, versions, drift, PATH state
+        └── shims\               # Corepack-managed pnpm/Yarn shims added to User PATH
 ```
+
+Node package manager data stays in its native location unless already external; YAWPS reads and reports it in place. pkgman state is stored at `tools\pkgman\state.json`, with YAWPS-owned Corepack shims under `tools\pkgman\shims`:
+
+- **npm**: effective prefix from `NPM_CONFIG_PREFIX` or user `.npmrc` (default `%APPDATA%\npm`), an **editable** user `.npmrc` for curated keys, read-only global `etc/npmrc` and raw user entries, plus npm cache (`%LOCALAPPDATA%\npm-cache` unless overridden).
+- **pnpm**: `PNPM_HOME` (default `%LOCALAPPDATA%\pnpm`), the `pnpm bin -g` PATH entry, store (`pnpm store path`), read-only `<PNPM_HOME>\config\rc` values surfaced from `pnpm config list --json`, and curated user `.npmrc` keys.
+- **Yarn Classic**: `yarn global dir`, `yarn global bin`, read-only `~/.yarnrc`, and `yarn cache dir`.
+- **Yarn Modern**: user-level `~/.yarnrc.yml` is read-only. Separately, its capability is project-local: project `.yarnrc.yml`, lockfiles, and `node_modules` are never read, edited, or managed.
+- **Corepack**: `COREPACK_HOME` (default `%LOCALAPPDATA%\node\corepack`) plus the YAWPS shims directory above.
 
 ### Automatic `0.1.0` -> `0.2.0` Migration
 
@@ -78,7 +102,7 @@ On first startup, if legacy flat directories (`versions/`, `current`, `downloads
 
 Running `yawps.exe` with no arguments (or `yawps gui`) launches the Desktop GUI. Running from a terminal attaches console streams cleanly and propagates exit code `1` on errors.
 
-> **Breaking Change (`0.2.0`)**: Legacy bare PHP commands (`yawps list`, `yawps install`, `yawps use`, etc.) were removed in favor of explicit domain-scoped commands (`yawps php <cmd>` and `yawps go <cmd>`). Running a legacy verb prints guidance and exits with code `1`.
+> **Breaking Change (`0.2.0`)**: Legacy bare PHP commands (`yawps list`, `yawps install`, `yawps use`, etc.) were removed in favor of explicit domain-scoped commands (`yawps php <cmd>`, `yawps go <cmd>`, `yawps node <cmd>`, `yawps npm|pnpm|yarn <cmd>`, `yawps corepack <cmd>`, and `yawps pkgman status`). Running a legacy verb prints guidance and exits with code `1`.
 
 ```text
 Workspace Commands:
@@ -115,17 +139,43 @@ Go Engine Commands:
   yawps go cache clean [version]                  Clean cached Go zip archives
   yawps go uninstall <version> [--clean-cache] [--no-switch] [-y] Uninstall a Go version
 
+Node.js Engine Commands:
+  yawps node list, ls                             List installed Node.js versions
+  yawps node list-remote [--channel lts|current|all] [--prerelease] [--arch x64|arm64|x86] [--limit N] List official Node.js releases
+  yawps node install <version> [--channel lts|current|all] [--prerelease] [--arch x64|arm64|x86] [--no-use] Install Node.js
+  yawps node use <version>                        Switch active Node.js version
+  yawps node current                              Show active Node.js version and run node --version
+  yawps node update [version]                     Check or install same-major Node.js updates
+  yawps node enable | disable                     Enable or disable Node.js PATH/junction
+  yawps node env [check|fix|remove]               Inspect or mutate Node.js User PATH & junction
+  yawps node cache clean [version]                Clean cached Node.js zip archives
+  yawps node uninstall <version> [--clean-cache] [--no-switch] [-y] Uninstall a Node.js version
+
+Node Package Manager Commands:
+  yawps npm|pnpm|yarn status                     Show manager status and capability summary
+  yawps npm|pnpm|yarn packages [--outdated]      List global packages (outdated where supported)
+  yawps npm|pnpm|yarn install <pkg>[@version]    Install a global package
+  yawps npm|pnpm|yarn update [pkg...|--all]      Update global packages
+  yawps npm rebuild [pkg...] | pnpm|yarn reinstall [pkg...] Repair global packages
+  yawps npm|pnpm|yarn remove <pkg...>            Remove global packages
+  yawps npm|pnpm|yarn settings [list|get|set|unset] Inspect or edit manager settings
+  yawps npm|pnpm|yarn path [status|enable|disable] [--force] Manage manager global-bin PATH
+  yawps npm|pnpm|yarn cache [clean|verify|prune|status|dir] Manager cache/store maintenance
+  yawps npm|pnpm|yarn cleanup [--keep-path] [--keep-corepack-shims] [--clean-cache] [--purge-packages] [-y] Safe cleanup
+  yawps corepack [status|install|enable|disable|set-version <manager>@<version>|cache clean] Manage Corepack and shims
+  yawps pkgman status                            Show the unified Node Package Managers matrix
+
 Composer Tool Commands:
-  composer status                                 Inspect Composer and active PHP dependency
-  composer install                                Download & configure Composer (requires active PHP)
-  composer update                                 Update Composer to latest release
-  composer packages                               List globally installed PHP packages
-  composer require <pkg> [-v <ver>]               Install a global PHP package
-  composer remove <pkg...>                        Remove globally installed PHP package(s)
-  composer uninstall [--purge-packages]           Cleanly uninstall Composer
+  yawps composer status                          Inspect Composer and active PHP dependency
+  yawps composer install                         Download & configure Composer (requires active PHP)
+  yawps composer update                          Update Composer to latest release
+  yawps composer packages                        List globally installed PHP packages
+  yawps composer require <pkg> [-v <ver>]        Install a global PHP package
+  yawps composer remove <pkg...>                 Remove globally installed PHP package(s)
+  yawps composer uninstall [--purge-packages]    Cleanly uninstall Composer
 ```
 
-*(Invoke Composer commands as `yawps composer <subcommand>`).*
+*(Composer commands are available as `yawps composer <subcommand>`.)*
 
 ---
 
@@ -151,6 +201,12 @@ Place a portable Windows zip archive of Go `1.27.0+` inside `.tools/go/` (no sys
 
 Outputs are placed at `dist/yawps.exe`.
 
+The CI build invocation remains:
+
+```bash
+wails build -clean -platform windows/amd64 -trimpath
+```
+
 ---
 
 ## Running Automated Tests
@@ -158,15 +214,23 @@ Outputs are placed at `dist/yawps.exe`.
 All unit tests run natively with zero third-party npm dependencies:
 
 ```bash
-# Go backend & CLI tests (race detector enabled)
+# Node.js lifecycle, pkgman manager/Corepack, and CLI tests
+go test ./pkg/engines/nodejs ./pkg/tools/pkgman ./pkg/cli
+
+# Full Go backend & CLI tests (race detector enabled)
 go test -race ./...
 
 # Windows cross-compilation & static vet (from Linux or Windows)
 GOOS=windows GOARCH=amd64 go vet ./...
 GOOS=windows GOARCH=amd64 go build ./...
 
-# Frontend JS syntax checks & DOM/state unit tests (Node.js 22+)
+# Renderer JS syntax checks and DOM/state tests (Node.js 22+)
 node --check src/gui/renderer/bridge.js
 node --check src/gui/renderer/app.js
+node --check test/renderer.test.js
 npm test
 ```
+
+Composer tests invoke a POSIX `sh` helper; on a Windows PATH without `sh` those specific Composer tests are expected to fail, so run them from Git Bash/MSYS2 or another environment that provides `sh`.
+
+A separate manual destructive Node/pkgman smoke job is available via `.github/workflows/build-windows.yml` (`destructive_smoke=true`) and `.github/scripts/windows-smoke.ps1`. It requires PowerShell 7, runs only on a disposable `windows-latest` runner, refuses to run outside GitHub Actions unless `-AllowLocal` is passed, isolates installer data under `RUNNER_TEMP`, and restores the runner User `PATH` in `finally`.

@@ -87,6 +87,23 @@
     goRemoveTool: (payload) => callGo('GoRemoveTool', payload),
     goToggleBinPath: (payload) => callGo('GoToggleBinPath', payload),
 
+    // Node Package Managers Tool
+    pkgmanGetStatus: () => callGo('PkgmanGetStatus'),
+    pkgmanGetSettings: (managerId) => callGo('PkgmanGetSettings', managerId),
+    pkgmanSetSettings: (payload = {}) => callGo('PkgmanSetSettings', payload),
+    pkgmanUnsetSettings: (payload = {}) => callGo('PkgmanUnsetSettings', payload),
+    pkgmanGetGlobalPackages: (managerId) => callGo('PkgmanGetGlobalPackages', managerId),
+    pkgmanCheckGlobalPackageUpdates: (managerId) => callGo('PkgmanCheckGlobalPackageUpdates', managerId),
+    pkgmanInstallGlobalPackage: (payload = {}) => callGo('PkgmanInstallGlobalPackage', payload),
+    pkgmanUpdateGlobalPackages: (payload = {}) => callGo('PkgmanUpdateGlobalPackages', payload),
+    pkgmanRebuildGlobalPackages: (payload = {}) => callGo('PkgmanRebuildGlobalPackages', payload),
+    pkgmanRemoveGlobalPackages: (payload = {}) => callGo('PkgmanRemoveGlobalPackages', payload),
+    pkgmanToggleGlobalBinPath: (payload = {}) => callGo('PkgmanToggleGlobalBinPath', payload),
+    pkgmanCleanCache: (payload = {}) => callGo('PkgmanCleanCache', payload),
+    pkgmanDismissDrift: (managerId) => callGo('PkgmanDismissDrift', managerId),
+    pkgmanCleanup: (payload = {}) => callGo('PkgmanCleanup', payload),
+    pkgmanCorepackAction: (payload = {}) => callGo('PkgmanCorepackAction', payload),
+
     // Composer Tool
     composerGetStatus: () => callGo('ComposerGetStatus'),
     composerInstall: () => callGo('ComposerInstall'),

@@ -309,6 +309,46 @@
                   <button class="toggle-btn" id="btn-go-arch-arm64" type="button">arm64</button>
                 </div>
               </div>
+
+              <div class="pane-filters hidden node-filter-panel" id="node-download-filters">
+                <div class="flavor-toggle">
+                  <span class="label">Channel:</span>
+                  <button class="toggle-btn active" id="btn-node-channel-lts" type="button">LTS</button>
+                  <button class="toggle-btn" id="btn-node-channel-current" type="button">Current</button>
+                  <button class="toggle-btn" id="btn-node-channel-all" type="button">All</button>
+                </div>
+                <div class="flavor-toggle arch-toggle">
+                  <span class="label">Arch:</span>
+                  <button class="toggle-btn active" id="btn-node-arch-x64" type="button">x64</button>
+                  <button class="toggle-btn" id="btn-node-arch-arm64" type="button">arm64</button>
+                  <button class="toggle-btn" id="btn-node-arch-x86" type="button">x86</button>
+                </div>
+                <label class="node-prerelease-toggle">
+                  <input type="checkbox" id="node-prerelease-toggle">
+                  <span>Pre-releases</span>
+                </label>
+                <div class="node-filter-row">
+                  <div class="search-box node-search-box">
+                    <span class="search-icon" aria-hidden="true">
+                      <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                      </svg>
+                    </span>
+                    <input type="text" id="node-release-search" placeholder="Search Node.js version or filename (e.g. 24, 26, rc)...">
+                  </div>
+                  <div class="version-select-group">
+                    <label for="node-release-limit">Limit:</label>
+                    <select id="node-release-limit">
+                      <option value="10">10</option>
+                      <option value="30" selected>30</option>
+                      <option value="50">50</option>
+                      <option value="100">100</option>
+                      <option value="0">All</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div class="filter-chips" id="branch-chips">
@@ -1368,6 +1408,367 @@
             <pre id="composer-console-output" class="console-output"></pre>
           </div>
         </section>
+
+        <!-- TOOL VIEW: NODE PACKAGE MANAGERS -->
+        <section id="view-tool-pkgman" class="workspace-view">
+          <div class="pane-header">
+            <div>
+              <h2>Node Package Managers</h2>
+              <p class="subtitle" id="pkgman-subtitle">Manage global packages, settings, and PATH ownership for npm, pnpm, and Yarn.</p>
+            </div>
+            <div class="pane-actions">
+              <button id="btn-pkgman-refresh" class="btn btn-secondary" type="button">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+                  <polyline points="23 4 23 10 17 10"></polyline>
+                  <polyline points="1 20 1 14 7 14"></polyline>
+                  <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                </svg>
+                <span>Refresh Status</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="pkgman-status-card" id="pkgman-status-card">
+            <div class="pkgman-status-header">
+              <div>
+                <h3 id="pkgman-status-title">Node Package Managers</h3>
+                <p class="pkgman-status-sub" id="pkgman-status-sub">Node runtime and manager availability will appear here.</p>
+              </div>
+              <span class="pkgman-dependency-badge pending" id="pkgman-node-dependency-badge">Checking Node...</span>
+            </div>
+
+            <div class="pkgman-grid">
+              <div class="pkgman-grid-item">
+                <span class="grid-label">Active Manager:</span>
+                <span class="pkgman-grid-value" id="pkgman-active-manager">npm</span>
+              </div>
+              <div class="pkgman-grid-item">
+                <span class="grid-label">Manager Version:</span>
+                <span class="pkgman-grid-value font-mono" id="pkgman-manager-version">—</span>
+              </div>
+              <div class="pkgman-grid-item">
+                <span class="grid-label">Source:</span>
+                <span class="pkgman-grid-value" id="pkgman-manager-source">—</span>
+              </div>
+              <div class="pkgman-grid-item">
+                <span class="grid-label" id="pkgman-manager-prefix-label">Prefix:</span>
+                <code class="pkgman-grid-code" id="pkgman-manager-prefix">—</code>
+              </div>
+              <div class="pkgman-grid-item">
+                <span class="grid-label" id="pkgman-manager-bin-label">Global Bin:</span>
+                <code class="pkgman-grid-code" id="pkgman-manager-bin">—</code>
+              </div>
+              <div class="pkgman-grid-item">
+                <span class="grid-label">Global Bin PATH:</span>
+                <span class="pkgman-grid-value" id="pkgman-global-bin-state">—</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="pkgman-drift-banner" class="alert-box alert-box-warning hidden" role="alert">
+            <div class="alert-icon" aria-hidden="true">
+              <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+              </svg>
+            </div>
+            <div class="alert-content">
+              <div class="alert-title">Node ABI Drift Detected</div>
+              <div class="alert-desc" id="pkgman-drift-text"></div>
+              <div class="pkgman-banner-actions">
+                <button id="btn-pkgman-drift-repair" class="btn btn-xs btn-primary" type="button">Rebuild All</button>
+                <button id="btn-pkgman-drift-update" class="btn btn-xs btn-secondary" type="button">Update All</button>
+                <button id="btn-pkgman-drift-dismiss" class="btn btn-xs btn-text" type="button">Dismiss</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="pkgman-conflict-banner" class="alert-box alert-box-warning hidden" role="alert">
+            <div class="alert-icon" aria-hidden="true">
+              <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+            </div>
+            <div class="alert-content">
+              <div class="alert-title">Manager Conflict</div>
+              <div class="alert-desc" id="pkgman-conflict-text"></div>
+            </div>
+          </div>
+
+          <div class="pkgman-manager-selector" id="pkgman-manager-selector" role="tablist" aria-label="Node Package Manager">
+            <button id="pkgman-manager-btn-npm" class="pkgman-manager-btn active" role="tab" aria-selected="true" type="button">
+              <span class="pkgman-manager-name">npm</span>
+              <span class="badge" id="pkgman-manager-badge-npm">bundled</span>
+            </button>
+            <button id="pkgman-manager-btn-pnpm" class="pkgman-manager-btn" role="tab" aria-selected="false" type="button">
+              <span class="pkgman-manager-name">pnpm</span>
+              <span class="badge" id="pkgman-manager-badge-pnpm">—</span>
+            </button>
+            <button id="pkgman-manager-btn-yarn" class="pkgman-manager-btn" role="tab" aria-selected="false" type="button">
+              <span class="pkgman-manager-name">Yarn</span>
+              <span class="badge" id="pkgman-manager-badge-yarn">—</span>
+            </button>
+          </div>
+
+          <div class="sub-tabs-bar" id="pkgman-sub-tabs-bar" role="tablist" aria-label="Node Package Manager Sections">
+            <button class="sub-tab-btn active" id="pkgman-subtab-packages" data-pkgman-subtab="pkgman-tab-packages" role="tab" aria-selected="true" type="button">
+              <span>Packages</span>
+            </button>
+            <button class="sub-tab-btn" id="pkgman-subtab-settings" data-pkgman-subtab="pkgman-tab-settings" role="tab" aria-selected="false" type="button">
+              <span>Settings</span>
+            </button>
+            <button class="sub-tab-btn" id="pkgman-subtab-environment" data-pkgman-subtab="pkgman-tab-environment" role="tab" aria-selected="false" type="button">
+              <span>Environment &amp; Cache</span>
+            </button>
+          </div>
+
+          <section id="pkgman-tab-packages" class="sub-tab-pane active" role="tabpanel">
+            <div id="pkgman-packages-guidance" class="alert-box alert-box-warning hidden" role="alert">
+              <div class="alert-icon" aria-hidden="true">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+              </div>
+              <div class="alert-content">
+                <div class="alert-title">Package Management Guidance</div>
+                <div class="alert-desc" id="pkgman-packages-guidance-text"></div>
+              </div>
+            </div>
+
+            <div class="package-install-card" id="pkgman-package-install-card">
+              <div class="package-install-header">
+                <h4>Install Global Package</h4>
+                <p>Run the selected manager's global install with streamed output and per-package results.</p>
+              </div>
+              <div class="package-install-form">
+                <div class="input-with-icon pkg-name-input">
+                  <span class="input-icon" aria-hidden="true">
+                    <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+                      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                    </svg>
+                  </span>
+                  <input type="text" id="pkgman-package-input" placeholder="Package name (e.g. typescript, eslint, @scope/tool)">
+                </div>
+                <input type="text" id="pkgman-package-version-input" class="pkg-version-input" placeholder="Version (e.g. ^5.0, optional)">
+                <button id="btn-pkgman-install" class="btn btn-primary" type="button">Install</button>
+              </div>
+              <div class="popular-pkgs-chips" id="pkgman-preset-chips">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <div class="packages-toolbar" id="pkgman-packages-toolbar">
+              <div class="packages-list-header" id="pkgman-packages-list-header">
+                <div class="list-header-left">
+                  <label class="custom-checkbox-label">
+                    <input type="checkbox" id="pkgman-select-all" title="Select all removable packages">
+                    <span class="select-all-text">Select All (<span id="pkgman-visible-count">0</span>)</span>
+                  </label>
+                  <span id="pkgman-selected-badge" class="selected-badge hidden">0 selected</span>
+                </div>
+                <div class="list-header-actions">
+                  <button id="btn-pkgman-check-updates" class="btn btn-xs btn-secondary" type="button">Check Updates</button>
+                  <button id="btn-pkgman-update-all" class="btn btn-xs btn-secondary" type="button">Update All</button>
+                  <button id="btn-pkgman-repair-all" class="btn btn-xs btn-secondary" type="button">Rebuild All</button>
+                  <button id="btn-pkgman-remove-selected" class="btn btn-xs btn-danger hidden" type="button">Remove Selected (<span id="pkgman-selected-count">0</span>)</button>
+                  <button id="btn-pkgman-clear-selection" class="btn btn-xs btn-text hidden" type="button">Deselect</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="pkgman-outdated-guidance" class="pkgman-guidance hidden">
+              <span id="pkgman-outdated-text"></span>
+            </div>
+
+            <div id="pkgman-operation-result" class="pkgman-operation-result hidden"></div>
+
+            <div class="pkgman-list-header-row">
+              <h3>Global Packages</h3>
+              <span class="count-badge" id="pkgman-packages-count">0</span>
+            </div>
+            <div id="pkgman-package-list" class="composer-packages-list"></div>
+
+            <div id="pkgman-packages-empty" class="empty-state hidden">
+              <div class="empty-icon" aria-hidden="true">
+                <svg class="svg-icon svg-icon-xl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                </svg>
+              </div>
+              <h3 id="pkgman-packages-empty-title">No Global Packages Installed</h3>
+              <p id="pkgman-packages-empty-desc">Global packages for this manager will appear here.</p>
+            </div>
+          </section>
+
+          <section id="pkgman-tab-settings" class="sub-tab-pane" role="tabpanel">
+            <div class="section-title-bar">
+              <div>
+                <h2>Manager Settings</h2>
+                <p class="subtitle">Curated npm/shared .npmrc keys are editable; manager configs are read-only and masked.</p>
+              </div>
+              <div class="section-actions hidden" id="pkgman-settings-actions">
+                <button id="btn-pkgman-settings-save" class="btn btn-primary btn-sm hidden" type="button">Save Settings</button>
+                <button id="btn-pkgman-settings-reset" class="btn btn-secondary btn-sm hidden" type="button">Reset Overrides</button>
+              </div>
+            </div>
+
+            <div id="pkgman-settings-guidance" class="alert-box alert-box-warning hidden" role="alert">
+              <div class="alert-icon" aria-hidden="true">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+              </div>
+              <div class="alert-content">
+                <div class="alert-title">Settings Guidance</div>
+                <div class="alert-desc" id="pkgman-settings-guidance-text"></div>
+              </div>
+            </div>
+
+            <div id="pkgman-settings-content"></div>
+          </section>
+
+          <section id="pkgman-tab-environment" class="sub-tab-pane" role="tabpanel">
+            <div id="pkgman-yarn-modern-notice" class="alert-box alert-box-warning hidden" role="alert">
+              <div class="alert-icon" aria-hidden="true">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+              </div>
+              <div class="alert-content">
+                <div class="alert-title">Yarn Modern Is Project-Local</div>
+                <div class="alert-desc" id="pkgman-yarn-modern-text"></div>
+              </div>
+            </div>
+
+            <div class="info-card pkgman-env-card">
+              <h3>Manager Environment</h3>
+              <div class="pkgman-grid">
+                <div class="pkgman-grid-item">
+                  <span class="grid-label" id="pkgman-env-prefix-label">Prefix:</span>
+                  <code class="pkgman-grid-code" id="pkgman-env-prefix">—</code>
+                </div>
+                <div class="pkgman-grid-item">
+                  <span class="grid-label" id="pkgman-env-bin-label">Global Bin:</span>
+                  <code class="pkgman-grid-code" id="pkgman-env-bin">—</code>
+                </div>
+                <div class="pkgman-grid-item">
+                  <span class="grid-label">Global Bin PATH:</span>
+                  <span class="pkgman-grid-value" id="pkgman-env-path-state">—</span>
+                </div>
+                <div class="pkgman-grid-item">
+                  <span class="grid-label" id="pkgman-env-store-label">Cache:</span>
+                  <code class="pkgman-grid-code" id="pkgman-env-store">—</code>
+                </div>
+                <div class="pkgman-grid-item full-width">
+                  <span class="grid-label">Config Paths:</span>
+                  <code class="pkgman-grid-code" id="pkgman-env-config">—</code>
+                </div>
+              </div>
+              <div class="pkgman-env-actions">
+                <button id="btn-pkgman-toggle-bin" class="btn btn-sm btn-primary" type="button">Add to PATH</button>
+                <button id="btn-pkgman-cache-status" class="btn btn-sm btn-secondary hidden" type="button">Cache Info</button>
+                <button id="btn-pkgman-cache-clean" class="btn btn-sm btn-secondary hidden" type="button">Clean Cache</button>
+                <button id="btn-pkgman-cache-verify" class="btn btn-sm btn-secondary hidden" type="button">Verify Cache</button>
+                <button id="btn-pkgman-cache-prune" class="btn btn-sm btn-secondary hidden" type="button">Prune Cache</button>
+              </div>
+            </div>
+
+            <div id="pkgman-stale-path-warning" class="alert-box alert-box-warning hidden" role="alert">
+              <div class="alert-icon" aria-hidden="true">
+                <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                </svg>
+              </div>
+              <div class="alert-content">
+                <div class="alert-title">Stale YAWPS PATH Entries</div>
+                <div class="alert-desc" id="pkgman-stale-path-text"></div>
+              </div>
+            </div>
+
+            <div id="pkgman-pnpm-guidance" class="info-card hidden">
+              <h3>pnpm Notes</h3>
+              <p id="pkgman-pnpm-guidance-text"></p>
+            </div>
+
+            <div id="pkgman-corepack-card" class="info-card pkgman-corepack-card">
+              <div class="pkgman-corepack-header">
+                <h3>Corepack</h3>
+                <span id="pkgman-corepack-badge" class="badge-status checking">Checking...</span>
+                <span id="pkgman-corepack-enabled" class="pkgman-corepack-enabled">—</span>
+              </div>
+              <div id="pkgman-corepack-enable-prompt" class="pkgman-guidance hidden">
+                Corepack is present but YAWPS shims are not enabled. Enable shims to activate Corepack-managed pnpm and Yarn.
+              </div>
+              <div class="pkgman-grid">
+                <div class="pkgman-grid-item">
+                  <span class="grid-label">COREPACK_HOME:</span>
+                  <code class="pkgman-grid-code" id="pkgman-corepack-home">—</code>
+                </div>
+                <div class="pkgman-grid-item">
+                  <span class="grid-label">YAWPS Shims:</span>
+                  <code class="pkgman-grid-code" id="pkgman-corepack-shims">—</code>
+                </div>
+                <div class="pkgman-grid-item">
+                  <span class="grid-label">Shims PATH:</span>
+                  <span class="pkgman-grid-value" id="pkgman-corepack-shims-path">—</span>
+                </div>
+              </div>
+              <div id="pkgman-corepack-managers" class="pkgman-corepack-managers"></div>
+              <div id="pkgman-corepack-conflict" class="pkgman-guidance hidden"></div>
+              <div class="pkgman-corepack-actions">
+                <button id="btn-pkgman-corepack-install" class="btn btn-sm btn-secondary" type="button">Install / Validate</button>
+                <button id="btn-pkgman-corepack-enable" class="btn btn-sm btn-primary" type="button">Enable Shims</button>
+                <button id="btn-pkgman-corepack-disable" class="btn btn-sm btn-secondary" type="button">Disable Shims</button>
+                <button id="btn-pkgman-corepack-cache-clean" class="btn btn-sm btn-secondary" type="button">Cache Clean</button>
+              </div>
+              <div class="pkgman-corepack-provision">
+                <label for="pkgman-corepack-manager-select">Provision:</label>
+                <select id="pkgman-corepack-manager-select">
+                  <option value="pnpm">pnpm</option>
+                  <option value="yarn">yarn</option>
+                </select>
+                <input type="text" id="pkgman-corepack-version-input" placeholder="Version (e.g. 9.12.0)">
+                <button id="btn-pkgman-corepack-provision" class="btn btn-sm btn-primary" type="button">Provision</button>
+              </div>
+              <div id="pkgman-corepack-result" class="pkgman-operation-result hidden"></div>
+            </div>
+
+            <div class="section-title-bar pkgman-cleanup-bar">
+              <div>
+                <h3>Cleanup</h3>
+                <p class="subtitle">Remove YAWPS-owned PATH entries and Corepack shims without deleting manager binaries.</p>
+              </div>
+              <div class="section-actions">
+                <button id="btn-pkgman-cleanup-open" class="btn btn-danger btn-sm" type="button">Open Cleanup</button>
+              </div>
+            </div>
+            <div id="pkgman-cleanup-result" class="pkgman-cleanup-result hidden"></div>
+          </section>
+
+          <div id="pkgman-console-drawer" class="console-drawer hidden">
+            <div class="console-drawer-header">
+              <div class="console-drawer-title">
+                <span class="console-spinner hidden" id="pkgman-console-spinner" aria-hidden="true">
+                  <svg class="svg-icon svg-icon-sm spin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter">
+                    <path d="M21 12a9 9 0 1 1-6.219-8.56"></path>
+                  </svg>
+                </span>
+                <span id="pkgman-console-title">Node Package Manager Output</span>
+              </div>
+              <div class="console-drawer-actions">
+                <button id="btn-pkgman-console-clear" class="btn-text" type="button">Clear Log</button>
+                <button id="btn-pkgman-console-close" class="btn-text" type="button">Close</button>
+              </div>
+            </div>
+            <pre id="pkgman-console-output" class="console-output"></pre>
+          </div>
+        </section>
       </div>
     </main>
   </div>
@@ -1498,6 +1899,60 @@
       <div class="modal-footer">
         <button id="btn-modal-confirm-cancel" class="btn btn-secondary" type="button">Cancel</button>
         <button id="btn-modal-confirm-ok" class="btn btn-danger" type="button">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NODE PACKAGE MANAGERS CLEANUP MODAL -->
+  <div id="modal-pkgman-cleanup" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-pkgman-cleanup-title">
+    <div class="modal-card">
+      <div class="modal-header modal-header-danger">
+        <div class="modal-icon" aria-hidden="true">
+          <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+        </div>
+        <h3 id="modal-pkgman-cleanup-title">Clean Node Package Manager</h3>
+      </div>
+      <div class="modal-body">
+        <p id="pkgman-cleanup-desc">Remove YAWPS-owned PATH entries and Corepack shims without deleting manager binaries.</p>
+        <div id="pkgman-cleanup-guidance" class="pkgman-guidance hidden"></div>
+        <div id="pkgman-cleanup-options" class="modal-options-list">
+          <label class="modal-checkbox-item">
+            <input type="checkbox" id="chk-pkgman-keep-path">
+            <div>
+              <strong>Keep Manager PATH Entries</strong>
+              <span>By default YAWPS removes only entries it added; pre-existing entries are always preserved.</span>
+            </div>
+          </label>
+          <label class="modal-checkbox-item">
+            <input type="checkbox" id="chk-pkgman-keep-shims">
+            <div>
+              <strong>Keep Corepack Shims</strong>
+              <span>By default YAWPS removes the shims directory and its owned PATH entry.</span>
+            </div>
+          </label>
+          <label class="modal-checkbox-item">
+            <input type="checkbox" id="chk-pkgman-clean-cache">
+            <div>
+              <strong>Clean Cache</strong>
+              <span>Run the manager cache clean action after decoupling PATH entries.</span>
+            </div>
+          </label>
+          <label class="modal-checkbox-item">
+            <input type="checkbox" id="chk-pkgman-purge-packages">
+            <div>
+              <strong>Purge Global Packages</strong>
+              <span>Remove global packages owned by this manager. Reserved packages are skipped.</span>
+            </div>
+          </label>
+        </div>
+        <div id="pkgman-cleanup-modal-result" class="pkgman-cleanup-result hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-pkgman-cleanup-cancel" class="btn btn-secondary" type="button">Cancel</button>
+        <button id="btn-pkgman-cleanup-confirm" class="btn btn-danger" type="button">Confirm Cleanup</button>
       </div>
     </div>
   </div>
