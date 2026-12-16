@@ -12,10 +12,12 @@ import (
 	"testing"
 
 	"yawps/pkg/engines/golang"
+	"yawps/pkg/engines/nodejs"
 	"yawps/pkg/engines/php"
 	"yawps/pkg/platform"
 	rt "yawps/pkg/runtime"
 	"yawps/pkg/tools/composer"
+	"yawps/pkg/tools/pkgman"
 )
 
 func newTestCLI(t *testing.T) (*Runner, *bytes.Buffer, *bytes.Buffer, *rt.Registry, *php.Engine) {
@@ -29,17 +31,23 @@ func newTestCLI(t *testing.T) (*Runner, *bytes.Buffer, *bytes.Buffer, *rt.Regist
 	reg := rt.NewRegistry(paths, env, junctions)
 	phpEng := php.NewEngine(paths, env, junctions)
 	goEng := golang.NewEngine(paths, env, junctions)
+	nodeEng := nodejs.NewEngine(paths, env, junctions)
 	comp := composer.NewTool(reg)
+	pkgmanTool := pkgman.NewTool(reg)
 	reg.RegisterEngine(phpEng)
 	reg.RegisterEngine(goEng)
+	reg.RegisterEngine(nodeEng)
 	reg.RegisterTool(comp)
+	reg.RegisterTool(pkgmanTool)
 
 	var outBuf, errBuf bytes.Buffer
 	runner := &Runner{
 		Reg:    reg,
 		Php:    phpEng,
 		Go:     goEng,
+		Node:   nodeEng,
 		Comp:   comp,
+		Pkgman: pkgmanTool,
 		Stdout: &outBuf,
 		Stderr: &errBuf,
 		Stdin:  strings.NewReader(""),
@@ -433,7 +441,7 @@ func TestCLIGoConfigSubcommands(t *testing.T) {
 	for _, bad := range [][]string{
 		{"go", "config", "set", "GOROOT", `C:\other`},
 		{"go", "config", "unset", "GOENV"},
-		{"go", "config", "set", "GOPROXY", "direct"}, // blocked by HKCU override
+		{"go", "config", "set", "GOPROXY", "direct"},             // blocked by HKCU override
 		{"go", "config", "migrate-override", "GOMODCACHE", "-y"}, // HKLM only -> error
 		{"go", "config", "bogus"},
 	} {
@@ -659,5 +667,3 @@ func TestCLIGoToolsSubcommands(t *testing.T) {
 		}
 	}
 }
-
-

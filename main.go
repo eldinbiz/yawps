@@ -7,11 +7,7 @@ import (
 	"strings"
 
 	"yawps/pkg/cli"
-	"yawps/pkg/engines/golang"
-	"yawps/pkg/engines/php"
 	"yawps/pkg/platform"
-	rt "yawps/pkg/runtime"
-	"yawps/pkg/tools/composer"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -38,19 +34,12 @@ func main() {
 	env := platform.DefaultEnvManager()
 	junctions := platform.NewDefaultJunctionOps()
 
-	reg := rt.NewRegistry(paths, env, junctions)
-	phpEng := php.NewEngine(paths, env, junctions)
-	goEng := golang.NewEngine(paths, env, junctions)
-	compTool := composer.NewTool(reg)
-
-	reg.RegisterEngine(phpEng)
-	reg.RegisterEngine(goEng)
-	reg.RegisterTool(compTool)
-	reg.RunStartupMigration()
+	ws := buildWorkspace(paths, env, junctions)
+	ws.reg.RunStartupMigration()
 
 	// 3. Handle CLI commands if non-GUI arguments are provided
 	if !isGui {
-		handled, exitCode := cli.Run(reg, phpEng, goEng, compTool, args)
+		handled, exitCode := cli.Run(ws.reg, ws.php, ws.goEng, ws.node, ws.composer, ws.pkgmanTool, args)
 		if handled {
 			if exitCode != 0 {
 				os.Exit(exitCode)
@@ -60,7 +49,7 @@ func main() {
 	}
 
 	// 4. Launch Wails GUI Desktop Window
-	app := NewApp(reg, phpEng, goEng, compTool)
+	app := NewApp(ws.reg, ws.php, ws.goEng, ws.node, ws.composer, ws.pkgmanTool)
 
 	assets, err := fs.Sub(rawAssets, "src/gui/renderer")
 	if err != nil {

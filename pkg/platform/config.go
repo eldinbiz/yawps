@@ -28,10 +28,12 @@ func DefaultConfig() *Config {
 	return &Config{
 		SchemaVersion: CurrentSchemaVersion,
 		Engines: map[string]*EngineConfig{
-			"php": {Enabled: true},
+			"php":  {Enabled: true},
+			"node": {Enabled: true},
 		},
 		Tools: map[string]*ToolConfig{
 			"composer": {Enabled: true},
+			"pkgman":   {Enabled: true},
 		},
 	}
 }
@@ -46,11 +48,17 @@ func (c *Config) normalize() {
 	if _, ok := c.Engines["php"]; !ok {
 		c.Engines["php"] = &EngineConfig{Enabled: true}
 	}
+	if _, ok := c.Engines["node"]; !ok {
+		c.Engines["node"] = &EngineConfig{Enabled: true}
+	}
 	if c.Tools == nil {
 		c.Tools = make(map[string]*ToolConfig)
 	}
 	if _, ok := c.Tools["composer"]; !ok {
 		c.Tools["composer"] = &ToolConfig{Enabled: true}
+	}
+	if _, ok := c.Tools["pkgman"]; !ok {
+		c.Tools["pkgman"] = &ToolConfig{Enabled: true}
 	}
 }
 

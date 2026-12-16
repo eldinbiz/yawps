@@ -129,7 +129,7 @@ function createMockEnvironment(options = {}) {
     'workspace-health-dot', 'workspace-health-text',
     'migration-alert-banner', 'migration-alert-message', 'migration-alert-path',
     'sidebar-engines-list', 'sidebar-tools-list',
-    'view-engine', 'view-tool-composer',
+    'view-engine', 'view-tool-composer', 'view-tool-pkgman',
     'engine-header-label', 'engine-active-version-name', 'engine-active-status-dot',
     'engine-path-status-pill', 'engine-path-status-text',
     'engine-quick-switch-select', 'engine-enable-toggle', 'engine-enable-label', 'installed-count-badge',
@@ -138,6 +138,9 @@ function createMockEnvironment(options = {}) {
     'download-pane-title', 'download-pane-subtitle',
     'php-download-filters', 'branch-chips',
     'go-download-filters', 'go-compact-filter-bar', 'go-release-search', 'go-branch-select',
+    'node-download-filters', 'node-release-search', 'node-release-limit', 'node-prerelease-toggle',
+    'btn-node-channel-lts', 'btn-node-channel-current', 'btn-node-channel-all',
+    'btn-node-arch-x64', 'btn-node-arch-arm64', 'btn-node-arch-x86',
     'remote-list', 'extensions-list', 'ext-search-input', 'ext-version-select', 'ext-category-chips',
     'directives-version-select', 'input-memory-limit', 'input-upload-max-filesize',
     'input-post-max-size', 'input-max-execution-time', 'switch-display-errors', 'display-errors-label',
@@ -178,10 +181,49 @@ function createMockEnvironment(options = {}) {
     'packages-list-header', 'composer-status-badge', 'composer-status-sub',
     'comp-val-version', 'comp-val-latest', 'comp-val-php', 'comp-val-type', 'comp-val-location', 'comp-val-home',
     'comp-val-bin-path-badge', 'btn-toggle-global-bin-path', 'composer-packages-count',
-    'composer-console-drawer', 'composer-console-title', 'composer-console-spinner', 'composer-console-output'
+    'composer-console-drawer', 'composer-console-title', 'composer-console-spinner', 'composer-console-output',
+    'pkgman-subtitle', 'pkgman-status-card', 'pkgman-status-title', 'pkgman-status-sub',
+    'pkgman-node-dependency-badge', 'pkgman-active-manager', 'pkgman-manager-version',
+    'pkgman-manager-source', 'pkgman-manager-prefix', 'pkgman-manager-bin', 'pkgman-global-bin-state',
+    'pkgman-manager-prefix-label', 'pkgman-manager-bin-label',
+    'pkgman-manager-selector', 'pkgman-manager-btn-npm', 'pkgman-manager-btn-pnpm', 'pkgman-manager-btn-yarn',
+    'pkgman-manager-badge-npm', 'pkgman-manager-badge-pnpm', 'pkgman-manager-badge-yarn',
+    'pkgman-sub-tabs-bar', 'pkgman-subtab-packages', 'pkgman-subtab-settings', 'pkgman-subtab-environment',
+    'pkgman-tab-packages', 'pkgman-tab-settings', 'pkgman-tab-environment',
+    'pkgman-drift-banner', 'pkgman-drift-text', 'btn-pkgman-drift-repair', 'btn-pkgman-drift-update', 'btn-pkgman-drift-dismiss',
+    'pkgman-conflict-banner', 'pkgman-conflict-text',
+    'pkgman-packages-guidance', 'pkgman-packages-guidance-text', 'pkgman-package-install-card',
+    'pkgman-package-input', 'pkgman-package-version-input', 'btn-pkgman-install', 'pkgman-preset-chips',
+    'pkgman-packages-toolbar', 'pkgman-packages-list-header', 'pkgman-select-all', 'pkgman-visible-count',
+    'pkgman-selected-badge', 'pkgman-selected-count', 'btn-pkgman-check-updates', 'btn-pkgman-update-all',
+    'btn-pkgman-repair-all', 'btn-pkgman-remove-selected', 'btn-pkgman-clear-selection',
+    'pkgman-outdated-guidance', 'pkgman-outdated-text', 'pkgman-operation-result',
+    'pkgman-package-list', 'pkgman-packages-empty', 'pkgman-packages-empty-title', 'pkgman-packages-empty-desc',
+    'pkgman-packages-count',
+    'pkgman-settings-guidance', 'pkgman-settings-guidance-text', 'pkgman-settings-actions',
+    'btn-pkgman-settings-save', 'btn-pkgman-settings-reset', 'pkgman-settings-content',
+    'pkgman-yarn-modern-notice', 'pkgman-yarn-modern-text',
+    'pkgman-env-prefix-label', 'pkgman-env-prefix', 'pkgman-env-bin-label', 'pkgman-env-bin',
+    'pkgman-env-path-state', 'pkgman-env-store-label', 'pkgman-env-store', 'pkgman-env-config',
+    'btn-pkgman-toggle-bin', 'btn-pkgman-cache-status', 'btn-pkgman-cache-clean',
+    'btn-pkgman-cache-verify', 'btn-pkgman-cache-prune',
+    'pkgman-stale-path-warning', 'pkgman-stale-path-text', 'pkgman-pnpm-guidance', 'pkgman-pnpm-guidance-text',
+    'pkgman-corepack-card', 'pkgman-corepack-badge', 'pkgman-corepack-enabled', 'pkgman-corepack-enable-prompt',
+    'pkgman-corepack-home', 'pkgman-corepack-shims', 'pkgman-corepack-shims-path',
+    'pkgman-corepack-managers', 'pkgman-corepack-conflict',
+    'btn-pkgman-corepack-install', 'btn-pkgman-corepack-enable', 'btn-pkgman-corepack-disable',
+    'btn-pkgman-corepack-cache-clean', 'pkgman-corepack-manager-select', 'pkgman-corepack-version-input',
+    'btn-pkgman-corepack-provision', 'pkgman-corepack-result',
+    'btn-pkgman-cleanup-open', 'pkgman-cleanup-result',
+    'pkgman-console-drawer', 'pkgman-console-title', 'pkgman-console-spinner', 'pkgman-console-output',
+    'btn-pkgman-console-clear', 'btn-pkgman-console-close',
+    'modal-pkgman-cleanup', 'pkgman-cleanup-desc', 'pkgman-cleanup-guidance', 'pkgman-cleanup-options',
+    'chk-pkgman-keep-path', 'chk-pkgman-keep-shims', 'chk-pkgman-clean-cache', 'chk-pkgman-purge-packages',
+    'pkgman-cleanup-modal-result', 'btn-pkgman-cleanup-cancel', 'btn-pkgman-cleanup-confirm',
+    'btn-pkgman-refresh'
   ];
   ids.forEach((id) => {
-    const tag = id.includes('select') ? 'select' : (id.includes('input') || id.includes('switch') || id.includes('toggle') || id.includes('search') || id === 'go-env-changed-only' ? 'input' : 'div');
+    const tag = (id.includes('select') || id === 'node-release-limit') ? 'select' : ((id.includes('input') || id.includes('switch') || id.includes('toggle') || id.includes('search') || id === 'go-env-changed-only' || id === 'pkgman-select-all' || id.startsWith('chk-')) ? 'input' : 'div');
     elements.set(id, new MockElement(tag, id));
   });
   elements.get('modal-confirm').classList.add('hidden');
@@ -190,6 +232,7 @@ function createMockEnvironment(options = {}) {
   elements.get('composer-php-dependency-alert').classList.add('hidden');
   elements.get('go-download-filters').classList.add('hidden');
   elements.get('go-compact-filter-bar').classList.add('hidden');
+  elements.get('node-download-filters').classList.add('hidden');
   elements.get('go-settings-dependency-alert').classList.add('hidden');
   elements.get('go-all-env-panel').classList.add('hidden');
   elements.get('go-tools-dependency-alert').classList.add('hidden');
@@ -197,6 +240,29 @@ function createMockEnvironment(options = {}) {
   elements.get('go-tools-console-drawer').classList.add('hidden');
   elements.get('env-path-entry-item').classList.add('hidden');
   elements.get('env-vars-card').classList.add('hidden');
+  elements.get('pkgman-drift-banner').classList.add('hidden');
+  elements.get('pkgman-conflict-banner').classList.add('hidden');
+  elements.get('pkgman-yarn-modern-notice').classList.add('hidden');
+  elements.get('pkgman-packages-guidance').classList.add('hidden');
+  elements.get('pkgman-outdated-guidance').classList.add('hidden');
+  elements.get('pkgman-operation-result').classList.add('hidden');
+  elements.get('pkgman-packages-empty').classList.add('hidden');
+  elements.get('pkgman-settings-guidance').classList.add('hidden');
+  elements.get('pkgman-stale-path-warning').classList.add('hidden');
+  elements.get('pkgman-pnpm-guidance').classList.add('hidden');
+  elements.get('pkgman-corepack-enable-prompt').classList.add('hidden');
+  elements.get('pkgman-corepack-conflict').classList.add('hidden');
+  elements.get('pkgman-corepack-result').classList.add('hidden');
+  elements.get('pkgman-cleanup-result').classList.add('hidden');
+  elements.get('pkgman-console-drawer').classList.add('hidden');
+  elements.get('modal-pkgman-cleanup').classList.add('hidden');
+  elements.get('pkgman-cleanup-guidance').classList.add('hidden');
+  elements.get('pkgman-cleanup-modal-result').classList.add('hidden');
+  elements.get('pkgman-settings-actions').classList.add('hidden');
+  elements.get('pkgman-selected-badge').classList.add('hidden');
+  elements.get('btn-pkgman-remove-selected').classList.add('hidden');
+  elements.get('btn-pkgman-clear-selection').classList.add('hidden');
+  elements.get('pkgman-console-spinner').classList.add('hidden');
 
   elements.get('btn-go-cgo-auto').dataset.cgo = '';
   elements.get('btn-go-cgo-on').dataset.cgo = '1';
@@ -277,7 +343,7 @@ function createMockEnvironment(options = {}) {
         return subTabPanes;
       }
       if (sel === '.workspace-view') {
-        return [elements.get('view-engine'), elements.get('view-tool-composer')];
+        return [elements.get('view-engine'), elements.get('view-tool-composer'), elements.get('view-tool-pkgman')];
       }
       if (sel === '.go-tool-chip') {
         return goToolChips;
@@ -538,6 +604,90 @@ function createMockEnvironment(options = {}) {
   };
 }
 
+function mockPkgmanCaps(overrides = {}) {
+  return Object.assign({
+    bundledWithNode: false,
+    globalPackages: true,
+    projectLocalOnly: false,
+    settingsMode: 'editable',
+    cacheKind: 'npm-cache',
+    versionProvisioning: 'bundled',
+    managesNode: false,
+    outdatedCheck: true,
+    cacheClean: true,
+    cacheVerify: false,
+    cachePrune: false,
+    cacheStatus: true
+  }, overrides);
+}
+
+function mockPkgmanManager(overrides = {}) {
+  return Object.assign({
+    id: 'npm',
+    displayName: 'npm',
+    variant: 'npm',
+    available: true,
+    version: '10.9.0',
+    source: 'bundled',
+    executablePath: '',
+    shadowedPaths: [],
+    conflictMessage: '',
+    capabilities: mockPkgmanCaps(),
+    prefix: '',
+    prefixSource: '',
+    home: '',
+    configPaths: [],
+    globalBinDir: '',
+    isGlobalBinInPath: false,
+    globalBinPathState: 'absent',
+    cacheDir: '',
+    packagesCount: 0,
+    outdatedCount: 0,
+    drift: null,
+    notes: []
+  }, overrides);
+}
+
+function mockPkgmanStatus(managers, overrides = {}) {
+  return Object.assign({
+    dependencySatisfied: true,
+    dependencyMessage: '',
+    nodeVersion: '24.11.1',
+    nodeAbi: '137',
+    nodeEnabled: true,
+    nodeCurrentLink: 'C:\\yawps\\engines\\node\\current',
+    managers,
+    corepack: {
+      available: true,
+      version: '0.31.0',
+      source: 'bundled',
+      corepackHome: 'C:\\Users\\dev\\AppData\\Local\\node\\corepack',
+      shimsDir: 'C:\\yawps\\tools\\pkgman\\shims',
+      isShimsInPath: false,
+      enabled: false,
+      managedManagers: [],
+      notes: []
+    },
+    conflicts: [],
+    stalePathEntries: []
+  }, overrides);
+}
+
+function mockPkgmanSettings(overrides = {}) {
+  return Object.assign({
+    dependencySatisfied: true,
+    dependencyMessage: '',
+    managerId: 'npm',
+    variant: 'npm',
+    settingsMode: 'editable',
+    configPaths: [],
+    curated: [],
+    entries: [],
+    hasSecrets: false,
+    notes: []
+  }, overrides);
+}
+
 test('static assets enforce multi-engine shell layout, strict CLI cheat sheet, Neo-Raw tokens, fonts, and zero emojis/CDNs', () => {
   const root = path.resolve(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'src/gui/renderer/index.html'), 'utf8');
@@ -580,9 +730,22 @@ test('static assets enforce multi-engine shell layout, strict CLI cheat sheet, N
   assert.match(html, /class="go-tool-chip"/);
   assert.match(html, /id="go-tools-console-drawer"/);
   assert.match(html, /id="go-download-filters"/);
+  assert.match(html, /id="node-download-filters"/);
+  assert.match(html, /id="node-release-search"/);
+  assert.match(html, /id="node-prerelease-toggle"/);
   assert.match(html, /id="env-path-entry-item"/);
   assert.match(html, /id="env-vars-card"/);
   assert.match(html, /id="view-tool-composer"/);
+  assert.match(html, /id="view-tool-pkgman"/);
+  assert.match(html, /id="pkgman-status-card"/);
+  assert.match(html, /id="pkgman-manager-selector"/);
+  assert.match(html, /id="pkgman-sub-tabs-bar"/);
+  assert.match(html, /id="pkgman-drift-banner"/);
+  assert.match(html, /id="pkgman-conflict-banner"/);
+  assert.match(html, /id="pkgman-corepack-card"/);
+  assert.match(html, /id="pkgman-console-drawer"/);
+  assert.match(html, /id="modal-pkgman-cleanup"/);
+  assert.match(html, /id="chk-pkgman-keep-shims"/);
   assert.match(html, /id="composer-php-dependency-alert"/);
   assert.match(html, /prefers-color-scheme:\s*dark/);
 
@@ -610,6 +773,15 @@ test('static assets enforce multi-engine shell layout, strict CLI cheat sheet, N
   assert.match(css, /\.engine-header-card/);
   assert.match(css, /\.sub-tabs-bar/);
   assert.match(css, /\.go-filter-bar/);
+  assert.match(css, /\.node-filter-row/);
+  assert.match(css, /\.badge-lts/);
+  assert.match(css, /\.pkgman-status-card/);
+  assert.match(css, /\.pkgman-manager-selector/);
+  assert.match(css, /\.pkgman-setting-row/);
+  assert.match(css, /\.pkgman-corepack-card/);
+  assert.match(css, /\.pkgman-result-output/);
+  assert.match(css, /\.pkgman-banner-actions/);
+  assert.match(css, /\.pkgman-cleanup-result/);
   assert.match(css, /\.env-var-row/);
   assert.match(css, /\.path-origin-tag\.warn/);
   assert.match(css, /\.go-override-banner/);
@@ -1827,5 +1999,1281 @@ test('install completion coalesces progress and post-install refreshes without r
   assert.equal(app.appState.activeSubTabByEngine.php, 'tab-installed');
 });
 
+test('Node and pkgman workspace views activate with Node sidebar entries and an engine-agnostic top bar', async () => {
+  const phpSummary = {
+    id: 'php', displayName: 'PHP', category: 'engine', capabilities: ['installed', 'download', 'extensions', 'directives', 'env'],
+    enabled: true, current: null, installedCount: 0,
+    pathStatus: { currentLink: 'C:\\yawps\\engines\\php\\current', pathEntry: 'C:\\yawps\\engines\\php\\current', isInUserPath: true, activeLocations: [] }
+  };
+  const nodeSummary = {
+    id: 'node', displayName: 'Node.js', category: 'engine', capabilities: ['installed', 'download', 'env'],
+    enabled: true,
+    current: { id: 'node-v24.11.1-win-x64', engineId: 'node', version: '24.11.1', type: 'lts', arch: 'x64', isActive: true, path: 'C:\\yawps\\engines\\node\\versions\\node-v24.11.1-win-x64' },
+    installedCount: 1,
+    pathStatus: { currentLink: 'C:\\yawps\\engines\\node\\current', pathEntry: 'C:\\yawps\\engines\\node\\current', isInUserPath: true, activeLocations: [] }
+  };
+  const ws = {
+    osInfo: { osName: 'Windows 11', kernel: '10.0.22631', isSupported: true },
+    migrationStatus: { status: 'ok', migratedFromLegacy: false, lockedPath: '', message: '' },
+    health: { totalEngines: 2, enabledEngines: 2, activeEngines: 2, totalTools: 2, installedTools: 2, pathWarnings: 0, migrationBlocked: false },
+    engines: [phpSummary, nodeSummary],
+    tools: [
+      { id: 'composer', displayName: 'Composer', installed: true, version: '2.8.5', enabled: true, dependsOnEngine: 'php', dependencySatisfied: true },
+      { id: 'pkgman', displayName: 'Node Package Managers', installed: true, version: '10.9.0', enabled: true, dependsOnEngine: 'node', dependencySatisfied: true }
+    ]
+  };
+  const nodeState = { summary: nodeSummary, installed: [nodeSummary.current], currentLink: 'C:\\yawps\\engines\\node\\current' };
+  const phpState = { summary: phpSummary, installed: [], currentLink: 'C:\\yawps\\engines\\php\\current' };
+
+  const env = createMockEnvironment({
+    workspaceState: ws,
+    apiOverrides: {
+      engineGetState: async (engineId) => (String(engineId).toLowerCase() === 'node' ? nodeState : phpState),
+      engineFetchReleases: async () => [],
+      pkgmanGetStatus: async () => ({ dependencySatisfied: true, nodeVersion: '24.11.1', nodeAbi: '137', managers: [] })
+    }
+  });
+  const { app, elements } = env;
+
+  await app.refreshWorkspaceState();
+
+  assert.match(elements.get('sidebar-engines-list').innerHTML, /data-view="engine:node"/);
+  assert.match(elements.get('sidebar-tools-list').innerHTML, /data-view="tool:pkgman"/);
+  assert.match(elements.get('sidebar-tools-list').innerHTML, /Node Package Managers/);
+
+  await app.switchWorkspaceView('engine:node');
+  assert.equal(app.appState.activeView, 'engine:node');
+  assert.equal(elements.get('view-engine').classList.contains('active'), true);
+  assert.equal(elements.get('view-tool-pkgman').classList.contains('active'), false);
+
+  await app.switchWorkspaceView('tool:pkgman');
+  assert.equal(app.appState.activeView, 'tool:pkgman');
+  assert.equal(elements.get('view-tool-pkgman').classList.contains('active'), true);
+  assert.equal(elements.get('view-engine').classList.contains('active'), false);
+
+  // The global top bar stays engine-agnostic while switching engines/tools.
+  assert.equal(elements.get('engine-header-label').textContent, 'NODE.JS ENGINE');
+  const root = path.resolve(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'src/gui/renderer/index.html'), 'utf8');
+  const topBarMatch = html.match(/<header class="top-bar">([\s\S]*?)<\/header>/);
+  assert.ok(topBarMatch, 'header.top-bar should exist');
+  assert.match(topBarMatch[1], /WORKSPACE HEALTH/);
+  assert.equal(/engine-quick-switch-select|engine-path-status-pill|engine-enable-toggle/.test(topBarMatch[1]), false);
+});
+
+test('Node download filters gate LTS/Current/All, pre-releases, architectures, search, limit, and hide PHP/Go controls', async () => {
+  const nodeReleases = [
+    { id: 'node-v26.2.0-win-x64', version: '26.2.0', type: 'current', arch: 'x64', branch: '26', zipName: 'node-v26.2.0-win-x64.zip', meta: { lts: '', npm: '11.0.0', modules: '140', date: '2025-06-01', security: 'false' } },
+    { id: 'node-v26.3.0-rc.1-win-x64', version: '26.3.0-rc.1', type: 'prerelease', arch: 'x64', branch: '26', zipName: 'node-v26.3.0-rc.1-win-x64.zip', meta: { lts: '', npm: '11.0.0', modules: '140', date: '2025-06-02', security: 'false' } },
+    { id: 'node-v24.11.0-win-arm64', version: '24.11.0', type: 'lts', arch: 'arm64', branch: '24', zipName: 'node-v24.11.0-win-arm64.zip', meta: { lts: 'Krypton', npm: '10.9.0', modules: '137', date: '2025-01-01', security: 'false' } }
+  ];
+  for (let i = 0; i < 35; i++) {
+    const version = `24.${i}.0`;
+    nodeReleases.push({
+      id: `node-v${version}-win-x64`,
+      version,
+      type: 'lts',
+      arch: 'x64',
+      branch: '24',
+      zipName: `node-v${version}-win-x64.zip`,
+      meta: { lts: 'Krypton', npm: '10.9.0', modules: '137', date: '2025-01-01', security: 'false' }
+    });
+  }
+
+  const nodeSummary = {
+    id: 'node', displayName: 'Node.js', category: 'engine', capabilities: ['installed', 'download', 'env'],
+    enabled: true, current: null, installedCount: 0,
+    pathStatus: { currentLink: 'C:\\yawps\\engines\\node\\current', pathEntry: 'C:\\yawps\\engines\\node\\current', isInUserPath: true, activeLocations: [] }
+  };
+  const env = createMockEnvironment({
+    apiOverrides: {
+      engineFetchReleases: async (engineId) => (engineId === 'node' ? nodeReleases : [])
+    }
+  });
+  const { app, elements, subTabButtons } = env;
+  app.appState.engineStates.node = { summary: nodeSummary, installed: [], currentLink: 'C:\\yawps\\engines\\node\\current' };
+  app.appState.activeEngineId = 'node';
+  app.appState.activeView = 'engine:node';
+  app.setupEventListeners();
+
+  await app.loadRemoteReleases('node');
+
+  // Defaults: LTS x64, no pre-releases, 30 results.
+  assert.equal(elements.get('remote-list').children.length, 30);
+  assert.equal(/26\.2\.0/.test(elements.get('remote-list').innerHTML), false, 'Current releases hidden by default');
+  assert.equal(/rc\.1/.test(elements.get('remote-list').innerHTML), false, 'pre-releases hidden by default');
+  assert.equal(/arm64/.test(elements.get('remote-list').innerHTML), false, 'arm64 hidden while x64 selected');
+  assert.equal(elements.get('btn-node-channel-lts').classList.contains('active'), true);
+  assert.equal(elements.get('btn-node-channel-current').classList.contains('active'), false);
+  assert.equal(elements.get('node-prerelease-toggle').checked, false);
+  assert.equal(elements.get('btn-node-arch-x86').classList.contains('hidden'), true, 'x86 hidden when the catalog has no x86 build');
+  assert.equal(elements.get('btn-node-arch-arm64').classList.contains('hidden'), false);
+
+  // Current channel -> only non-LTS stable releases.
+  elements.get('btn-node-channel-current').listeners.click[0]();
+  assert.equal(elements.get('btn-node-channel-current').classList.contains('active'), true);
+  assert.match(elements.get('remote-list').innerHTML, /26\.2\.0/);
+  assert.equal(/24\.0\.0/.test(elements.get('remote-list').innerHTML), false);
+
+  // All + pre-release -> Current and RC are included.
+  elements.get('btn-node-channel-all').listeners.click[0]();
+  elements.get('node-prerelease-toggle').checked = true;
+  elements.get('node-prerelease-toggle').listeners.change[0]({ target: { checked: true } });
+  assert.equal(app.appState.engineFilters.node.prerelease, true);
+  assert.match(elements.get('remote-list').innerHTML, /26\.3\.0-rc\.1/);
+
+  // Architecture toggle filters to arm64 where catalog lists it.
+  elements.get('btn-node-arch-arm64').listeners.click[0]();
+  assert.equal(app.appState.engineFilters.node.arch, 'arm64');
+  assert.match(elements.get('remote-list').innerHTML, /24\.11\.0/);
+  assert.equal(/26\.2\.0/.test(elements.get('remote-list').innerHTML), false);
+
+  // Search and limit.
+  elements.get('btn-node-arch-x64').listeners.click[0]();
+  elements.get('node-release-search').value = 'rc';
+  elements.get('node-release-search').listeners.input[0]({ target: { value: 'rc' } });
+  assert.deepEqual(elements.get('remote-list').children.map((c) => c.innerHTML).filter((html) => /rc\.1/.test(html)).length, 1);
+
+  elements.get('node-release-search').value = '';
+  elements.get('node-release-search').listeners.input[0]({ target: { value: '' } });
+  elements.get('node-release-limit').listeners.change[0]({ target: { value: '10' } });
+  assert.equal(elements.get('remote-list').children.length, 10);
+
+  // Capability gating hides PHP/Go-only panels and filters for Node.
+  app.syncEngineChrome('node');
+  const capHidden = Object.fromEntries(subTabButtons.map((b) => [b.dataset.cap, b.classList.contains('hidden')]));
+  assert.deepEqual(capHidden, {
+    installed: false,
+    download: false,
+    extensions: true,
+    directives: true,
+    'go-settings': true,
+    'go-tools': true,
+    env: false
+  });
+  assert.equal(elements.get('php-download-filters').classList.contains('hidden'), true);
+  assert.equal(elements.get('branch-chips').classList.contains('hidden'), true);
+  assert.equal(elements.get('go-download-filters').classList.contains('hidden'), true);
+  assert.equal(elements.get('node-download-filters').classList.contains('hidden'), false);
+});
+
+test('Node Meta badges render escaped LTS/Current/npm/ABI/date/security on installed and remote cards', () => {
+  const xss = '<img src=x onerror=alert(1)>';
+  const env = createMockEnvironment();
+  const { app, elements } = env;
+
+  app.appState.activeEngineId = 'node';
+  app.appState.activeView = 'engine:node';
+  app.appState.engineEnabled = true;
+  app.appState.installed = [
+    {
+      id: 'node-v24.11.1-win-x64',
+      engineId: 'node',
+      version: '24.11.1',
+      type: 'lts',
+      arch: 'x64',
+      isActive: true,
+      path: 'C:\\yawps\\engines\\node\\versions\\node-v24.11.1-win-x64',
+      executablePath: 'C:\\yawps\\engines\\node\\versions\\node-v24.11.1-win-x64\\node.exe',
+      meta: { lts: 'Krypton', npm: '10.9.0', modules: '137', date: '2025-01-01', security: 'true' }
+    },
+    {
+      id: 'node-v26.2.0-win-x64',
+      engineId: 'node',
+      version: '26.2.0',
+      type: 'current',
+      arch: 'x64',
+      isActive: false,
+      path: 'C:\\yawps\\engines\\node\\versions\\node-v26.2.0-win-x64',
+      meta: { lts: xss, npm: { bad: true }, modules: 140, date: xss, security: true }
+    }
+  ];
+
+  app.renderInstalledList();
+  const installed = elements.get('installed-list').children;
+  assert.equal(installed.length, 2);
+  const ltsHtml = installed[0].innerHTML;
+  assert.match(ltsHtml, /LTS Krypton/);
+  assert.match(ltsHtml, /npm 10\.9\.0/);
+  assert.match(ltsHtml, /ABI 137/);
+  assert.match(ltsHtml, /2025-01-01/);
+  assert.match(ltsHtml, /Security/);
+  assert.match(ltsHtml, /Executable: <code>.*node\.exe/);
+  assert.equal(/php\.ini/.test(ltsHtml), false);
+  assert.equal(/Extensions/.test(ltsHtml), false);
+
+  const malformedHtml = installed[1].innerHTML;
+  assert.equal(malformedHtml.includes('<img'), false);
+  assert.match(malformedHtml, /&lt;img src=x onerror=alert\(1\)&gt;/);
+  assert.match(malformedHtml, /ABI 140/);
+  assert.match(malformedHtml, /Security/);
+
+  app.appState.engineFilters.node = { channel: 'all', arch: 'x64', search: '', prerelease: true, limit: 0 };
+  app.appState.remoteReleases = [
+    {
+      id: 'node-v24.11.1-win-x64',
+      version: '24.11.1',
+      type: 'lts',
+      arch: 'x64',
+      branch: '24',
+      zipName: 'node-v24.11.1-win-x64.zip',
+      meta: { lts: 'Krypton', npm: '10.9.0', modules: '137', date: '2025-01-01', security: 'false' }
+    },
+    {
+      id: 'node-v26.3.0-rc.1-win-x64',
+      version: '26.3.0-rc.1',
+      type: 'prerelease',
+      arch: 'x64',
+      branch: '26',
+      zipName: 'node-v26.3.0-rc.1-win-x64.zip',
+      meta: { lts: xss, npm: xss, modules: xss, date: xss, security: 'true' }
+    }
+  ];
+  app.renderRemoteList();
+  const remote = elements.get('remote-list').children;
+  assert.equal(remote.length, 2);
+  assert.match(remote[0].innerHTML, /LTS Krypton/);
+  assert.equal(remote[1].innerHTML.includes('<img'), false);
+  assert.match(remote[1].innerHTML, /&lt;img src=x onerror=alert\(1\)&gt;/);
+  assert.match(remote[1].innerHTML, /Pre-release/);
+  assert.match(remote[1].innerHTML, /Security/);
+
+  assert.equal(app.typeBadgeClass('lts'), 'badge-lts');
+  assert.equal(app.typeBadgeClass('current'), 'badge-nts');
+  assert.equal(app.typeBadgeClass('prerelease'), 'badge-prerelease');
+});
+
+test('Node Environment tab and CLI cheat sheet show root PATH wiring, node.exe precedence, read-only variables, and manager commands', () => {
+  const env = createMockEnvironment();
+  const { app, elements } = env;
+
+  app.appState.activeEngineId = 'node';
+  app.appState.activeView = 'engine:node';
+  app.appState.engineEnabled = true;
+  app.appState.osInfo = { osName: 'Windows 11', kernel: '10.0.22631', isSupported: true };
+  app.appState.current = {
+    id: 'node-v24.11.1-win-x64',
+    engineId: 'node',
+    version: '24.11.1',
+    path: 'C:\\yawps\\engines\\node\\versions\\node-v24.11.1-win-x64'
+  };
+  app.appState.pathStatus = {
+    currentLink: 'C:\\yawps\\engines\\node\\current',
+    pathEntry: 'C:\\yawps\\engines\\node\\current',
+    isInUserPath: true,
+    isPrimary: true,
+    activeLocations: [
+      'C:\\yawps\\engines\\node\\current\\node.exe',
+      'C:\\Program Files\\nodejs\\node.exe'
+    ],
+    envVars: [
+      { name: 'NODE_OPTIONS', value: '--max-old-space-size=4096', isConfigured: true },
+      { name: 'NPM_CONFIG_PREFIX', value: 'C:\\npm-global', isConfigured: true }
+    ]
+  };
+
+  app.syncEngineChrome('node');
+  app.renderEnvironmentTab();
+
+  assert.match(elements.get('env-how-desc').innerHTML, /engines\\node\\current/);
+  assert.match(elements.get('env-how-desc').innerHTML, /node\.exe/);
+  assert.equal(elements.get('env-junction-path').textContent, 'C:\\yawps\\engines\\node\\current');
+  assert.equal(elements.get('env-path-entry-item').classList.contains('hidden'), false);
+  assert.equal(elements.get('env-path-entry').textContent, 'C:\\yawps\\engines\\node\\current');
+  assert.match(elements.get('env-detected-desc').innerHTML, /node\.exe/);
+
+  const pathRows = elements.get('detected-paths-list').children;
+  assert.equal(pathRows.length, 2);
+  assert.match(pathRows[0].innerHTML, /Managed by YAWPS/);
+  assert.match(pathRows[1].innerHTML, /External Node\.js/);
+
+  assert.equal(elements.get('env-vars-card').classList.contains('hidden'), false);
+  const envVarsHtml = elements.get('env-vars-list').innerHTML;
+  assert.match(envVarsHtml, /NODE_OPTIONS/);
+  assert.match(envVarsHtml, /NPM_CONFIG_PREFIX/);
+  assert.match(envVarsHtml, /Read-only/);
+
+  const cheatHtml = elements.get('cli-cheat-sheet').innerHTML;
+  assert.match(cheatHtml, /yawps node list/);
+  assert.match(cheatHtml, /yawps node env fix/);
+  assert.match(cheatHtml, /yawps npm status/);
+  assert.match(cheatHtml, /yawps pnpm status/);
+  assert.match(cheatHtml, /yawps yarn status/);
+  assert.match(cheatHtml, /yawps corepack status/);
+  assert.match(cheatHtml, /yawps pkgman status/);
+  assert.equal(/yawps php list/.test(cheatHtml), false);
+});
+
+test('pkgman shell renders status/manager selector/sub-tabs, persists sub-tab across managers, and guards a missing bridge', async () => {
+  const status = {
+    dependencySatisfied: true,
+    dependencyMessage: '',
+    nodeVersion: '24.11.1',
+    nodeAbi: '137',
+    nodeEnabled: true,
+    nodeCurrentLink: 'C:\\yawps\\engines\\node\\current',
+    managers: [
+      {
+        id: 'npm', displayName: 'npm', variant: 'npm', available: true, version: '10.9.0', source: 'bundled',
+        executablePath: 'C:\\yawps\\engines\\node\\current\\npm.cmd', prefix: 'C:\\Users\\dev\\AppData\\Roaming\\npm',
+        globalBinDir: 'C:\\Users\\dev\\AppData\\Roaming\\npm', isGlobalBinInPath: true,
+        globalBinPathState: 'yawps-owned', packagesCount: 3, outdatedCount: 0,
+        capabilities: { bundledWithNode: true, globalPackages: true, outdatedCheck: true }, notes: []
+      },
+      {
+        id: 'pnpm', displayName: 'pnpm', variant: 'pnpm', available: true, version: '9.12.0', source: 'corepack',
+        home: 'C:\\Users\\dev\\pnpm', globalBinDir: 'C:\\Users\\dev\\pnpm\\bin', isGlobalBinInPath: false,
+        globalBinPathState: 'absent', packagesCount: 1, outdatedCount: 0,
+        capabilities: { bundledWithNode: false, globalPackages: true, outdatedCheck: true }, notes: []
+      },
+      {
+        id: 'yarn', displayName: 'Yarn', variant: 'yarn-modern', available: true, version: '4.5.0', source: 'corepack',
+        home: 'C:\\Users\\dev\\yarn', globalBinDir: 'C:\\Users\\dev\\yarn\\bin', isGlobalBinInPath: false,
+        globalBinPathState: 'absent', packagesCount: 0, outdatedCount: 0,
+        capabilities: { bundledWithNode: false, globalPackages: false, outdatedCheck: false }, notes: []
+      }
+    ],
+    corepack: { available: true, source: 'bundled', version: '0.31.0', managedManagers: [] },
+    conflicts: [],
+    stalePathEntries: []
+  };
+
+  const env = createMockEnvironment({
+    apiOverrides: {
+      pkgmanGetStatus: async () => status
+    }
+  });
+  const { app, elements } = env;
+  app.setupEventListeners();
+
+  await app.switchWorkspaceView('tool:pkgman');
+
+  assert.equal(app.appState.activeView, 'tool:pkgman');
+  assert.equal(elements.get('view-tool-pkgman').classList.contains('active'), true);
+  assert.equal(elements.get('pkgman-status-title').textContent, 'Node Package Managers');
+  assert.match(elements.get('pkgman-node-dependency-badge').textContent, /Node 24\.11\.1.*ABI 137/);
+  assert.equal(elements.get('pkgman-active-manager').textContent, 'npm');
+  assert.equal(elements.get('pkgman-manager-version').textContent, '10.9.0');
+  assert.equal(elements.get('pkgman-manager-source').textContent, 'bundled');
+  assert.equal(elements.get('pkgman-manager-prefix').textContent, 'C:\\Users\\dev\\AppData\\Roaming\\npm');
+  assert.equal(elements.get('pkgman-manager-bin').textContent, 'C:\\Users\\dev\\AppData\\Roaming\\npm');
+  assert.equal(elements.get('pkgman-global-bin-state').textContent, 'In User PATH');
+  assert.equal(elements.get('pkgman-manager-btn-npm').classList.contains('active'), true);
+  assert.match(elements.get('pkgman-manager-badge-pnpm').textContent, /corepack/);
+
+  // Switch manager -> details update, active badge moves, sub-tab stays Packages.
+  await app.setActivePkgmanManager('pnpm');
+  assert.equal(app.appState.activePkgmanManager, 'pnpm');
+  assert.equal(elements.get('pkgman-manager-version').textContent, '9.12.0');
+  assert.equal(elements.get('pkgman-manager-prefix').textContent, 'C:\\Users\\dev\\pnpm');
+  assert.equal(elements.get('pkgman-manager-btn-pnpm').classList.contains('active'), true);
+  assert.equal(elements.get('pkgman-manager-btn-npm').classList.contains('active'), false);
+  assert.equal(elements.get('pkgman-tab-packages').classList.contains('active'), true);
+  assert.match(elements.get('pkgman-packages-empty-desc').textContent, /pnpm/);
+
+  // Sub-tab switch persists when switching manager.
+  elements.get('pkgman-subtab-settings').listeners.click[0]();
+  assert.equal(app.appState.activePkgmanSubTab, 'pkgman-tab-settings');
+  assert.equal(elements.get('pkgman-tab-settings').classList.contains('active'), true);
+
+  await app.setActivePkgmanManager('yarn');
+  assert.equal(app.appState.activePkgmanManager, 'yarn');
+  assert.equal(elements.get('pkgman-manager-version').textContent, '4.5.0');
+  assert.equal(app.appState.activePkgmanSubTab, 'pkgman-tab-settings');
+  assert.equal(elements.get('pkgman-tab-settings').classList.contains('active'), true);
+  assert.equal(elements.get('pkgman-active-manager').textContent, 'Yarn');
+
+  // Missing phase-6 bridge must not crash and renders a pending badge.
+  const noBridge = createMockEnvironment();
+  noBridge.app.appState.pkgmanStatus = null;
+  await noBridge.app.loadPkgmanTab();
+  assert.equal(noBridge.elements.get('pkgman-node-dependency-badge').textContent, 'Bridge pending');
+  assert.equal(noBridge.elements.get('pkgman-tab-packages').classList.contains('active'), true);
+});
+
+test('pkgman npm and pnpm panes separate prefix vs PNPM_HOME/bin/store and surface pnpm guidance', async () => {
+  const npmPackages = [
+    { name: 'typescript', version: '5.4.0', removable: true, reserved: false, isPreset: true, description: 'TypeScript compiler' }
+  ];
+  const pnpmPackages = [
+    { name: 'eslint', version: '9.0.0', removable: true, reserved: false, isPreset: true, description: 'Linter' }
+  ];
+  const npmSettings = mockPkgmanSettings({
+    managerId: 'npm',
+    settingsMode: 'editable',
+    curated: [{ key: 'registry', value: 'https://registry.npmjs.org/', scope: 'user', isCurated: true, presets: [] }]
+  });
+  const pnpmSettings = mockPkgmanSettings({
+    managerId: 'pnpm',
+    variant: 'pnpm',
+    settingsMode: 'shared',
+    configPaths: ['C:\\Users\\dev\\AppData\\Local\\pnpm\\config\\rc'],
+    curated: [{ key: 'registry', value: 'https://registry.npmjs.org/', scope: 'user', isCurated: true, presets: [] }],
+    entries: [{ key: 'store-dir', value: 'C:\\Users\\dev\\pnpm\\store', scope: 'manager', isCurated: false, readOnly: true, presets: [] }]
+  });
+  const npmManager = mockPkgmanManager({
+    id: 'npm',
+    displayName: 'npm',
+    prefix: 'C:\\Users\\dev\\AppData\\Roaming\\npm',
+    globalBinDir: 'C:\\Users\\dev\\AppData\\Roaming\\npm',
+    isGlobalBinInPath: true,
+    globalBinPathState: 'yawps-owned',
+    cacheDir: 'C:\\Users\\dev\\AppData\\Local\\npm-cache',
+    packagesCount: 1
+  });
+  const pnpmManager = mockPkgmanManager({
+    id: 'pnpm',
+    displayName: 'pnpm',
+    variant: 'pnpm',
+    version: '9.12.0',
+    source: 'corepack',
+    home: 'C:\\Users\\dev\\AppData\\Local\\pnpm',
+    globalBinDir: 'C:\\Users\\dev\\AppData\\Local\\pnpm\\bin',
+    cacheDir: 'C:\\Users\\dev\\AppData\\Local\\pnpm\\store',
+    configPaths: ['C:\\Users\\dev\\AppData\\Local\\pnpm\\config\\rc'],
+    capabilities: mockPkgmanCaps({
+      versionProvisioning: 'corepack',
+      cacheKind: 'pnpm-store',
+      outdatedCheck: true,
+      cacheClean: false,
+      cachePrune: true,
+      cacheStatus: true
+    }),
+    packagesCount: 1,
+    notes: ['pnpm runtime can manage Node outside YAWPS']
+  });
+  const status = mockPkgmanStatus([npmManager, pnpmManager]);
+
+  const env = createMockEnvironment({
+    apiOverrides: {
+      pkgmanGetStatus: async () => status,
+      pkgmanGetGlobalPackages: async (managerId) => (managerId === 'pnpm' ? pnpmPackages : npmPackages),
+      pkgmanGetSettings: async (managerId) => (managerId === 'pnpm' ? pnpmSettings : npmSettings)
+    }
+  });
+  const { app, elements } = env;
+
+  await app.switchWorkspaceView('tool:pkgman');
+
+  assert.equal(elements.get('pkgman-manager-prefix-label').textContent, 'Prefix:');
+  assert.equal(elements.get('pkgman-manager-prefix').textContent, 'C:\\Users\\dev\\AppData\\Roaming\\npm');
+  assert.match(elements.get('pkgman-status-sub').textContent, /npm/);
+  assert.match(elements.get('pkgman-status-sub').textContent, /Node 24\.11\.1/);
+  assert.match(elements.get('pkgman-package-list').innerHTML, /typescript/);
+  assert.match(elements.get('pkgman-settings-content').innerHTML, /data-pkgman-setting-key="registry"/);
+  assert.equal(elements.get('btn-pkgman-settings-save').classList.contains('hidden'), false);
+
+  await app.setActivePkgmanManager('pnpm');
+
+  assert.equal(elements.get('pkgman-manager-prefix-label').textContent, 'PNPM_HOME:');
+  assert.equal(elements.get('pkgman-manager-prefix').textContent, 'C:\\Users\\dev\\AppData\\Local\\pnpm');
+  assert.equal(elements.get('pkgman-manager-bin-label').textContent, 'pnpm bin -g:');
+  assert.equal(elements.get('pkgman-env-prefix-label').textContent, 'PNPM_HOME:');
+  assert.equal(elements.get('pkgman-env-bin-label').textContent, 'pnpm bin -g:');
+  assert.equal(elements.get('pkgman-env-bin').textContent, 'C:\\Users\\dev\\AppData\\Local\\pnpm\\bin');
+  assert.equal(elements.get('pkgman-env-store-label').textContent, 'pnpm Store:');
+  assert.equal(elements.get('pkgman-env-store').textContent, 'C:\\Users\\dev\\AppData\\Local\\pnpm\\store');
+  assert.equal(elements.get('pkgman-pnpm-guidance').classList.contains('hidden'), false);
+  assert.match(elements.get('pkgman-pnpm-guidance-text').textContent, /build scripts.*blocked/i);
+  assert.match(elements.get('pkgman-pnpm-guidance-text').textContent, /pnpm runtime/i);
+  assert.equal(elements.get('btn-pkgman-cache-clean').classList.contains('hidden'), true);
+  assert.equal(elements.get('btn-pkgman-cache-prune').classList.contains('hidden'), false);
+  assert.match(elements.get('pkgman-package-list').innerHTML, /eslint/);
+  assert.match(elements.get('pkgman-settings-content').innerHTML, /is-readonly/);
+  assert.match(elements.get('pkgman-settings-content').innerHTML, /store-dir/);
+});
+
+test('pkgman status RPC failures surface an error badge and toast instead of being swallowed', async () => {
+  const origSetTimeout = global.setTimeout;
+  const origClearTimeout = global.clearTimeout;
+  global.setTimeout = () => 1;
+  global.clearTimeout = () => {};
+
+  try {
+    const env = createMockEnvironment({
+      apiOverrides: {
+        pkgmanGetStatus: async () => {
+          throw new Error('status exploded');
+        }
+      }
+    });
+    await env.app.loadPkgmanTab();
+    assert.match(env.elements.get('pkgman-node-dependency-badge').textContent, /Error: status exploded/);
+    assert.match(env.elements.get('toast').textContent, /Node Package Managers status failed: status exploded/);
+  } finally {
+    global.setTimeout = origSetTimeout;
+    global.clearTimeout = origClearTimeout;
+  }
+});
+
+test('pkgman cache actions send status|clean|verify|prune payloads exactly', async () => {
+  const origSetTimeout = global.setTimeout;
+  const origClearTimeout = global.clearTimeout;
+  global.setTimeout = () => 1;
+  global.clearTimeout = () => {};
+
+  try {
+    const cacheCalls = [];
+    const manager = mockPkgmanManager({
+      id: 'npm',
+      displayName: 'npm',
+      capabilities: mockPkgmanCaps({
+        cacheClean: true,
+        cacheVerify: true,
+        cachePrune: true,
+        cacheStatus: true
+      })
+    });
+    const status = mockPkgmanStatus([manager]);
+    const env = createMockEnvironment({
+      apiOverrides: {
+        pkgmanGetStatus: async () => status,
+        pkgmanGetGlobalPackages: async () => [],
+        pkgmanGetSettings: async () => mockPkgmanSettings(),
+        pkgmanCleanCache: async (payload) => {
+          cacheCalls.push(payload);
+          return { managerId: 'npm', action: payload.action, success: true, output: '', succeeded: [], failed: [], skipped: [] };
+        }
+      }
+    });
+    const { app } = env;
+    await app.switchWorkspaceView('tool:pkgman');
+
+    await app.handlePkgmanCacheAction('clean');
+    await app.handlePkgmanCacheAction('verify');
+    await app.handlePkgmanCacheAction('prune');
+    await app.handlePkgmanCacheAction('status');
+
+    assert.deepEqual(cacheCalls, [
+      { managerId: 'npm', action: 'clean' },
+      { managerId: 'npm', action: 'verify' },
+      { managerId: 'npm', action: 'prune' },
+      { managerId: 'npm', action: 'status' }
+    ]);
+  } finally {
+    global.setTimeout = origSetTimeout;
+    global.clearTimeout = origClearTimeout;
+  }
+});
+
+test('pkgman YAWPS-owned PATH toggle disables without a confirmation modal and passes force:false', async () => {
+  const origSetTimeout = global.setTimeout;
+  const origClearTimeout = global.clearTimeout;
+  global.setTimeout = () => 1;
+  global.clearTimeout = () => {};
+
+  try {
+    const toggleCalls = [];
+    const manager = mockPkgmanManager({
+      id: 'npm',
+      displayName: 'npm',
+      globalBinDir: 'C:\\Users\\dev\\AppData\\Roaming\\npm',
+      isGlobalBinInPath: true,
+      globalBinPathState: 'yawps-owned'
+    });
+    const status = mockPkgmanStatus([manager]);
+    const env = createMockEnvironment({
+      apiOverrides: {
+        pkgmanGetStatus: async () => status,
+        pkgmanGetGlobalPackages: async () => [],
+        pkgmanGetSettings: async () => mockPkgmanSettings(),
+        pkgmanToggleGlobalBinPath: async (payload) => {
+          toggleCalls.push(payload);
+          return true;
+        }
+      }
+    });
+    const { app, elements } = env;
+    await app.switchWorkspaceView('tool:pkgman');
+    assert.equal(elements.get('modal-confirm').classList.contains('hidden'), true);
+
+    await app.handlePkgmanToggleGlobalBinPath();
+    assert.deepEqual(toggleCalls, [{ managerId: 'npm', enable: false, force: false }]);
+    assert.equal(elements.get('modal-confirm').classList.contains('hidden'), true);
+  } finally {
+    global.setTimeout = origSetTimeout;
+    global.clearTimeout = origClearTimeout;
+  }
+});
+
+test('pkgman Yarn Classic and Modern panes expose correct globals, read-only configs, and project-local guidance', async () => {
+  const classicManager = mockPkgmanManager({
+    id: 'yarn',
+    displayName: 'Yarn',
+    variant: 'yarn-classic',
+    version: '1.22.22',
+    source: 'path',
+    home: 'C:\\Users\\dev\\AppData\\Local\\Yarn',
+    globalBinDir: 'C:\\Users\\dev\\AppData\\Local\\Yarn\\bin',
+    capabilities: mockPkgmanCaps({
+      versionProvisioning: 'external',
+      cacheKind: 'yarn-classic',
+      outdatedCheck: false,
+      cacheClean: true,
+      cacheStatus: true
+    })
+  });
+  const classicStatus = mockPkgmanStatus([classicManager]);
+  const classicSettings = mockPkgmanSettings({
+    managerId: 'yarn',
+    variant: 'yarn-classic',
+    settingsMode: 'readonly',
+    configPaths: ['C:\\Users\\dev\\.yarnrc'],
+    entries: [{ key: 'registry', value: 'https://registry.yarnpkg.com', scope: 'user', isCurated: false, readOnly: true, presets: [] }]
+  });
+  let classicInstallCalls = 0;
+  const classicEnv = createMockEnvironment({
+    apiOverrides: {
+      pkgmanGetStatus: async () => classicStatus,
+      pkgmanGetGlobalPackages: async () => ([
+        { name: 'yarn', version: '1.22.22', reserved: true, removable: false },
+        { name: 'typescript', version: '5.4.0', reserved: false, removable: true }
+      ]),
+      pkgmanGetSettings: async () => classicSettings,
+      pkgmanInstallGlobalPackage: async () => {
+        classicInstallCalls++;
+        return { success: true, managerId: 'yarn', action: 'install', succeeded: [], failed: [], skipped: [] };
+      }
+    }
+  });
+  const classicApp = classicEnv.app;
+  classicApp.appState.activePkgmanManager = 'yarn';
+  await classicApp.loadPkgmanTab(true);
+
+  assert.equal(classicEnv.elements.get('btn-pkgman-repair-all').textContent, 'Reinstall All');
+  assert.equal(classicEnv.elements.get('btn-pkgman-check-updates').classList.contains('hidden'), true);
+  assert.equal(classicEnv.elements.get('pkgman-outdated-guidance').classList.contains('hidden'), false);
+  assert.match(classicEnv.elements.get('pkgman-outdated-text').textContent, /yarn global upgrade/);
+  assert.match(classicEnv.elements.get('pkgman-package-list').innerHTML, /Provisioned by Node\/Corepack/);
+  assert.equal(classicEnv.elements.get('btn-pkgman-settings-save').classList.contains('hidden'), true);
+  assert.match(classicEnv.elements.get('pkgman-settings-content').innerHTML, /Read-only/);
+
+  const modernManager = mockPkgmanManager({
+    id: 'yarn',
+    displayName: 'Yarn',
+    variant: 'yarn-modern',
+    version: '4.5.0',
+    source: 'corepack',
+    home: 'C:\\Users\\dev\\AppData\\Local\\Yarn',
+    capabilities: mockPkgmanCaps({
+      globalPackages: false,
+      projectLocalOnly: true,
+      versionProvisioning: 'corepack',
+      cacheKind: 'yarn-modern',
+      outdatedCheck: false,
+      cacheClean: true,
+      cacheStatus: true
+    })
+  });
+  const modernStatus = mockPkgmanStatus([modernManager]);
+  let modernCleanupCalls = 0;
+  const modernSettings = mockPkgmanSettings({
+    managerId: 'yarn',
+    variant: 'yarn-modern',
+    settingsMode: 'readonly',
+    configPaths: ['C:\\work\\project\\.yarnrc.yml'],
+    entries: [{ key: 'nodeLinker', value: 'node-modules', scope: 'project', isCurated: false, readOnly: true, presets: [] }]
+  });
+  const modernEnv = createMockEnvironment({
+    apiOverrides: {
+      pkgmanGetStatus: async () => modernStatus,
+      pkgmanGetGlobalPackages: async () => [],
+      pkgmanGetSettings: async () => modernSettings,
+      pkgmanInstallGlobalPackage: async () => {
+        classicInstallCalls++;
+        return { success: true, managerId: 'yarn', action: 'install', succeeded: [], failed: [], skipped: [] };
+      },
+      pkgmanCleanup: async () => {
+        modernCleanupCalls++;
+        return { managerId: 'yarn', success: true, skipped: [], deletedPaths: [], preservedPathEntries: [] };
+      }
+    }
+  });
+  const modernApp = modernEnv.app;
+  modernApp.appState.activePkgmanManager = 'yarn';
+  await modernApp.loadPkgmanTab(true);
+
+  assert.match(modernEnv.elements.get('pkgman-packages-guidance-text').textContent, /project/i);
+  assert.match(modernEnv.elements.get('pkgman-packages-guidance-text').textContent, /yarn dlx/);
+  assert.equal(modernEnv.elements.get('pkgman-package-install-card').classList.contains('hidden'), true);
+  assert.equal(modernEnv.elements.get('pkgman-packages-toolbar').classList.contains('hidden'), true);
+  assert.equal(modernEnv.elements.get('btn-pkgman-repair-all').classList.contains('hidden'), true);
+  assert.equal(modernEnv.elements.get('pkgman-yarn-modern-notice').classList.contains('hidden'), false);
+  assert.match(modernEnv.elements.get('pkgman-yarn-modern-text').textContent, /packageManager pins affect user shells/);
+  assert.match(modernEnv.elements.get('pkgman-yarn-modern-text').textContent, /yarn dlx/);
+
+  modernApp.openPkgmanCleanupModal();
+  assert.equal(modernEnv.elements.get('modal-pkgman-cleanup').classList.contains('hidden'), false);
+  assert.equal(modernEnv.elements.get('pkgman-cleanup-options').classList.contains('hidden'), true);
+  assert.equal(modernEnv.elements.get('btn-pkgman-cleanup-confirm').classList.contains('hidden'), true);
+  assert.equal(modernEnv.elements.get('pkgman-cleanup-guidance').classList.contains('hidden'), false);
+  await modernApp.confirmPkgmanCleanup();
+  assert.equal(modernCleanupCalls, 0, 'Yarn Modern cleanup must be guidance-only');
+  assert.equal(modernEnv.elements.get('modal-pkgman-cleanup').classList.contains('hidden'), true);
+
+  modernEnv.elements.get('pkgman-package-input').value = 'typescript';
+  await modernApp.handlePkgmanInstall();
+  assert.equal(classicInstallCalls, 0, 'Yarn Modern must not call global install');
+});
+
+test('pkgman Packages UI supports presets, reserved guards, bulk selection, updates, repair, and multi-select removal', async () => {
+  const origSetTimeout = global.setTimeout;
+  const origClearTimeout = global.clearTimeout;
+  global.setTimeout = () => 1;
+  global.clearTimeout = () => {};
+
+  try {
+    const basePackages = [
+      { name: 'typescript', version: '5.4.0', removable: true, reserved: false, isPreset: true, description: 'TypeScript compiler' },
+      { name: 'eslint', version: '9.0.0', removable: true, reserved: false, isPreset: true, description: 'Linter' },
+      { name: 'npm', version: '10.9.0', removable: false, reserved: true, description: 'npm manager' }
+    ];
+    let currentPackages = basePackages;
+    const installPayloads = [];
+    const updatePayloads = [];
+    const rebuildPayloads = [];
+    const removePayloads = [];
+    let checkCalls = 0;
+    const settings = mockPkgmanSettings({ managerId: 'npm' });
+    const manager = mockPkgmanManager({
+      id: 'npm',
+      displayName: 'npm',
+      prefix: 'C:\\Users\\dev\\AppData\\Roaming\\npm',
+      globalBinDir: 'C:\\Users\\dev\\AppData\\Roaming\\npm',
+      capabilities: mockPkgmanCaps({ outdatedCheck: true, cacheClean: true, cacheStatus: true })
+    });
+    const status = mockPkgmanStatus([manager]);
+
+    const operationResult = (action, succeeded = ['typescript'], skipped = []) => ({
+      managerId: 'npm', action, success: true, output: '', succeeded, failed: [], skipped
+    });
+
+    const env = createMockEnvironment({
+      apiOverrides: {
+        pkgmanGetStatus: async () => status,
+        pkgmanGetGlobalPackages: async () => currentPackages,
+        pkgmanGetSettings: async () => settings,
+        pkgmanInstallGlobalPackage: async (payload) => {
+          installPayloads.push(payload);
+          return operationResult('install', [payload.packageName]);
+        },
+        pkgmanCheckGlobalPackageUpdates: async () => {
+          checkCalls++;
+          currentPackages = basePackages.map((pkg) => pkg.name === 'eslint'
+            ? Object.assign({}, pkg, { isOutdated: true, latest: '9.1.0' })
+            : pkg);
+          return currentPackages;
+        },
+        pkgmanUpdateGlobalPackages: async (payload) => {
+          updatePayloads.push(payload);
+          return operationResult('update', payload.names.length > 0 ? payload.names : ['typescript']);
+        },
+        pkgmanRebuildGlobalPackages: async (payload) => {
+          rebuildPayloads.push(payload);
+          return operationResult('rebuild', payload.names.length > 0 ? payload.names : ['typescript']);
+        },
+        pkgmanRemoveGlobalPackages: async (payload) => {
+          removePayloads.push(payload);
+          return operationResult('remove', payload.packageNames, [{ name: 'npm', code: 'reserved-package' }]);
+        }
+      }
+    });
+    const { app, elements } = env;
+    app.setupEventListeners();
+    await app.switchWorkspaceView('tool:pkgman');
+
+    const presetHtml = elements.get('pkgman-preset-chips').innerHTML;
+    ['typescript', 'ts-node', 'eslint', 'prettier', 'nodemon', 'serve', 'tsx', 'vitest'].forEach((preset) => {
+      assert.match(presetHtml, new RegExp(preset.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    });
+
+    const listHtml = elements.get('pkgman-package-list').innerHTML;
+    assert.match(listHtml, /typescript/);
+    assert.match(listHtml, /Provisioned by Node\/Corepack/);
+    assert.match(listHtml, /data-package="npm"[^>]*disabled/);
+    assert.equal(elements.get('btn-pkgman-repair-all').textContent, 'Rebuild All');
+    assert.equal(elements.get('btn-pkgman-check-updates').classList.contains('hidden'), false);
+
+    app.selectAllPkgmanPackages(true);
+    const selection = app.getPkgmanSelection('npm');
+    assert.equal(selection.has('typescript'), true);
+    assert.equal(selection.has('eslint'), true);
+    assert.equal(selection.has('npm'), false, 'bulk selection must exclude reserved packages');
+
+    elements.get('pkgman-package-input').value = 'eslint';
+    await app.handlePkgmanInstall();
+    assert.deepEqual(installPayloads[0], { managerId: 'npm', packageName: 'eslint', version: '' });
+
+    const installCountBeforeReserved = installPayloads.length;
+    elements.get('pkgman-package-input').value = 'npm@11';
+    await app.handlePkgmanInstall();
+    assert.equal(installPayloads.length, installCountBeforeReserved, 'reserved names must be rejected');
+
+    await app.handlePkgmanCheckUpdates();
+    assert.equal(checkCalls, 1);
+    assert.match(elements.get('pkgman-package-list').innerHTML, /Update: 9\.1\.0/);
+
+    await app.handlePkgmanUpdateAll();
+    assert.deepEqual(updatePayloads[0], { managerId: 'npm', names: [], all: true });
+    await app.handlePkgmanRepairAll();
+    assert.deepEqual(rebuildPayloads[0], { managerId: 'npm', names: [] });
+
+    selection.add('npm');
+    const removePromise = app.handlePkgmanRemoveSelected();
+    assert.equal(elements.get('modal-confirm').classList.contains('hidden'), false);
+    app.resolveConfirmModal(true);
+    await removePromise;
+    assert.deepEqual(removePayloads[0].packageNames.sort(), ['eslint', 'typescript']);
+    assert.match(elements.get('pkgman-operation-result').innerHTML, /npm<\/code> - reserved package/);
+  } finally {
+    global.setTimeout = origSetTimeout;
+    global.clearTimeout = origClearTimeout;
+  }
+});
+
+test('pkgman Settings UI edits npm/shared npmrc, reads manager configs, masks secrets, and never round-trips secrets', async () => {
+  const npmSettings = mockPkgmanSettings({
+    managerId: 'npm',
+    settingsMode: 'editable',
+    hasSecrets: true,
+    curated: [
+      { key: 'registry', value: 'https://registry.npmjs.org/', scope: 'user', isCurated: true, description: 'Registry URL', presets: [] },
+      { key: '//registry.npmjs.org/:_authToken', value: 'supersecret-token', maskedValue: '••••', scope: 'user', isCurated: true, isSecret: true, presets: [] }
+    ],
+    entries: [{ key: 'prefix', value: 'C:\\Users\\dev\\AppData\\Roaming\\npm', scope: 'default', isCurated: false, readOnly: true, presets: [] }]
+  });
+  const pnpmSettings = mockPkgmanSettings({
+    managerId: 'pnpm',
+    variant: 'pnpm',
+    settingsMode: 'shared',
+    configPaths: ['C:\\Users\\dev\\AppData\\Local\\pnpm\\config\\rc'],
+    curated: [{ key: 'registry', value: 'https://registry.npmjs.org/', scope: 'user', isCurated: true, hasOverride: true, overrideScope: 'env', presets: [] }],
+    entries: [{ key: 'store-dir', value: 'C:\\Users\\dev\\pnpm\\store', scope: 'manager', isCurated: false, readOnly: true, presets: [] }]
+  });
+  const yarnSettings = mockPkgmanSettings({
+    managerId: 'yarn',
+    variant: 'yarn-modern',
+    settingsMode: 'readonly',
+    configPaths: ['C:\\work\\project\\.yarnrc.yml'],
+    entries: [{ key: 'nodeLinker', value: 'node-modules', scope: 'project', isCurated: false, readOnly: true, presets: [] }]
+  });
+  const npmManager = mockPkgmanManager({ id: 'npm', displayName: 'npm' });
+  const pnpmManager = mockPkgmanManager({ id: 'pnpm', displayName: 'pnpm', variant: 'pnpm', source: 'corepack' });
+  const yarnManager = mockPkgmanManager({
+    id: 'yarn', displayName: 'Yarn', variant: 'yarn-modern', source: 'corepack',
+    capabilities: mockPkgmanCaps({ globalPackages: false, projectLocalOnly: true, outdatedCheck: false })
+  });
+  const status = mockPkgmanStatus([npmManager, pnpmManager, yarnManager]);
+  const setCalls = [];
+  const unsetCalls = [];
+  const settingsByManager = { npm: npmSettings, pnpm: pnpmSettings, yarn: yarnSettings };
+
+  const env = createMockEnvironment({
+    apiOverrides: {
+      pkgmanGetStatus: async () => status,
+      pkgmanGetGlobalPackages: async () => [],
+      pkgmanGetSettings: async (managerId) => settingsByManager[managerId],
+      pkgmanSetSettings: async (payload) => {
+        setCalls.push(payload);
+        return Object.assign({}, settingsByManager[payload.managerId], {
+          curated: (settingsByManager[payload.managerId].curated || []).map((entry) => (
+            Object.prototype.hasOwnProperty.call(payload.updates, entry.key)
+              ? Object.assign({}, entry, { value: payload.updates[entry.key] })
+              : entry
+          ))
+        });
+      },
+      pkgmanUnsetSettings: async (payload) => {
+        unsetCalls.push(payload);
+        return settingsByManager[payload.managerId];
+      }
+    }
+  });
+  const { app, elements } = env;
+  await app.switchWorkspaceView('tool:pkgman');
+
+  let html = elements.get('pkgman-settings-content').innerHTML;
+  assert.match(html, /data-pkgman-setting-key="registry"/);
+  assert.match(html, /value="https:\/\/registry\.npmjs\.org\/"/);
+  assert.match(html, /data-pkgman-setting-secret="true"/);
+  assert.match(html, /••••/);
+  assert.equal(html.includes('supersecret-token'), false, 'secret values must not be rendered');
+  assert.match(html, /is-readonly/);
+  assert.match(html, /Read-only/);
+  assert.equal(elements.get('btn-pkgman-settings-save').classList.contains('hidden'), false);
+
+  await app.handlePkgmanSaveSettings({ '//registry.npmjs.org/:_authToken': '••••' });
+  assert.equal(setCalls.length, 0, 'masked placeholders must not be sent as real writes');
+  assert.match(elements.get('toast').textContent, /Masked secret placeholders cannot be saved/);
+
+  await app.handlePkgmanSaveSettings({ registry: 'https://example.test/' });
+  assert.deepEqual(setCalls[0], { managerId: 'npm', updates: { registry: 'https://example.test/' } });
+
+  await app.handlePkgmanResetSettings(['registry']);
+  assert.deepEqual(unsetCalls[0], { managerId: 'npm', keys: ['registry'] });
+
+  await app.setActivePkgmanManager('pnpm');
+  html = elements.get('pkgman-settings-content').innerHTML;
+  assert.match(html, /Override: env/);
+  assert.match(html, /store-dir/);
+  assert.match(html, /is-readonly/);
+  assert.equal(elements.get('btn-pkgman-settings-save').classList.contains('hidden'), false);
+
+  // A stale shared snapshot must not override the active manager's own cached settings.
+  app.appState.pkgmanSettings = npmSettings;
+  app.renderPkgmanSettings();
+  html = elements.get('pkgman-settings-content').innerHTML;
+  assert.match(html, /store-dir/);
+
+  await app.setActivePkgmanManager('yarn');
+  html = elements.get('pkgman-settings-content').innerHTML;
+  assert.match(html, /nodeLinker/);
+  assert.match(html, /Read-only/);
+  assert.equal(elements.get('btn-pkgman-settings-save').classList.contains('hidden'), true);
+});
+
+test('pkgman Corepack card shows provisioned/unavailable states and runs install/enable/disable/set-version actions', async () => {
+  const corepackCalls = [];
+  const corepackState = {
+    available: true,
+    version: '0.31.0',
+    source: 'bundled',
+    corepackHome: 'C:\\Users\\dev\\AppData\\Local\\node\\corepack',
+    shimsDir: 'C:\\yawps\\tools\\pkgman\\shims',
+    isShimsInPath: false,
+    enabled: true,
+    managedManagers: [
+      { id: 'pnpm', version: '', provisioned: false, available: false, source: 'missing', reason: 'not installed' },
+      { id: 'yarn', version: '4.5.0', provisioned: false, available: true, source: 'corepack-disabled', reason: 'YAWPS shims disabled' }
+    ],
+    notes: []
+  };
+  const manager = mockPkgmanManager({ id: 'npm', displayName: 'npm' });
+  const status = mockPkgmanStatus([manager], { corepack: corepackState });
+  let currentStatus = status;
+  let statusCalls = 0;
+  const env = createMockEnvironment({
+    apiOverrides: {
+      pkgmanGetStatus: async () => {
+        statusCalls++;
+        return currentStatus;
+      },
+      pkgmanGetGlobalPackages: async () => [],
+      pkgmanGetSettings: async () => mockPkgmanSettings(),
+      pkgmanCorepackAction: async (payload) => {
+        corepackCalls.push(payload);
+        if (payload.action === 'enable') {
+          currentStatus = mockPkgmanStatus([
+            mockPkgmanManager({ id: 'npm', displayName: 'npm', source: 'corepack', version: '10.9.0' })
+          ], { corepack: corepackState });
+        }
+        return corepackState;
+      }
+    }
+  });
+  const { app, elements } = env;
+  await app.switchWorkspaceView('tool:pkgman');
+  assert.equal(statusCalls, 1);
+
+  assert.match(elements.get('pkgman-corepack-badge').textContent, /bundled 0\.31\.0/);
+  assert.equal(elements.get('pkgman-corepack-home').textContent, 'C:\\Users\\dev\\AppData\\Local\\node\\corepack');
+  assert.equal(elements.get('pkgman-corepack-shims').textContent, 'C:\\yawps\\tools\\pkgman\\shims');
+  assert.equal(elements.get('pkgman-corepack-shims-path').textContent, 'Not in User PATH');
+  const managersHtml = elements.get('pkgman-corepack-managers').innerHTML;
+  assert.match(managersHtml, /Unavailable/);
+  assert.match(managersHtml, /Not provisioned/);
+  assert.match(managersHtml, /corepack-disabled/);
+  assert.equal(elements.get('pkgman-corepack-enable-prompt').classList.contains('hidden'), false);
+
+  await app.handlePkgmanCorepackAction('install');
+  assert.deepEqual(corepackCalls[0], { action: 'install' });
+  assert.equal(elements.get('pkgman-corepack-result').classList.contains('hidden'), false);
+  assert.match(elements.get('pkgman-corepack-result').textContent, /Corepack install - completed/);
+  assert.equal(statusCalls, 1, 'install should not trigger a status refresh');
+
+  elements.get('pkgman-corepack-manager-select').value = 'pnpm';
+  elements.get('pkgman-corepack-version-input').value = '9.12.0';
+  await app.handlePkgmanCorepackProvision();
+  assert.deepEqual(corepackCalls[1], { action: 'set-version', manager: 'pnpm', version: '9.12.0' });
+  assert.deepEqual(corepackCalls[2], { action: 'enable' });
+  assert.equal(statusCalls, 3, 'set-version and enable must refresh pkgman status');
+  assert.match(elements.get('pkgman-manager-badge-npm').textContent, /corepack/, 'manager source must refresh after Corepack action');
+
+  await app.handlePkgmanCorepackAction('disable');
+  assert.deepEqual(corepackCalls[3], { action: 'disable' });
+  assert.equal(statusCalls, 4, 'disable must refresh pkgman status');
+  await app.handlePkgmanCorepackAction('cache-clean');
+  assert.deepEqual(corepackCalls[4], { action: 'cache-clean' });
+  assert.equal(statusCalls, 4, 'cache-clean should not trigger a status refresh');
+});
+
+test('pkgman drift/conflict banners, ownership-aware PATH toggle, and cleanup modal warnings are wired', async () => {
+  const origSetTimeout = global.setTimeout;
+  const origClearTimeout = global.clearTimeout;
+  global.setTimeout = () => 1;
+  global.clearTimeout = () => {};
+
+  try {
+    const drift = {
+      managerId: 'npm',
+      hasDrift: true,
+      dismissed: false,
+      lastNodeAbi: '127',
+      currentNodeAbi: '137',
+      lastNodeVersion: '20.10.0',
+      currentNodeVersion: '24.11.1',
+      affectedPackages: 2,
+      message: 'Reinstall native packages for the current Node ABI.'
+    };
+    const manager = mockPkgmanManager({
+      id: 'npm',
+      displayName: 'npm',
+      globalBinDir: 'C:\\Users\\dev\\AppData\\Roaming\\npm',
+      isGlobalBinInPath: true,
+      globalBinPathState: 'pre-existing',
+      executablePath: 'C:\\Users\\dev\\AppData\\Roaming\\npm\\pnpm.cmd',
+      conflictMessage: 'Corepack shim shadows npm-global pnpm.',
+      shadowedPaths: ['C:\\Users\\dev\\AppData\\Roaming\\npm\\pnpm.cmd'],
+      drift,
+      capabilities: mockPkgmanCaps({ outdatedCheck: true })
+    });
+    const status = mockPkgmanStatus([manager], {
+      conflicts: ['Corepack shim shadows npm-global pnpm.'],
+      stalePathEntries: ['C:\\old\\npm']
+    });
+    const toggleCalls = [];
+    const cleanupCalls = [];
+    const dismissCalls = [];
+    let dismissSnapshot = Object.assign({}, manager, { drift: Object.assign({}, drift, { dismissed: true }) });
+
+    const env = createMockEnvironment({
+      apiOverrides: {
+        pkgmanGetStatus: async () => status,
+        pkgmanGetGlobalPackages: async () => [],
+        pkgmanGetSettings: async () => mockPkgmanSettings(),
+        pkgmanToggleGlobalBinPath: async (payload) => {
+          toggleCalls.push(payload);
+          return true;
+        },
+        pkgmanDismissDrift: async (managerId) => {
+          dismissCalls.push(managerId);
+          return dismissSnapshot;
+        },
+        pkgmanCleanup: async (payload) => {
+          cleanupCalls.push(payload);
+          return {
+            managerId: payload.managerId,
+            success: true,
+            pathRemoved: true,
+            stalePathRemoved: false,
+            preservedPathEntries: ['C:\\Program Files\\nodejs'],
+            cacheCleaned: payload.cleanCache,
+            packagesPurged: payload.purgePackages,
+            corepackShimsRemoved: !payload.keepCorepackShims,
+            skipped: [{ name: 'npm', code: 'reserved-package' }],
+            deletedPaths: [],
+            message: 'Cleanup complete with preserved entries.'
+          };
+        }
+      }
+    });
+    const { app, elements } = env;
+    await app.switchWorkspaceView('tool:pkgman');
+
+    assert.equal(elements.get('pkgman-drift-banner').classList.contains('hidden'), false);
+    assert.match(elements.get('pkgman-drift-text').textContent, /ABI drift/);
+    assert.match(elements.get('pkgman-drift-text').textContent, /20\.10\.0.*24\.11\.1/);
+    assert.equal(elements.get('btn-pkgman-drift-repair').textContent, 'Rebuild All');
+    assert.equal(elements.get('btn-pkgman-drift-update').classList.contains('hidden'), false);
+    assert.equal(elements.get('pkgman-conflict-banner').classList.contains('hidden'), false);
+    assert.match(elements.get('pkgman-conflict-text').textContent, /Resolved executable:/);
+    assert.match(elements.get('pkgman-conflict-text').textContent, /Shadowed paths:/);
+    assert.match(elements.get('pkgman-conflict-text').textContent, /will not remove either installation/);
+    assert.equal(elements.get('pkgman-stale-path-warning').classList.contains('hidden'), false);
+    assert.match(elements.get('pkgman-stale-path-text').textContent, /C:\\old\\npm/);
+
+    const togglePromise = app.handlePkgmanToggleGlobalBinPath();
+    assert.equal(elements.get('modal-confirm').classList.contains('hidden'), false);
+    app.resolveConfirmModal(true);
+    await togglePromise;
+    assert.deepEqual(toggleCalls[0], { managerId: 'npm', enable: false, force: true });
+
+    app.openPkgmanCleanupModal();
+    assert.equal(elements.get('modal-pkgman-cleanup').classList.contains('hidden'), false);
+    assert.equal(elements.get('pkgman-cleanup-options').classList.contains('hidden'), false);
+    assert.equal(elements.get('btn-pkgman-cleanup-confirm').classList.contains('hidden'), false);
+    assert.equal(elements.get('chk-pkgman-keep-path').checked, false);
+    assert.equal(elements.get('chk-pkgman-keep-shims').checked, false);
+    elements.get('chk-pkgman-keep-shims').checked = true;
+    elements.get('chk-pkgman-clean-cache').checked = true;
+
+    await app.confirmPkgmanCleanup();
+    assert.deepEqual(cleanupCalls[0], {
+      managerId: 'npm',
+      keepPath: false,
+      cleanCache: true,
+      purgePackages: false,
+      keepCorepackShims: true
+    });
+    const cleanupHtml = elements.get('pkgman-cleanup-result').innerHTML;
+    assert.match(cleanupHtml, /preserved pre-existing PATH entry: C:\\Program Files\\nodejs/);
+    assert.match(cleanupHtml, /reserved package/);
+
+    await app.handlePkgmanDismissDrift();
+    assert.deepEqual(dismissCalls, ['npm']);
+    assert.equal(elements.get('pkgman-drift-banner').classList.contains('hidden'), true);
+  } finally {
+    global.setTimeout = origSetTimeout;
+    global.clearTimeout = origClearTimeout;
+  }
+});
+
+test('pkgman console isolates npm/pnpm/yarn/corepack tool logs from Composer and Go Tools consoles', async () => {
+  const env = createMockEnvironment();
+  const { app, elements, emitToolLog } = env;
+  app.setupProgressListeners();
+  app.appState.activePkgmanManager = 'npm';
+  elements.get('pkgman-console-output').textContent = '';
+  elements.get('composer-console-output').textContent = '';
+  elements.get('go-tools-console-output').textContent = '';
+
+  emitToolLog({ toolId: 'npm', text: 'npm npm install -g typescript' });
+  emitToolLog({ toolId: 'pnpm', text: 'pnpm add -g eslint' });
+  emitToolLog({ toolId: 'yarn', text: 'yarn global add prettier' });
+  emitToolLog({ toolId: 'corepack', text: 'corepack enable' });
+  emitToolLog({ toolId: 'composer', text: 'composer global require laravel/installer' });
+  emitToolLog({ toolId: 'go-tools', text: 'go install golang.org/x/tools/gopls' });
+
+  let pkgmanOutput = elements.get('pkgman-console-output').textContent;
+  assert.match(pkgmanOutput, /npm install -g typescript/);
+  assert.match(pkgmanOutput, /corepack enable/);
+  assert.equal(/pnpm add -g eslint/.test(pkgmanOutput), false, 'inactive manager logs must not leak');
+  assert.equal(/yarn global add prettier/.test(pkgmanOutput), false, 'inactive Yarn logs must not leak');
+  assert.equal(/composer global require/.test(pkgmanOutput), false);
+  assert.match(elements.get('composer-console-output').textContent, /composer global require/);
+  assert.match(elements.get('go-tools-console-output').textContent, /gopls/);
+
+  await app.setActivePkgmanManager('pnpm');
+  pkgmanOutput = elements.get('pkgman-console-output').textContent;
+  assert.match(pkgmanOutput, /pnpm add -g eslint/);
+  assert.match(pkgmanOutput, /corepack enable/);
+  assert.equal(/npm install -g typescript/.test(pkgmanOutput), false, 'previous manager logs must not leak after switching');
+  assert.equal(/yarn global add prettier/.test(pkgmanOutput), false, 'inactive Yarn logs must not leak');
+
+  await app.setActivePkgmanManager('yarn');
+  pkgmanOutput = elements.get('pkgman-console-output').textContent;
+  assert.match(pkgmanOutput, /yarn global add prettier/);
+  assert.match(pkgmanOutput, /corepack enable/);
+  assert.equal(/npm install -g typescript/.test(pkgmanOutput), false);
+  assert.equal(/pnpm add -g eslint/.test(pkgmanOutput), false);
+});
+
+test('bridge exposes all 15 pkgman methods mapped to exact Go RPC names and argument shapes', async () => {
+  const bridgeSource = fs.readFileSync(path.join(__dirname, '..', 'src/gui/renderer/bridge.js'), 'utf8');
+  const appMethods = {};
+  const calls = [];
+  const fakeWindow = { go: { main: { App: appMethods } } };
+  new Function('window', bridgeSource)(fakeWindow);
+  const api = fakeWindow.api;
+
+  const cases = [
+    ['pkgmanGetStatus', [], 'PkgmanGetStatus', []],
+    ['pkgmanGetSettings', ['npm'], 'PkgmanGetSettings', ['npm']],
+    ['pkgmanSetSettings', [{ managerId: 'npm', updates: { registry: 'x' } }], 'PkgmanSetSettings', [{ managerId: 'npm', updates: { registry: 'x' } }]],
+    ['pkgmanUnsetSettings', [{ managerId: 'npm', keys: ['registry'] }], 'PkgmanUnsetSettings', [{ managerId: 'npm', keys: ['registry'] }]],
+    ['pkgmanGetGlobalPackages', ['npm'], 'PkgmanGetGlobalPackages', ['npm']],
+    ['pkgmanCheckGlobalPackageUpdates', ['npm'], 'PkgmanCheckGlobalPackageUpdates', ['npm']],
+    ['pkgmanInstallGlobalPackage', [{ managerId: 'npm', packageName: 'typescript' }], 'PkgmanInstallGlobalPackage', [{ managerId: 'npm', packageName: 'typescript' }]],
+    ['pkgmanUpdateGlobalPackages', [{ managerId: 'npm', names: [], all: true }], 'PkgmanUpdateGlobalPackages', [{ managerId: 'npm', names: [], all: true }]],
+    ['pkgmanRebuildGlobalPackages', [{ managerId: 'npm', names: [] }], 'PkgmanRebuildGlobalPackages', [{ managerId: 'npm', names: [] }]],
+    ['pkgmanRemoveGlobalPackages', [{ managerId: 'npm', packageNames: ['typescript'] }], 'PkgmanRemoveGlobalPackages', [{ managerId: 'npm', packageNames: ['typescript'] }]],
+    ['pkgmanToggleGlobalBinPath', [{ managerId: 'npm', enable: true, force: false }], 'PkgmanToggleGlobalBinPath', [{ managerId: 'npm', enable: true, force: false }]],
+    ['pkgmanCleanCache', [{ managerId: 'npm', action: 'clean' }], 'PkgmanCleanCache', [{ managerId: 'npm', action: 'clean' }]],
+    ['pkgmanDismissDrift', ['npm'], 'PkgmanDismissDrift', ['npm']],
+    ['pkgmanCleanup', [{ managerId: 'npm', keepPath: false }], 'PkgmanCleanup', [{ managerId: 'npm', keepPath: false }]],
+    ['pkgmanCorepackAction', [{ action: 'enable' }], 'PkgmanCorepackAction', [{ action: 'enable' }]]
+  ];
+
+  for (const [bridgeMethod, args, rpcName] of cases) {
+    assert.equal(typeof api[bridgeMethod], 'function', `${bridgeMethod} should be exposed`);
+    appMethods[rpcName] = async (...received) => {
+      calls.push({ rpcName, received });
+      return rpcName;
+    };
+  }
+
+  for (const [bridgeMethod, args, rpcName, expectedArgs] of cases) {
+    const result = await api[bridgeMethod](...args);
+    assert.equal(result, rpcName);
+    const call = calls.find((entry) => entry.rpcName === rpcName);
+    assert.ok(call, `${rpcName} should be called`);
+    assert.deepEqual(call.received, expectedArgs);
+  }
+});
+
+test('pkgman skip codes render standard code labels', () => {
+  const { app } = createMockEnvironment();
+  const expected = {
+    'reserved-package': 'reserved package',
+    'manager-not-installed': 'manager not installed',
+    'unsupported-by-manager': 'unsupported by manager',
+    'dependency-unsatisfied': 'Node dependency unsatisfied',
+    'not-removable': 'not removable',
+    unknown: 'unknown'
+  };
+  for (const [code, label] of Object.entries(expected)) {
+    assert.equal(app.pkgmanSkipLabel(code), label);
+  }
+  assert.equal(app.pkgmanSkipLabel('future-code'), 'future-code');
+});
+
+test('wails binding drift guard keeps pkgman RPCs, bridge mappings, and generated models in sync', () => {
+  const root = path.resolve(__dirname, '..');
+  const appJs = fs.readFileSync(path.join(root, 'src/gui/renderer/wailsjs/go/main/App.js'), 'utf8');
+  const appDts = fs.readFileSync(path.join(root, 'src/gui/renderer/wailsjs/go/main/App.d.ts'), 'utf8');
+  const modelsTs = fs.readFileSync(path.join(root, 'src/gui/renderer/wailsjs/go/models.ts'), 'utf8');
+  const bridgeJs = fs.readFileSync(path.join(root, 'src/gui/renderer/bridge.js'), 'utf8');
+  const appGo = fs.readdirSync(root)
+    .filter((name) => /^app.*\.go$/.test(name) && !name.endsWith('_test.go'))
+    .map((name) => fs.readFileSync(path.join(root, name), 'utf8'))
+    .join('\n');
+
+  const rpcNames = Array.from(appGo.matchAll(/func \(a \*App\) (Pkgman[A-Za-z0-9_]+)\(/g))
+    .map((match) => match[1])
+    .sort();
+  assert.equal(rpcNames.length, 15, `expected 15 App Pkgman RPCs, found ${rpcNames.length}`);
+  const expectedBridgeMethods = rpcNames.map((name) => `${name.charAt(0).toLowerCase()}${name.slice(1)}`).sort();
+  const bridgeMethods = Array.from(bridgeJs.matchAll(/^\s*(pkgman[A-Za-z0-9]+):/gm))
+    .map((match) => match[1])
+    .sort();
+  assert.deepEqual(bridgeMethods, expectedBridgeMethods, 'bridge pkgman methods must match App RPCs exactly');
+
+  const exportedNames = (source) => Array.from(source.matchAll(/export function ([A-Za-z0-9_]+)\(/g)).map((match) => match[1]).sort();
+  const dtsPkgman = exportedNames(appDts).filter((name) => name.startsWith('Pkgman'));
+  const jsPkgman = exportedNames(appJs).filter((name) => name.startsWith('Pkgman'));
+  assert.deepEqual(dtsPkgman, rpcNames, 'App.d.ts Pkgman methods must match App RPCs exactly');
+  assert.deepEqual(jsPkgman, rpcNames, 'App.js Pkgman methods must match App RPCs exactly');
+  assert.deepEqual(exportedNames(appDts), exportedNames(appJs), 'App.d.ts and App.js exported functions must match');
+  assert.equal(/\bNpm[A-Z][A-Za-z]*/.test(appDts + appJs + modelsTs), false, 'no npm-only generated declarations expected');
+
+  assert.match(modelsTs, /export class ReleaseInfo\s*\{[^}]*meta\?: Record<string, string>;/, 'runtime.ReleaseInfo.meta should be generated');
+  assert.match(modelsTs, /export class VersionInfo\s*\{[^}]*meta\?: Record<string, string>;/, 'runtime.VersionInfo.meta should be generated');
+  assert.match(modelsTs, /globalBinPathState: string;/, 'globalBinPathState should be generated');
+  assert.match(modelsTs, /warnings: string\[\];/, 'CleanupResult warnings should be generated');
+  assert.match(modelsTs, /provisioned: boolean;/, 'CorepackManagedManager.provisioned should be generated');
+  assert.match(modelsTs, /drift\?: PackageManagerDriftInfo;/, 'nullable manager drift should be generated');
+  assert.match(modelsTs, /snapshot\?: PackageManagerStatus;/, 'nullable operation snapshot should be generated');
+  assert.match(modelsTs, /export class PackageManagerSkip/, 'PackageManagerSkip should be generated');
+
+  const packageJSON = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const allDeps = Object.assign(
+    {},
+    packageJSON.dependencies,
+    packageJSON.devDependencies,
+    packageJSON.peerDependencies,
+    packageJSON.optionalDependencies
+  );
+  assert.equal(Object.prototype.hasOwnProperty.call(allDeps, 'typescript'), false, 'no TypeScript dependency should be added');
+});
 
 

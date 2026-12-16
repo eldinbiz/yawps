@@ -18,15 +18,16 @@ type PathStatus struct {
 }
 
 type VersionInfo struct {
-	ID             string `json:"id"`
-	EngineID       string `json:"engineId"`
-	Path           string `json:"path"`
-	Version        string `json:"version"`
-	Type           string `json:"type"`
-	Arch           string `json:"arch"`
-	IsActive       bool   `json:"isActive"`
-	ExecutablePath string `json:"executablePath"`
-	ConfigPath     string `json:"configPath"`
+	ID             string            `json:"id"`
+	EngineID       string            `json:"engineId"`
+	Path           string            `json:"path"`
+	Version        string            `json:"version"`
+	Type           string            `json:"type"`
+	Arch           string            `json:"arch"`
+	IsActive       bool              `json:"isActive"`
+	ExecutablePath string            `json:"executablePath"`
+	ConfigPath     string            `json:"configPath"`
+	Meta           map[string]string `json:"meta,omitempty"`
 }
 
 type EngineSummary struct {
@@ -77,17 +78,18 @@ type WorkspaceState struct {
 }
 
 type ReleaseInfo struct {
-	ID         string `json:"id"`
-	Branch     string `json:"branch"`
-	Version    string `json:"version"`
-	Type       string `json:"type"`
-	Compiler   string `json:"compiler"`
-	Arch       string `json:"arch"`
-	ZipName    string `json:"zipName"`
-	URL        string `json:"url"`
-	ArchiveURL string `json:"archiveUrl"`
-	SHA256     string `json:"sha256"`
-	Size       string `json:"size"`
+	ID         string            `json:"id"`
+	Branch     string            `json:"branch"`
+	Version    string            `json:"version"`
+	Type       string            `json:"type"`
+	Compiler   string            `json:"compiler"`
+	Arch       string            `json:"arch"`
+	ZipName    string            `json:"zipName"`
+	URL        string            `json:"url"`
+	ArchiveURL string            `json:"archiveUrl"`
+	SHA256     string            `json:"sha256"`
+	Size       string            `json:"size"`
+	Meta       map[string]string `json:"meta,omitempty"`
 }
 
 type InstallOptions struct {
@@ -148,10 +150,17 @@ type UninstallResult struct {
 }
 
 type CleanupResult struct {
-	BaseDirDeleted  bool `json:"baseDirDeleted"`
-	PathRemoved     bool `json:"pathRemoved"`
-	JunctionRemoved bool `json:"junctionRemoved"`
-	EnvVarsRemoved  bool `json:"envVarsRemoved"`
+	BaseDirDeleted  bool     `json:"baseDirDeleted"`
+	PathRemoved     bool     `json:"pathRemoved"`
+	JunctionRemoved bool     `json:"junctionRemoved"`
+	EnvVarsRemoved  bool     `json:"envVarsRemoved"`
+	Warnings        []string `json:"warnings"`
+}
+
+// CleanupWarner is optionally implemented by engines/tools that can report
+// non-fatal cleanup warnings (for example preserved pre-existing PATH entries).
+type CleanupWarner interface {
+	CleanupWarnings() []string
 }
 
 func NormalizePathStatus(ps PathStatus) PathStatus {

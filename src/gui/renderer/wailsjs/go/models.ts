@@ -30,7 +30,6 @@ export namespace composer {
 	        this.latest = source["latest"];
 	    }
 	}
-
 	export class ComposerOperationResult {
 	    success: boolean;
 	    output: string;
@@ -47,7 +46,6 @@ export namespace composer {
 	        this.error = source["error"];
 	    }
 	}
-
 	export class ComposerStatus {
 	    installed: boolean;
 	    version: string;
@@ -92,7 +90,6 @@ export namespace composer {
 	        this.packagesCount = source["packagesCount"];
 	    }
 	}
-
 	export class ComposerUninstallResult {
 	    success: boolean;
 	    executablesDeleted: boolean;
@@ -119,6 +116,7 @@ export namespace composer {
 	        this.message = source["message"];
 	    }
 	}
+
 }
 
 export namespace golang {
@@ -155,7 +153,6 @@ export namespace golang {
 	        this.presets = source["presets"];
 	    }
 	}
-
 	export class GoSettingsSnapshot {
 	    dependencySatisfied: boolean;
 	    dependencyMessage?: string;
@@ -198,7 +195,6 @@ export namespace golang {
 		    return a;
 		}
 	}
-
 	export class GoToolInfo {
 	    name: string;
 	    binaryName: string;
@@ -243,7 +239,20 @@ export namespace golang {
 	        this.modTime = source["modTime"];
 	    }
 	}
+	export class GoToolOpFailure {
+	    name: string;
+	    error: string;
 
+	    static createFrom(source: any = {}) {
+	        return new GoToolOpFailure(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.error = source["error"];
+	    }
+	}
 	export class GoToolsSnapshot {
 	    dependencySatisfied: boolean;
 	    dependencyMessage?: string;
@@ -294,22 +303,6 @@ export namespace golang {
 		    return a;
 		}
 	}
-
-	export class GoToolOpFailure {
-	    name: string;
-	    error: string;
-
-	    static createFrom(source: any = {}) {
-	        return new GoToolOpFailure(source);
-	    }
-
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.name = source["name"];
-	        this.error = source["error"];
-	    }
-	}
-
 	export class GoToolsOperationResult {
 	    success: boolean;
 	    action: string;
@@ -354,6 +347,7 @@ export namespace golang {
 		    return a;
 		}
 	}
+
 }
 
 export namespace php {
@@ -382,6 +376,538 @@ export namespace php {
 	        this.enabled = source["enabled"];
 	    }
 	}
+
+}
+
+export namespace pkgman {
+
+	export class CorepackManagedManager {
+	    id: string;
+	    version: string;
+	    provisioned: boolean;
+	    available: boolean;
+	    source: string;
+	    reason?: string;
+
+	    static createFrom(source: any = {}) {
+	        return new CorepackManagedManager(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.version = source["version"];
+	        this.provisioned = source["provisioned"];
+	        this.available = source["available"];
+	        this.source = source["source"];
+	        this.reason = source["reason"];
+	    }
+	}
+	export class CorepackStatus {
+	    available: boolean;
+	    version: string;
+	    source: string;
+	    corepackHome: string;
+	    shimsDir: string;
+	    isShimsInPath: boolean;
+	    enabled: boolean;
+	    managedManagers: CorepackManagedManager[];
+	    lastAction?: string;
+	    conflictMessage?: string;
+	    notes: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new CorepackStatus(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.available = source["available"];
+	        this.version = source["version"];
+	        this.source = source["source"];
+	        this.corepackHome = source["corepackHome"];
+	        this.shimsDir = source["shimsDir"];
+	        this.isShimsInPath = source["isShimsInPath"];
+	        this.enabled = source["enabled"];
+	        this.managedManagers = this.convertValues(source["managedManagers"], CorepackManagedManager);
+	        this.lastAction = source["lastAction"];
+	        this.conflictMessage = source["conflictMessage"];
+	        this.notes = source["notes"];
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class GlobalPackage {
+	    name: string;
+	    version: string;
+	    latest?: string;
+	    description?: string;
+	    homepage?: string;
+	    license?: string;
+	    binaries: string[];
+	    enginesNode?: string;
+	    engineCompatible: boolean;
+	    isOutdated: boolean;
+	    isPreset: boolean;
+	    reserved: boolean;
+	    removable: boolean;
+	    path?: string;
+
+	    static createFrom(source: any = {}) {
+	        return new GlobalPackage(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.version = source["version"];
+	        this.latest = source["latest"];
+	        this.description = source["description"];
+	        this.homepage = source["homepage"];
+	        this.license = source["license"];
+	        this.binaries = source["binaries"];
+	        this.enginesNode = source["enginesNode"];
+	        this.engineCompatible = source["engineCompatible"];
+	        this.isOutdated = source["isOutdated"];
+	        this.isPreset = source["isPreset"];
+	        this.reserved = source["reserved"];
+	        this.removable = source["removable"];
+	        this.path = source["path"];
+	    }
+	}
+	export class PackageManagerCapabilities {
+	    bundledWithNode: boolean;
+	    globalPackages: boolean;
+	    projectLocalOnly: boolean;
+	    settingsMode: string;
+	    cacheKind: string;
+	    versionProvisioning: string;
+	    managesNode: boolean;
+	    outdatedCheck: boolean;
+	    cacheClean: boolean;
+	    cacheVerify: boolean;
+	    cachePrune: boolean;
+	    cacheStatus: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new PackageManagerCapabilities(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.bundledWithNode = source["bundledWithNode"];
+	        this.globalPackages = source["globalPackages"];
+	        this.projectLocalOnly = source["projectLocalOnly"];
+	        this.settingsMode = source["settingsMode"];
+	        this.cacheKind = source["cacheKind"];
+	        this.versionProvisioning = source["versionProvisioning"];
+	        this.managesNode = source["managesNode"];
+	        this.outdatedCheck = source["outdatedCheck"];
+	        this.cacheClean = source["cacheClean"];
+	        this.cacheVerify = source["cacheVerify"];
+	        this.cachePrune = source["cachePrune"];
+	        this.cacheStatus = source["cacheStatus"];
+	    }
+	}
+	export class PackageManagerCleanupOptions {
+	    managerId: string;
+	    keepPath: boolean;
+	    cleanCache: boolean;
+	    purgePackages: boolean;
+	    keepCorepackShims: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new PackageManagerCleanupOptions(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.managerId = source["managerId"];
+	        this.keepPath = source["keepPath"];
+	        this.cleanCache = source["cleanCache"];
+	        this.purgePackages = source["purgePackages"];
+	        this.keepCorepackShims = source["keepCorepackShims"];
+	    }
+	}
+	export class PackageManagerSkip {
+	    name: string;
+	    code: string;
+	    detail?: string;
+
+	    static createFrom(source: any = {}) {
+	        return new PackageManagerSkip(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.code = source["code"];
+	        this.detail = source["detail"];
+	    }
+	}
+	export class PackageManagerCleanupResult {
+	    managerId: string;
+	    success: boolean;
+	    pathRemoved: boolean;
+	    stalePathRemoved: boolean;
+	    preservedPathEntries: string[];
+	    cacheCleaned: boolean;
+	    packagesPurged: boolean;
+	    corepackShimsRemoved: boolean;
+	    skipped: PackageManagerSkip[];
+	    deletedPaths: string[];
+	    message: string;
+
+	    static createFrom(source: any = {}) {
+	        return new PackageManagerCleanupResult(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.managerId = source["managerId"];
+	        this.success = source["success"];
+	        this.pathRemoved = source["pathRemoved"];
+	        this.stalePathRemoved = source["stalePathRemoved"];
+	        this.preservedPathEntries = source["preservedPathEntries"];
+	        this.cacheCleaned = source["cacheCleaned"];
+	        this.packagesPurged = source["packagesPurged"];
+	        this.corepackShimsRemoved = source["corepackShimsRemoved"];
+	        this.skipped = this.convertValues(source["skipped"], PackageManagerSkip);
+	        this.deletedPaths = source["deletedPaths"];
+	        this.message = source["message"];
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class PackageManagerDriftInfo {
+	    managerId: string;
+	    hasDrift: boolean;
+	    dismissed: boolean;
+	    lastNodeAbi: string;
+	    currentNodeAbi: string;
+	    lastNodeVersion: string;
+	    currentNodeVersion: string;
+	    affectedPackages: number;
+	    message: string;
+
+	    static createFrom(source: any = {}) {
+	        return new PackageManagerDriftInfo(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.managerId = source["managerId"];
+	        this.hasDrift = source["hasDrift"];
+	        this.dismissed = source["dismissed"];
+	        this.lastNodeAbi = source["lastNodeAbi"];
+	        this.currentNodeAbi = source["currentNodeAbi"];
+	        this.lastNodeVersion = source["lastNodeVersion"];
+	        this.currentNodeVersion = source["currentNodeVersion"];
+	        this.affectedPackages = source["affectedPackages"];
+	        this.message = source["message"];
+	    }
+	}
+	export class PackageManagerOpFailure {
+	    name: string;
+	    error: string;
+
+	    static createFrom(source: any = {}) {
+	        return new PackageManagerOpFailure(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.error = source["error"];
+	    }
+	}
+	export class PackageManagerStatus {
+	    id: string;
+	    displayName: string;
+	    variant: string;
+	    available: boolean;
+	    version: string;
+	    source: string;
+	    executablePath: string;
+	    shadowedPaths: string[];
+	    conflictMessage?: string;
+	    capabilities: PackageManagerCapabilities;
+	    prefix?: string;
+	    prefixSource?: string;
+	    home?: string;
+	    configPaths: string[];
+	    globalBinDir: string;
+	    isGlobalBinInPath: boolean;
+	    globalBinPathState: string;
+	    cacheDir: string;
+	    packagesCount: number;
+	    outdatedCount: number;
+	    outdatedError?: string;
+	    drift?: PackageManagerDriftInfo;
+	    notes: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new PackageManagerStatus(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.displayName = source["displayName"];
+	        this.variant = source["variant"];
+	        this.available = source["available"];
+	        this.version = source["version"];
+	        this.source = source["source"];
+	        this.executablePath = source["executablePath"];
+	        this.shadowedPaths = source["shadowedPaths"];
+	        this.conflictMessage = source["conflictMessage"];
+	        this.capabilities = this.convertValues(source["capabilities"], PackageManagerCapabilities);
+	        this.prefix = source["prefix"];
+	        this.prefixSource = source["prefixSource"];
+	        this.home = source["home"];
+	        this.configPaths = source["configPaths"];
+	        this.globalBinDir = source["globalBinDir"];
+	        this.isGlobalBinInPath = source["isGlobalBinInPath"];
+	        this.globalBinPathState = source["globalBinPathState"];
+	        this.cacheDir = source["cacheDir"];
+	        this.packagesCount = source["packagesCount"];
+	        this.outdatedCount = source["outdatedCount"];
+	        this.outdatedError = source["outdatedError"];
+	        this.drift = this.convertValues(source["drift"], PackageManagerDriftInfo);
+	        this.notes = source["notes"];
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class PackageManagerOperationResult {
+	    managerId: string;
+	    action: string;
+	    success: boolean;
+	    output: string;
+	    error?: string;
+	    succeeded: string[];
+	    failed: PackageManagerOpFailure[];
+	    skipped: PackageManagerSkip[];
+	    snapshot?: PackageManagerStatus;
+	    notes: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new PackageManagerOperationResult(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.managerId = source["managerId"];
+	        this.action = source["action"];
+	        this.success = source["success"];
+	        this.output = source["output"];
+	        this.error = source["error"];
+	        this.succeeded = source["succeeded"];
+	        this.failed = this.convertValues(source["failed"], PackageManagerOpFailure);
+	        this.skipped = this.convertValues(source["skipped"], PackageManagerSkip);
+	        this.snapshot = this.convertValues(source["snapshot"], PackageManagerStatus);
+	        this.notes = source["notes"];
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class PackageManagerSettingEntry {
+	    key: string;
+	    value: string;
+	    maskedValue?: string;
+	    scope: string;
+	    isCurated: boolean;
+	    readOnly: boolean;
+	    isSecret: boolean;
+	    hasOverride: boolean;
+	    overrideScope?: string;
+	    overrideValue?: string;
+	    description?: string;
+	    presets: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new PackageManagerSettingEntry(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.value = source["value"];
+	        this.maskedValue = source["maskedValue"];
+	        this.scope = source["scope"];
+	        this.isCurated = source["isCurated"];
+	        this.readOnly = source["readOnly"];
+	        this.isSecret = source["isSecret"];
+	        this.hasOverride = source["hasOverride"];
+	        this.overrideScope = source["overrideScope"];
+	        this.overrideValue = source["overrideValue"];
+	        this.description = source["description"];
+	        this.presets = source["presets"];
+	    }
+	}
+	export class PackageManagerSettingsSnapshot {
+	    dependencySatisfied: boolean;
+	    dependencyMessage: string;
+	    managerId: string;
+	    variant: string;
+	    settingsMode: string;
+	    configPaths: string[];
+	    curated: PackageManagerSettingEntry[];
+	    entries: PackageManagerSettingEntry[];
+	    hasSecrets: boolean;
+	    notes: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new PackageManagerSettingsSnapshot(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.dependencySatisfied = source["dependencySatisfied"];
+	        this.dependencyMessage = source["dependencyMessage"];
+	        this.managerId = source["managerId"];
+	        this.variant = source["variant"];
+	        this.settingsMode = source["settingsMode"];
+	        this.configPaths = source["configPaths"];
+	        this.curated = this.convertValues(source["curated"], PackageManagerSettingEntry);
+	        this.entries = this.convertValues(source["entries"], PackageManagerSettingEntry);
+	        this.hasSecrets = source["hasSecrets"];
+	        this.notes = source["notes"];
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+
+	export class PackageManagerToolStatus {
+	    dependencySatisfied: boolean;
+	    dependencyMessage: string;
+	    nodeVersion: string;
+	    nodeAbi: string;
+	    nodeEnabled: boolean;
+	    nodeCurrentLink: string;
+	    managers: PackageManagerStatus[];
+	    corepack: CorepackStatus;
+	    conflicts: string[];
+	    stalePathEntries: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new PackageManagerToolStatus(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.dependencySatisfied = source["dependencySatisfied"];
+	        this.dependencyMessage = source["dependencyMessage"];
+	        this.nodeVersion = source["nodeVersion"];
+	        this.nodeAbi = source["nodeAbi"];
+	        this.nodeEnabled = source["nodeEnabled"];
+	        this.nodeCurrentLink = source["nodeCurrentLink"];
+	        this.managers = this.convertValues(source["managers"], PackageManagerStatus);
+	        this.corepack = this.convertValues(source["corepack"], CorepackStatus);
+	        this.conflicts = source["conflicts"];
+	        this.stalePathEntries = source["stalePathEntries"];
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
 }
 
 export namespace platform {
@@ -404,7 +930,6 @@ export namespace platform {
 	        this.message = source["message"];
 	    }
 	}
-
 	export class WindowsVersionInfo {
 	    isWindows: boolean;
 	    isSupported: boolean;
@@ -431,6 +956,7 @@ export namespace platform {
 	        this.errorMessage = source["errorMessage"];
 	    }
 	}
+
 }
 
 export namespace runtime {
@@ -440,6 +966,7 @@ export namespace runtime {
 	    pathRemoved: boolean;
 	    junctionRemoved: boolean;
 	    envVarsRemoved: boolean;
+	    warnings: string[];
 
 	    static createFrom(source: any = {}) {
 	        return new CleanupResult(source);
@@ -451,9 +978,9 @@ export namespace runtime {
 	        this.pathRemoved = source["pathRemoved"];
 	        this.junctionRemoved = source["junctionRemoved"];
 	        this.envVarsRemoved = source["envVarsRemoved"];
+	        this.warnings = source["warnings"];
 	    }
 	}
-
 	export class EnvVarEntry {
 	    name: string;
 	    value: string;
@@ -470,7 +997,6 @@ export namespace runtime {
 	        this.isConfigured = source["isConfigured"];
 	    }
 	}
-
 	export class PathStatus {
 	    currentLink: string;
 	    pathEntry: string;
@@ -511,7 +1037,6 @@ export namespace runtime {
 		    return a;
 		}
 	}
-
 	export class VersionInfo {
 	    id: string;
 	    engineId: string;
@@ -522,6 +1047,7 @@ export namespace runtime {
 	    isActive: boolean;
 	    executablePath: string;
 	    configPath: string;
+	    meta?: Record<string, string>;
 
 	    static createFrom(source: any = {}) {
 	        return new VersionInfo(source);
@@ -538,9 +1064,9 @@ export namespace runtime {
 	        this.isActive = source["isActive"];
 	        this.executablePath = source["executablePath"];
 	        this.configPath = source["configPath"];
+	        this.meta = source["meta"];
 	    }
 	}
-
 	export class EngineSummary {
 	    id: string;
 	    displayName: string;
@@ -585,7 +1111,6 @@ export namespace runtime {
 		    return a;
 		}
 	}
-
 	export class EngineState {
 	    summary: EngineSummary;
 	    installed: VersionInfo[];
@@ -621,6 +1146,7 @@ export namespace runtime {
 		}
 	}
 
+
 	export class ReleaseInfo {
 	    id: string;
 	    branch: string;
@@ -633,6 +1159,7 @@ export namespace runtime {
 	    archiveUrl: string;
 	    sha256: string;
 	    size: string;
+	    meta?: Record<string, string>;
 
 	    static createFrom(source: any = {}) {
 	        return new ReleaseInfo(source);
@@ -651,9 +1178,9 @@ export namespace runtime {
 	        this.archiveUrl = source["archiveUrl"];
 	        this.sha256 = source["sha256"];
 	        this.size = source["size"];
+	        this.meta = source["meta"];
 	    }
 	}
-
 	export class InstallResult {
 	    targetDir: string;
 	    alreadyInstalled: boolean;
@@ -688,6 +1215,7 @@ export namespace runtime {
 		    return a;
 		}
 	}
+
 
 	export class SwitchResult {
 	    success: boolean;
@@ -725,7 +1253,6 @@ export namespace runtime {
 		    return a;
 		}
 	}
-
 	export class ToolSummary {
 	    id: string;
 	    displayName: string;
@@ -752,7 +1279,6 @@ export namespace runtime {
 	        this.dependencyMessage = source["dependencyMessage"];
 	    }
 	}
-
 	export class UninstallResult {
 	    success: boolean;
 	    target?: VersionInfo;
@@ -791,7 +1317,6 @@ export namespace runtime {
 		    return a;
 		}
 	}
-
 	export class UpdateItem {
 	    installedId: string;
 	    currentVersion: string;
@@ -836,7 +1361,6 @@ export namespace runtime {
 		    return a;
 		}
 	}
-
 	export class UpdateResult {
 	    updated: boolean;
 	    oldVersion: string;
@@ -906,7 +1430,6 @@ export namespace runtime {
 	        this.migrationBlocked = source["migrationBlocked"];
 	    }
 	}
-
 	export class WorkspaceState {
 	    osInfo: platform.WindowsVersionInfo;
 	    migrationStatus: platform.MigrationStatus;
@@ -947,4 +1470,5 @@ export namespace runtime {
 		    return a;
 		}
 	}
+
 }
