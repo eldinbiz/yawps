@@ -24,6 +24,22 @@ const ENGINE_METADATA = {
     exeCmd: 'node',
     source: 'nodejs.org/dist/',
     defaultCapabilities: ['installed', 'download', 'env']
+  },
+  dart: {
+    id: 'dart',
+    displayName: 'Dart',
+    exeName: 'dart.exe',
+    exeCmd: 'dart',
+    source: 'storage.googleapis.com/dart-archive',
+    defaultCapabilities: ['installed', 'download', 'env']
+  },
+  flutter: {
+    id: 'flutter',
+    displayName: 'Flutter',
+    exeName: 'flutter.bat',
+    exeCmd: 'flutter',
+    source: 'storage.googleapis.com/flutter_infra_release',
+    defaultCapabilities: ['installed', 'download', 'env']
   }
 };
 
@@ -45,11 +61,19 @@ let appState = {
   engineStates: {},
   remoteReleasesByEngine: {},
   updatesByEngine: {},
-  activeSubTabByEngine: { php: 'tab-installed', go: 'tab-installed', node: 'tab-installed' },
+  activeSubTabByEngine: {
+    php: 'tab-installed',
+    go: 'tab-installed',
+    node: 'tab-installed',
+    dart: 'tab-installed',
+    flutter: 'tab-installed'
+  },
   engineFilters: {
     php: { type: 'nts', arch: 'x64', branch: 'all' },
     go: { channel: 'stable', arch: 'amd64', branch: 'all', search: '' },
-    node: { channel: 'lts', arch: 'x64', search: '', prerelease: false, limit: 30 }
+    node: { channel: 'lts', arch: 'x64', search: '', prerelease: false, limit: 30 },
+    dart: { channel: 'stable', arch: 'x64', search: '', limit: 30 },
+    flutter: { channel: 'stable', arch: 'x64', search: '', limit: 30 }
   },
   phpEngineState: null,
   phpEnabled: true,
@@ -855,6 +879,87 @@ function setupEventListeners() {
     nodeLimitSelect.addEventListener('change', (e) => {
       const value = Number(e.target.value);
       appState.engineFilters.node.limit = Number.isFinite(value) ? value : 30;
+      renderRemoteList();
+    });
+  }
+
+  // Dart channel, architecture, search, and limit filters
+  [
+    { channel: 'stable', id: 'btn-dart-channel-stable' },
+    { channel: 'beta', id: 'btn-dart-channel-beta' },
+    { channel: 'all', id: 'btn-dart-channel-all' }
+  ].forEach(({ channel, id }) => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      if (!appState.engineFilters.dart) appState.engineFilters.dart = { channel: 'stable', arch: 'x64', search: '', limit: 30 };
+      appState.engineFilters.dart.channel = channel;
+      syncDartFilterControls();
+      renderRemoteList();
+    });
+  });
+
+  ['x64', 'arm64', 'ia32'].forEach((arch) => {
+    const btn = document.getElementById(`btn-dart-arch-${arch}`);
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      if (!appState.engineFilters.dart) appState.engineFilters.dart = { channel: 'stable', arch: 'x64', search: '', limit: 30 };
+      appState.engineFilters.dart.arch = arch;
+      syncDartFilterControls();
+      renderRemoteList();
+    });
+  });
+
+  const dartSearchInput = document.getElementById('dart-release-search');
+  if (dartSearchInput) {
+    dartSearchInput.addEventListener('input', (e) => {
+      if (!appState.engineFilters.dart) appState.engineFilters.dart = { channel: 'stable', arch: 'x64', search: '', limit: 30 };
+      appState.engineFilters.dart.search = e.target.value || '';
+      renderRemoteList();
+    });
+  }
+
+  const dartLimitSelect = document.getElementById('dart-release-limit');
+  if (dartLimitSelect) {
+    dartLimitSelect.addEventListener('change', (e) => {
+      if (!appState.engineFilters.dart) appState.engineFilters.dart = { channel: 'stable', arch: 'x64', search: '', limit: 30 };
+      const value = Number(e.target.value);
+      appState.engineFilters.dart.limit = Number.isFinite(value) ? value : 30;
+      renderRemoteList();
+    });
+  }
+
+  // Flutter channel, search, and limit filters
+  [
+    { channel: 'stable', id: 'btn-flutter-channel-stable' },
+    { channel: 'beta', id: 'btn-flutter-channel-beta' },
+    { channel: 'all', id: 'btn-flutter-channel-all' }
+  ].forEach(({ channel, id }) => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      if (!appState.engineFilters.flutter) appState.engineFilters.flutter = { channel: 'stable', arch: 'x64', search: '', limit: 30 };
+      appState.engineFilters.flutter.channel = channel;
+      syncFlutterFilterControls();
+      renderRemoteList();
+    });
+  });
+
+  const flutterSearchInput = document.getElementById('flutter-release-search');
+  if (flutterSearchInput) {
+    flutterSearchInput.addEventListener('input', (e) => {
+      if (!appState.engineFilters.flutter) appState.engineFilters.flutter = { channel: 'stable', arch: 'x64', search: '', limit: 30 };
+      appState.engineFilters.flutter.search = e.target.value || '';
+      renderRemoteList();
+    });
+  }
+
+  const flutterLimitSelect = document.getElementById('flutter-release-limit');
+  if (flutterLimitSelect) {
+    flutterLimitSelect.addEventListener('change', (e) => {
+      if (!appState.engineFilters.flutter) appState.engineFilters.flutter = { channel: 'stable', arch: 'x64', search: '', limit: 30 };
+      const value = Number(e.target.value);
+      appState.engineFilters.flutter.limit = Number.isFinite(value) ? value : 30;
       renderRemoteList();
     });
   }
@@ -2043,6 +2148,8 @@ function syncEngineChrome(engineId = getActiveEngineId()) {
   const goFilters = document.getElementById('go-download-filters');
   const goCompactBar = document.getElementById('go-compact-filter-bar');
   const nodeFilters = document.getElementById('node-download-filters');
+  const dartFilters = document.getElementById('dart-download-filters');
+  const flutterFilters = document.getElementById('flutter-download-filters');
 
   if (dlTitle) dlTitle.textContent = `Download Official ${meta.displayName} Releases`;
   if (dlSub) {
@@ -2050,6 +2157,10 @@ function syncEngineChrome(engineId = getActiveEngineId()) {
       dlSub.textContent = 'Official Windows toolchain archives directly from go.dev/dl/.';
     } else if (id === 'node') {
       dlSub.textContent = 'Official Node.js Windows binaries directly from nodejs.org/dist/.';
+    } else if (id === 'dart') {
+      dlSub.textContent = 'Official standalone Dart SDK archives directly from dart-archive.';
+    } else if (id === 'flutter') {
+      dlSub.textContent = 'Official Windows x64 Flutter SDK bundles from flutter_infra_release.';
     } else {
       dlSub.textContent = 'Official Windows precompiled builds directly from windows.php.net.';
     }
@@ -2058,12 +2169,18 @@ function syncEngineChrome(engineId = getActiveEngineId()) {
   const isPhp = id === 'php';
   const isGo = id === 'go';
   const isNode = id === 'node';
+  const isDart = id === 'dart';
+  const isFlutter = id === 'flutter';
   if (phpFilters) phpFilters.classList.toggle('hidden', !isPhp);
   if (phpBranchChips) phpBranchChips.classList.toggle('hidden', !isPhp);
   if (goFilters) goFilters.classList.toggle('hidden', !isGo);
   if (goCompactBar) goCompactBar.classList.toggle('hidden', !isGo);
   if (nodeFilters) nodeFilters.classList.toggle('hidden', !isNode);
+  if (dartFilters) dartFilters.classList.toggle('hidden', !isDart);
+  if (flutterFilters) flutterFilters.classList.toggle('hidden', !isFlutter);
   if (isNode) syncNodeFilterControls();
+  if (isDart) syncDartFilterControls();
+  if (isFlutter) syncFlutterFilterControls();
 
   // Updates alert banner for active engine
   const updates = Array.isArray(appState.updates) ? appState.updates : [];
@@ -2087,6 +2204,10 @@ function syncEngineChrome(engineId = getActiveEngineId()) {
       envHowDesc.innerHTML = `YAWPS uses an NTFS Directory Junction at <code>%USERPROFILE%\\.yawps\\engines\\go\\current</code>, configures User <code>GOROOT</code>, and adds <code>current\\bin</code> to your User PATH so switching Go versions works instantaneously across terminals.`;
     } else if (isNode) {
       envHowDesc.innerHTML = `YAWPS uses an NTFS Directory Junction at <code>%USERPROFILE%\\.yawps\\engines\\node\\current</code>. Adding this root directory to your User PATH exposes <code>node.exe</code> (and the bundled npm) so switching Node.js versions works instantaneously across terminals.`;
+    } else if (isDart) {
+      envHowDesc.innerHTML = `YAWPS uses an NTFS Directory Junction at <code>%USERPROFILE%\\.yawps\\engines\\dart\\current</code> and adds <code>current\\bin</code> to your User PATH without writing Dart registry variables. <code>PUB_CACHE</code> is shown read-only below.`;
+    } else if (isFlutter) {
+      envHowDesc.innerHTML = `YAWPS uses an NTFS Directory Junction at <code>%USERPROFILE%\\.yawps\\engines\\flutter\\current</code> and adds <code>current\\bin</code> to your User PATH without writing <code>FLUTTER_ROOT</code>. Prefer <code>yawps flutter update</code> or the UI over running in-place <code>flutter upgrade</code>.`;
     } else {
       envHowDesc.innerHTML = `YAWPS uses an NTFS Directory Junction at <code>%USERPROFILE%\\.yawps\\engines\\php\\current</code>. When this directory is added to your User PATH, you can switch PHP versions instantaneously without restarting your IDEs or terminals!`;
     }
@@ -2141,7 +2262,7 @@ function updateEngineHeaderUI() {
       opt.value = item.id;
       const qualifier = item.engineId === 'go'
         ? `${item.arch || 'amd64'}`
-        : (item.engineId === 'node'
+        : (item.engineId === 'node' || item.engineId === 'dart'
             ? `${item.arch || 'x64'}`
             : `${(item.type || '').toUpperCase()}`);
       opt.textContent = `${item.version} (${qualifier})${item.isActive && enabled ? ' [Active]' : ''}`;
@@ -2223,7 +2344,7 @@ function typeBadgeClass(type) {
   const value = String(type || '').toLowerCase();
   if (value === 'lts') return 'badge-lts';
   if (value === 'current' || value === 'stable' || value === 'nts' || value === '') return 'badge-nts';
-  if (value === 'prerelease') return 'badge-prerelease';
+  if (value === 'prerelease' || value === 'beta' || value === 'dev') return 'badge-prerelease';
   return 'badge-ts';
 }
 
@@ -2261,6 +2382,24 @@ function renderNodeMetaBadges(meta, type) {
   if (modules) badges.push(`<span class="badge-tag badge-meta">Node ABI ${escapeHtml(modules)}</span>`);
   if (date) badges.push(`<span class="badge-tag badge-meta">${escapeHtml(date)}</span>`);
   if (security) badges.push('<span class="badge-tag badge-security">Security</span>');
+  return badges.join('');
+}
+
+function renderFlutterMetaBadges(meta, type) {
+  const m = (meta && typeof meta === 'object') ? meta : {};
+  const dartVer = String(m.dart_sdk_version || '').trim();
+  const rawDate = String(m.release_date || '').trim();
+  const dateLabel = rawDate.length >= 10 && rawDate.includes('T') ? rawDate.slice(0, 10) : rawDate;
+  const badges = [];
+  if (dartVer) {
+    badges.push(`<span class="badge-tag badge-meta">Dart ${escapeHtml(dartVer)}</span>`);
+  }
+  if (dateLabel) {
+    badges.push(`<span class="badge-tag badge-meta">${escapeHtml(dateLabel)}</span>`);
+  }
+  if (String(type || '').toLowerCase() === 'beta' && !badges.length) {
+    badges.push('<span class="badge-tag badge-prerelease">Beta Channel</span>');
+  }
   return badges.join('');
 }
 
@@ -2305,6 +2444,7 @@ function renderInstalledList() {
           <span class="badge-tag ${badgeClass}">${safeType}</span>
           <span class="badge-tag badge-nts">${safeArch}</span>
           ${engineId === 'node' ? renderNodeMetaBadges(item.meta, item.type) : ''}
+          ${engineId === 'flutter' ? renderFlutterMetaBadges(item.meta, item.type) : ''}
           ${item.isActive && enabled ? '<span class="badge-tag badge-active">Active</span>' : ''}
         </div>
       </div>
@@ -2561,6 +2701,62 @@ function syncNodeFilterControls() {
   });
 }
 
+function syncDartFilterControls() {
+  if (typeof document === 'undefined') return;
+  const filter = (appState.engineFilters && appState.engineFilters.dart) || {
+    channel: 'stable', arch: 'x64', search: '', limit: 30
+  };
+
+  [
+    { channel: 'stable', id: 'btn-dart-channel-stable' },
+    { channel: 'beta', id: 'btn-dart-channel-beta' },
+    { channel: 'all', id: 'btn-dart-channel-all' }
+  ].forEach(({ channel, id }) => {
+    const btn = document.getElementById(id);
+    if (btn) {
+      btn.classList.toggle('active', filter.channel === channel);
+      btn.setAttribute('aria-pressed', filter.channel === channel ? 'true' : 'false');
+    }
+  });
+
+  ['x64', 'arm64', 'ia32'].forEach((arch) => {
+    const btn = document.getElementById(`btn-dart-arch-${arch}`);
+    if (btn) {
+      btn.classList.toggle('active', filter.arch === arch);
+      btn.setAttribute('aria-pressed', filter.arch === arch ? 'true' : 'false');
+    }
+  });
+
+  const searchEl = document.getElementById('dart-release-search');
+  if (searchEl) searchEl.value = String(filter.search || '');
+  const limitEl = document.getElementById('dart-release-limit');
+  if (limitEl) limitEl.value = String(filter.limit);
+}
+
+function syncFlutterFilterControls() {
+  if (typeof document === 'undefined') return;
+  const filter = (appState.engineFilters && appState.engineFilters.flutter) || {
+    channel: 'stable', arch: 'x64', search: '', limit: 30
+  };
+
+  [
+    { channel: 'stable', id: 'btn-flutter-channel-stable' },
+    { channel: 'beta', id: 'btn-flutter-channel-beta' },
+    { channel: 'all', id: 'btn-flutter-channel-all' }
+  ].forEach(({ channel, id }) => {
+    const btn = document.getElementById(id);
+    if (btn) {
+      btn.classList.toggle('active', filter.channel === channel);
+      btn.setAttribute('aria-pressed', filter.channel === channel ? 'true' : 'false');
+    }
+  });
+
+  const searchEl = document.getElementById('flutter-release-search');
+  if (searchEl) searchEl.value = String(filter.search || '');
+  const limitEl = document.getElementById('flutter-release-limit');
+  if (limitEl) limitEl.value = String(filter.limit);
+}
+
 // LOAD REMOTE RELEASES
 async function loadRemoteReleases(targetEngineId = getActiveEngineId()) {
   const engineId = targetEngineId || getActiveEngineId();
@@ -2576,6 +2772,10 @@ async function loadRemoteReleases(targetEngineId = getActiveEngineId()) {
         syncGoBranchSelect(list);
       } else if (engineId === 'node') {
         syncNodeFilterControls();
+      } else if (engineId === 'dart') {
+        syncDartFilterControls();
+      } else if (engineId === 'flutter') {
+        syncFlutterFilterControls();
       } else {
         syncBranchChips(list);
       }
@@ -2636,6 +2836,41 @@ function renderRemoteList() {
     if (Number.isFinite(limit) && limit > 0) {
       filtered = filtered.slice(0, limit);
     }
+  } else if (engineId === 'dart') {
+    const filter = (appState.engineFilters && appState.engineFilters.dart) || { channel: 'stable', arch: 'x64', search: '', limit: 30 };
+    const q = String(filter.search || '').toLowerCase().trim();
+    filtered = remoteReleases.filter((r) => {
+      const relType = String((r && r.type) || '').toLowerCase();
+      const matchChannel = filter.channel === 'all' || relType === filter.channel;
+      const matchArch = (r.arch || 'x64') === filter.arch;
+      const matchSearch = !q ||
+        (r.version || '').toLowerCase().includes(q) ||
+        (r.id || '').toLowerCase().includes(q) ||
+        relType.includes(q);
+      return matchChannel && matchArch && matchSearch;
+    });
+    const limit = Number(filter.limit);
+    if (Number.isFinite(limit) && limit > 0) {
+      filtered = filtered.slice(0, limit);
+    }
+  } else if (engineId === 'flutter') {
+    const filter = (appState.engineFilters && appState.engineFilters.flutter) || { channel: 'stable', arch: 'x64', search: '', limit: 30 };
+    const q = String(filter.search || '').toLowerCase().trim();
+    filtered = remoteReleases.filter((r) => {
+      const relType = String((r && r.type) || '').toLowerCase();
+      const matchChannel = filter.channel === 'all' || relType === filter.channel;
+      const dartSdkVer = String((r && r.meta && r.meta.dart_sdk_version) || '').toLowerCase();
+      const matchSearch = !q ||
+        (r.version || '').toLowerCase().includes(q) ||
+        (r.id || '').toLowerCase().includes(q) ||
+        dartSdkVer.includes(q) ||
+        relType.includes(q);
+      return matchChannel && matchSearch;
+    });
+    const limit = Number(filter.limit);
+    if (Number.isFinite(limit) && limit > 0) {
+      filtered = filtered.slice(0, limit);
+    }
   } else {
     filtered = remoteReleases.filter((r) => {
       const matchFlavor = r.type === currentFlavor;
@@ -2673,6 +2908,7 @@ function renderRemoteList() {
           <span class="badge-tag ${badgeClass}">${safeType}</span>
           <span class="badge-tag badge-nts">${safeArch}</span>
           ${engineId === 'node' ? renderNodeMetaBadges(rel.meta, rel.type) : ''}
+          ${engineId === 'flutter' ? renderFlutterMetaBadges(rel.meta, rel.type) : ''}
           ${safeCompiler ? `<span class="badge-tag badge-compiler">${safeCompiler}</span>` : ''}
         </div>
       </div>
@@ -3700,6 +3936,34 @@ function renderCliCheatSheet(engineId = getActiveEngineId()) {
       { cmd: 'yawps corepack status', desc: 'Show Corepack source, shims, and managed managers' },
       { cmd: 'yawps pkgman status', desc: 'Unified Node manager, Corepack, and conflict summary' }
     ];
+  } else if (id === 'dart') {
+    rows = [
+      { cmd: 'yawps status', desc: 'Show status across all engines & tools' },
+      { cmd: 'yawps dart list', desc: 'List installed Dart SDK versions and active version' },
+      { cmd: 'yawps dart install 3.11', desc: 'Download and install Dart 3.11 (stable x64)' },
+      { cmd: 'yawps dart install dev', desc: 'Download and install latest Dart dev channel build' },
+      { cmd: 'yawps dart use 3.11', desc: 'Switch active version to Dart 3.11' },
+      { cmd: 'yawps dart update', desc: 'Check or install same-branch Dart patch updates' },
+      { cmd: 'yawps dart enable', desc: 'Restore Dart workstation PATH & junction' },
+      { cmd: 'yawps dart disable', desc: 'Disable Dart on workstation without deleting versions' },
+      { cmd: 'yawps dart env fix', desc: 'Wire Dart bin directory into User PATH' },
+      { cmd: 'yawps cleanup', desc: 'Decouple YAWPS PATH entries and junctions' },
+      { cmd: 'yawps gui', desc: 'Launch the YAWPS Desktop Window GUI' }
+    ];
+  } else if (id === 'flutter') {
+    rows = [
+      { cmd: 'yawps status', desc: 'Show status across all engines & tools' },
+      { cmd: 'yawps flutter list', desc: 'List installed Flutter SDK versions and active version' },
+      { cmd: 'yawps flutter install 3.50', desc: 'Download and install Flutter 3.50 (stable x64)' },
+      { cmd: 'yawps flutter install beta', desc: 'Download and install latest Flutter beta release' },
+      { cmd: 'yawps flutter use 3.50', desc: 'Switch active version to Flutter 3.50' },
+      { cmd: 'yawps flutter update', desc: 'Check or install same-branch Flutter hotfix updates' },
+      { cmd: 'yawps flutter enable', desc: 'Restore Flutter workstation PATH & junction' },
+      { cmd: 'yawps flutter disable', desc: 'Disable Flutter on workstation without deleting versions' },
+      { cmd: 'yawps flutter env fix', desc: 'Wire Flutter bin directory into User PATH (no FLUTTER_ROOT)' },
+      { cmd: 'yawps cleanup', desc: 'Decouple YAWPS PATH entries and junctions' },
+      { cmd: 'yawps gui', desc: 'Launch the YAWPS Desktop Window GUI' }
+    ];
   } else {
     rows = [
       { cmd: 'yawps status', desc: 'Show status across all engines & tools' },
@@ -3802,6 +4066,15 @@ function renderEnvironmentTab() {
         } else if (upperName === 'NODE_OPTIONS' || upperName === 'NPM_CONFIG_PREFIX') {
           statusText = isConfigured ? 'Read-only' : 'Not Set';
           tagClass = 'external';
+        } else if (upperName === 'PUB_CACHE') {
+          statusText = isConfigured ? 'Read-only (Configured)' : 'Read-only (Default)';
+          tagClass = 'external';
+        } else if (upperName === 'FLUTTER_ROOT') {
+          statusText = isConfigured ? 'External Override (Read-only)' : 'Not Set';
+          tagClass = isConfigured ? 'warn' : 'external';
+        } else if (upperName === 'GIT_PATH') {
+          statusText = isConfigured ? 'Detected' : 'Missing (Required by Flutter)';
+          tagClass = isConfigured ? 'ours' : 'warn';
         }
 
         const row = document.createElement('div');
@@ -3835,12 +4108,14 @@ function renderEnvironmentTab() {
 
   const managedDirLower = normEntry || normCurrent;
   locations.forEach((loc, idx) => {
-    const parentDirLower = String(loc || '')
+    const locStr = String(loc || '');
+    const parentDirLower = locStr
       .trim()
       .replace(/[\\/]+[^\\/]+$/, '')
       .replace(/[\\/]+$/, '')
       .toLowerCase();
     const isOurs = Boolean(managedDirLower && parentDirLower === managedDirLower);
+    const isFlutterDartShadow = !isOurs && engineId === 'dart' && locStr.toLowerCase().includes('flutter');
     const row = document.createElement('div');
     row.className = `path-item-row ${isOurs ? 'is-ours' : ''}`;
     row.innerHTML = `
@@ -3849,7 +4124,12 @@ function renderEnvironmentTab() {
         <code>${escapeHtml(loc)}</code>
       </div>
       <div>
-        ${isOurs ? '<span class="path-origin-tag ours">Managed by YAWPS</span>' : `<span class="path-origin-tag external">External ${escapeHtml(meta.displayName)}</span>`}
+        ${isOurs
+          ? '<span class="path-origin-tag ours">Managed by YAWPS</span>'
+          : (isFlutterDartShadow
+              ? '<span class="path-origin-tag warn">External Dart (Flutter dart.bat)</span>'
+              : `<span class="path-origin-tag external">External ${escapeHtml(meta.displayName)}</span>`)
+        }
       </div>
     `;
     detectedListEl.appendChild(row);

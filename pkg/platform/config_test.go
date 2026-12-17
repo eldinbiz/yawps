@@ -9,7 +9,7 @@ import (
 func TestDefaultConfigIncludesNodeAndPkgman(t *testing.T) {
 	cfg := DefaultConfig()
 
-	for _, id := range []string{"php", "node"} {
+	for _, id := range []string{"php", "node", "dart", "flutter"} {
 		ec, ok := cfg.Engines[id]
 		if !ok || ec == nil || !ec.Enabled {
 			t.Fatalf("expected enabled %s engine in DefaultConfig, got %#v", id, cfg.Engines[id])
@@ -27,9 +27,10 @@ func TestNormalizePreservesLegacyEntriesAndAddsNodePkgman(t *testing.T) {
 	cfg := &Config{
 		SchemaVersion: 1,
 		Engines: map[string]*EngineConfig{
-			"php":  {Enabled: true},
-			"go":   {Enabled: false, LastActiveID: "go-1.24.2-amd64"},
-			"ruby": {Enabled: false},
+			"php":     {Enabled: true},
+			"go":      {Enabled: false, LastActiveID: "go-1.24.2-amd64"},
+			"dart":    {Enabled: false, LastActiveID: "dart-3.11.2-x64"},
+			"ruby":    {Enabled: false},
 		},
 		Tools: map[string]*ToolConfig{
 			"composer": {Enabled: false},
@@ -45,11 +46,17 @@ func TestNormalizePreservesLegacyEntriesAndAddsNodePkgman(t *testing.T) {
 	if ec := cfg.Engines["go"]; ec == nil || ec.Enabled || ec.LastActiveID != "go-1.24.2-amd64" {
 		t.Fatalf("expected legacy Go config preserved, got %#v", ec)
 	}
+	if ec := cfg.Engines["dart"]; ec == nil || ec.Enabled || ec.LastActiveID != "dart-3.11.2-x64" {
+		t.Fatalf("expected existing Dart config preserved, got %#v", ec)
+	}
 	if ec := cfg.Engines["ruby"]; ec == nil || ec.Enabled {
 		t.Fatalf("expected unrelated engine config preserved, got %#v", ec)
 	}
 	if ec := cfg.Engines["node"]; ec == nil || !ec.Enabled {
 		t.Fatalf("expected node engine added enabled, got %#v", ec)
+	}
+	if ec := cfg.Engines["flutter"]; ec == nil || !ec.Enabled {
+		t.Fatalf("expected flutter engine added enabled, got %#v", ec)
 	}
 	if tc := cfg.Tools["composer"]; tc == nil || tc.Enabled {
 		t.Fatalf("expected legacy Composer config preserved, got %#v", tc)
@@ -70,8 +77,8 @@ func TestLoadConfigFreshAndLegacyAddsDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadConfig(fresh) failed: %v", err)
 	}
-	if !fresh.EngineSettings("node").Enabled || !fresh.ToolSettings("pkgman").Enabled {
-		t.Fatal("expected fresh config to include enabled node and pkgman entries")
+	if !fresh.EngineSettings("node").Enabled || !fresh.EngineSettings("dart").Enabled || !fresh.EngineSettings("flutter").Enabled || !fresh.ToolSettings("pkgman").Enabled {
+		t.Fatal("expected fresh config to include enabled node, dart, flutter, and pkgman entries")
 	}
 
 	legacy := `{
@@ -97,6 +104,9 @@ func TestLoadConfigFreshAndLegacyAddsDefaults(t *testing.T) {
 	}
 	if !loaded.EngineSettings("node").Enabled {
 		t.Fatal("expected legacy config to gain enabled node entry")
+	}
+	if !loaded.EngineSettings("dart").Enabled || !loaded.EngineSettings("flutter").Enabled {
+		t.Fatal("expected legacy config to gain enabled dart and flutter entries")
 	}
 	if !loaded.ToolSettings("pkgman").Enabled {
 		t.Fatal("expected legacy config to gain enabled pkgman entry")

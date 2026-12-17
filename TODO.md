@@ -19,7 +19,7 @@ This `TODO.md` document captures **every parity gap, live Wails/UI contract bug,
 
 ### 1.3 Canonical OpenSpec Capability IDs (`openspec/specs/`)
 
-Every `TODO-*` item maps to one or more canonical capabilities. The original nine cover the pre-Node baseline; `add-nodejs-engine-with-npm` adds three more that become canonical on archive:
+Every `TODO-*` item maps to one or more canonical capabilities. The original nine cover the pre-Node baseline; `add-nodejs-engine-with-npm` adds three more that become canonical on archive; `add-dart-and-flutter-engines` adds `dart-engine-lifecycle` and `flutter-engine-lifecycle`:
 
 1. `platform-runtime-and-storage`
 2. `php-release-catalog-and-installer`
@@ -33,6 +33,8 @@ Every `TODO-*` item maps to one or more canonical capabilities. The original nin
 10. `engine-and-tool-registry`
 11. `nodejs-engine-lifecycle`
 12. `node-package-managers`
+13. `dart-engine-lifecycle`
+14. `flutter-engine-lifecycle`
 
 ### 1.4 `0.2.0` Resolution Status (Go/Wails Multi-Engine Rearchitecture)
 
@@ -58,6 +60,19 @@ With the **`rearchitect-multi-engine-workspace`** change (`v0.2.0`), YAWPS retir
 - Manager detection/version differences, reserved-name edge cases, and cache command differences remain platform-dependent.
 - PATH ownership must continue preserving pre-existing entries during toggles/cleanup.
 - Composer tests require a POSIX `sh`; Windows environments without it still report environment-only failures.
+
+### 1.6 Dart & Flutter Engines (`add-dart-and-flutter-engines`)
+
+**Completed scope**
+- **Dart engine (`ENGINES -> Dart`)**: GCS `stable`/`beta` SemVer catalog, explicit `dev` snapshot installs, `.sha256sum` verification, `dart-sdk/` prefix-stripped extraction, `engines/dart/current\bin` junction/PATH without registry writes, `dart.exe`/`dart.bat` shadowing detection, read-only `PUB_CACHE`, same-`major.minor` updates, and uninstall/cache cleanup.
+- **Flutter engine (`ENGINES -> Flutter`)**: `releases_windows.json` (`stable`/`beta`, `x64`-only) catalog, inline SHA-256 + bundled Dart metadata, `60m` large-ZIP download timeout, `flutter/` prefix-stripped extraction, `engines/flutter/current\bin` PATH-only wiring without `FLUTTER_ROOT`, read-only `FLUTTER_ROOT` external override warning & `PUB_CACHE`, non-blocking `git` PATH check, `cmd.exe /c` batch execution in CLI `current`, same-`major.minor` hotfix updates, and uninstall/cache cleanup.
+- **CLI + GUI + CI/Docs**: `yawps dart` and `yawps flutter` CLI groups, GUI download filters, bundled Dart badges, shadowing/`FLUTTER_ROOT`/Git tags, CLI cheat sheets, non-destructive CI smoke checks, and unit/renderer test suites.
+
+**Remaining risks / follow-ups**
+- `pub` global package manager tool and `flutter doctor` / `flutter config` GUI tabs remain deferred for a future OpenSpec change.
+- Ordering Flutter ahead of standalone Dart on User `PATH` causes Flutter's `bin\dart.bat` to shadow `dart.exe` (surfaced via `WorkspaceHealth.pathWarnings` and Environment tab).
+- Pre-existing external `FLUTTER_ROOT` overrides take precedence in `flutter.bat`; YAWPS inspects and warns without mutating external registry keys.
+- `flutter.bat` requires Git on `PATH` and mutates SDK directories if `flutter upgrade` is run in-place; YAWPS surfaces non-blocking warnings and advises `yawps flutter update` instead.
 
 ---
 

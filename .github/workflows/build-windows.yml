@@ -118,6 +118,8 @@ jobs:
           Write-Host "CLI status output: $statusOutput"
           if ($LASTEXITCODE -ne 0) { throw "yawps.exe status exited with code $LASTEXITCODE" }
           $smokeCommands = @(
+            @{ Name = "dart"; Args = @("list") },
+            @{ Name = "flutter"; Args = @("list") },
             @{ Name = "pkgman"; Args = @("status") },
             @{ Name = "npm"; Args = @("status") },
             @{ Name = "pnpm"; Args = @("status") },

@@ -141,6 +141,11 @@ function createMockEnvironment(options = {}) {
     'node-download-filters', 'node-release-search', 'node-release-limit', 'node-prerelease-toggle',
     'btn-node-channel-lts', 'btn-node-channel-current', 'btn-node-channel-all',
     'btn-node-arch-x64', 'btn-node-arch-arm64', 'btn-node-arch-x86',
+    'dart-download-filters', 'dart-release-search', 'dart-release-limit',
+    'btn-dart-channel-stable', 'btn-dart-channel-beta', 'btn-dart-channel-all',
+    'btn-dart-arch-x64', 'btn-dart-arch-arm64', 'btn-dart-arch-ia32',
+    'flutter-download-filters', 'flutter-release-search', 'flutter-release-limit',
+    'btn-flutter-channel-stable', 'btn-flutter-channel-beta', 'btn-flutter-channel-all',
     'remote-list', 'extensions-list', 'ext-search-input', 'ext-version-select', 'ext-category-chips',
     'directives-version-select', 'input-memory-limit', 'input-upload-max-filesize',
     'input-post-max-size', 'input-max-execution-time', 'switch-display-errors', 'display-errors-label',
@@ -223,7 +228,7 @@ function createMockEnvironment(options = {}) {
     'btn-pkgman-refresh'
   ];
   ids.forEach((id) => {
-    const tag = (id.includes('select') || id === 'node-release-limit') ? 'select' : ((id.includes('input') || id.includes('switch') || id.includes('toggle') || id.includes('search') || id === 'go-env-changed-only' || id === 'pkgman-select-all' || id.startsWith('chk-')) ? 'input' : 'div');
+    const tag = (id.includes('select') || id === 'node-release-limit' || id === 'dart-release-limit' || id === 'flutter-release-limit') ? 'select' : ((id.includes('input') || id.includes('switch') || id.includes('toggle') || id.includes('search') || id === 'go-env-changed-only' || id === 'pkgman-select-all' || id.startsWith('chk-')) ? 'input' : 'div');
     elements.set(id, new MockElement(tag, id));
   });
   elements.get('modal-confirm').classList.add('hidden');
@@ -233,6 +238,8 @@ function createMockEnvironment(options = {}) {
   elements.get('go-download-filters').classList.add('hidden');
   elements.get('go-compact-filter-bar').classList.add('hidden');
   elements.get('node-download-filters').classList.add('hidden');
+  elements.get('dart-download-filters').classList.add('hidden');
+  elements.get('flutter-download-filters').classList.add('hidden');
   elements.get('go-settings-dependency-alert').classList.add('hidden');
   elements.get('go-all-env-panel').classList.add('hidden');
   elements.get('go-tools-dependency-alert').classList.add('hidden');
@@ -3275,5 +3282,165 @@ test('wails binding drift guard keeps pkgman RPCs, bridge mappings, and generate
   );
   assert.equal(Object.prototype.hasOwnProperty.call(allDeps, 'typescript'), false, 'no TypeScript dependency should be added');
 });
+
+test('dart and flutter sidebar, capability-gated tabs, installed cards, and cheat sheets render cleanly', async () => {
+  const dartSummary = {
+    id: 'dart',
+    displayName: 'Dart',
+    category: 'language',
+    enabled: true,
+    capabilities: ['installed', 'download', 'env'],
+    installedCount: 1,
+    current: { id: 'dart-3.11.2-x64', engineId: 'dart', version: '3.11.2', type: 'stable', arch: 'x64', isActive: true, path: 'C:\\Users\\dev\\.yawps\\engines\\dart\\versions\\dart-3.11.2-x64', executablePath: 'C:\\Users\\dev\\.yawps\\engines\\dart\\versions\\dart-3.11.2-x64\\bin\\dart.exe' },
+    pathStatus: {
+      currentLink: 'C:\\Users\\dev\\.yawps\\engines\\dart\\current',
+      pathEntry: 'C:\\Users\\dev\\.yawps\\engines\\dart\\current\\bin',
+      isInUserPath: true,
+      isPrimary: false,
+      activeLocations: [
+        'C:\\Users\\dev\\.yawps\\engines\\flutter\\current\\bin\\dart.bat',
+        'C:\\Users\\dev\\.yawps\\engines\\dart\\current\\bin\\dart.exe'
+      ],
+      envVars: [{ name: 'PUB_CACHE', value: 'C:\\Users\\dev\\AppData\\Local\\Pub\\Cache', isConfigured: false }]
+    }
+  };
+  const flutterSummary = {
+    id: 'flutter',
+    displayName: 'Flutter',
+    category: 'language',
+    enabled: true,
+    capabilities: ['installed', 'download', 'env'],
+    installedCount: 1,
+    current: {
+      id: 'flutter-3.50.0-stable',
+      engineId: 'flutter',
+      version: '3.50.0',
+      type: 'stable',
+      arch: 'x64',
+      isActive: true,
+      path: 'C:\\Users\\dev\\.yawps\\engines\\flutter\\versions\\flutter-3.50.0-stable',
+      executablePath: 'C:\\Users\\dev\\.yawps\\engines\\flutter\\versions\\flutter-3.50.0-stable\\bin\\flutter.bat',
+      meta: { channel: 'stable', dart_sdk_version: '3.11.2', release_date: '2026-06-01T00:00:00Z' }
+    },
+    pathStatus: {
+      currentLink: 'C:\\Users\\dev\\.yawps\\engines\\flutter\\current',
+      pathEntry: 'C:\\Users\\dev\\.yawps\\engines\\flutter\\current\\bin',
+      isInUserPath: true,
+      isPrimary: true,
+      activeLocations: ['C:\\Users\\dev\\.yawps\\engines\\flutter\\current\\bin\\flutter.bat'],
+      envVars: [
+        { name: 'FLUTTER_ROOT', value: 'C:\\src\\flutter', isConfigured: true },
+        { name: 'PUB_CACHE', value: 'D:\\PubCache', isConfigured: true },
+        { name: 'GIT_PATH', value: 'Not found in PATH', isConfigured: false }
+      ]
+    }
+  };
+  const customWorkspace = {
+    baseDir: 'C:\\Users\\dev\\.yawps',
+    osInfo: { isWindows: true, isSupported: true, osName: 'Windows 11', kernel: '10.0.22631' },
+    migrationStatus: { status: 'ok' },
+    health: { totalEngines: 5, enabledEngines: 5, activeEngines: 2, totalTools: 2, installedTools: 0, pathWarnings: 1 },
+    engines: [
+      { id: 'php', displayName: 'PHP', category: 'language', enabled: true, capabilities: ['installed', 'download', 'extensions', 'directives', 'env'], installedCount: 0, pathStatus: { isInUserPath: true, activeLocations: [] } },
+      { id: 'go', displayName: 'Go', category: 'language', enabled: true, capabilities: ['installed', 'download', 'go-settings', 'go-tools', 'env'], installedCount: 0, pathStatus: { isInUserPath: true, activeLocations: [] } },
+      { id: 'node', displayName: 'Node.js', category: 'language', enabled: true, capabilities: ['installed', 'download', 'env'], installedCount: 0, pathStatus: { isInUserPath: true, activeLocations: [] } },
+      dartSummary,
+      flutterSummary
+    ],
+    tools: []
+  };
+
+  const { app, elements } = createMockEnvironment({
+    workspaceState: customWorkspace,
+    apiOverrides: {
+      getWorkspaceState: async () => JSON.parse(JSON.stringify(customWorkspace)),
+      engineGetState: async (engineId = 'php') => {
+        if (engineId === 'dart') {
+          return {
+            summary: dartSummary,
+            installed: [dartSummary.current],
+            currentLink: dartSummary.pathStatus.currentLink
+          };
+        }
+        if (engineId === 'flutter') {
+          return {
+            summary: flutterSummary,
+            installed: [{
+              id: 'flutter-3.50.0-stable', engineId: 'flutter', version: '3.50.0', type: 'stable', arch: 'x64', isActive: true,
+              path: 'C:\\flutter', executablePath: 'C:\\flutter\\bin\\flutter.bat',
+              meta: { channel: 'stable', dart_sdk_version: '<script>3.11.2</script>', release_date: '2026-06-01T00:00:00Z' }
+            }],
+            currentLink: flutterSummary.pathStatus.currentLink
+          };
+        }
+        return {
+          summary: customWorkspace.engines.find((e) => e.id === engineId) || customWorkspace.engines[0],
+          installed: [],
+          currentLink: ''
+        };
+      },
+      engineFetchReleases: async (engineId = 'php') => {
+        if (engineId === 'dart') {
+          return [
+            { id: 'dart-3.11.2-x64', branch: '3.11', version: '3.11.2', type: 'stable', arch: 'x64', zipName: 'dartsdk-windows-x64-release.zip' },
+            { id: 'dart-3.12.0-113.1.beta-arm64', branch: '3.12', version: '3.12.0-113.1.beta', type: 'beta', arch: 'arm64', zipName: 'dartsdk-windows-arm64-release.zip' }
+          ];
+        }
+        if (engineId === 'flutter') {
+          return [
+            { id: 'flutter-3.50.0-stable', branch: '3.50', version: '3.50.0', type: 'stable', arch: 'x64', zipName: 'flutter_windows_3.50.0-stable.zip', meta: { channel: 'stable', dart_sdk_version: '3.11.2', release_date: '2026-06-01T00:00:00Z' } },
+            { id: 'flutter-3.51.0-0.1.pre-beta', branch: '3.51', version: '3.51.0-0.1.pre', type: 'beta', arch: 'x64', zipName: 'flutter_windows_3.51.0-0.1.pre-beta.zip', meta: { channel: 'beta', dart_sdk_version: '3.12.0-113.1.beta', release_date: '2026-06-05T00:00:00Z' } }
+          ];
+        }
+        return [];
+      }
+    }
+  });
+
+  await app.refreshWorkspaceState();
+  const sidebarHtml = elements.get('sidebar-engines-list').innerHTML;
+  assert.match(sidebarHtml, /data-view="engine:dart"/);
+  assert.match(sidebarHtml, /data-view="engine:flutter"/);
+
+  // Switch to Dart view & Environment tab: verify Dart filter visibility, PUB_CACHE, and dart.bat shadowing
+  await app.switchWorkspaceView('engine:dart');
+  assert.equal(elements.get('dart-download-filters').classList.contains('hidden'), false);
+  assert.equal(elements.get('flutter-download-filters').classList.contains('hidden'), true);
+  assert.match(elements.get('installed-list').innerHTML, /dart\.exe/);
+  assert.doesNotMatch(elements.get('installed-list').innerHTML, /php\.ini/);
+
+  await app.switchEngineSubTab('tab-download', true);
+  assert.match(elements.get('remote-list').innerHTML, /Dart 3\.11\.2/);
+  assert.doesNotMatch(elements.get('remote-list').innerHTML, /beta/);
+
+  await app.switchEngineSubTab('tab-env', true);
+  assert.match(elements.get('env-vars-list').innerHTML, /PUB_CACHE/);
+  assert.match(elements.get('env-vars-list').innerHTML, /Read-only \(Default\)/);
+  assert.match(elements.get('detected-paths-list').innerHTML, /External Dart \(Flutter dart\.bat\)/);
+  assert.match(elements.get('cli-cheat-sheet').innerHTML, /yawps dart install 3\.11/);
+
+  // Switch to Flutter view: verify bundled Dart escaping, FLUTTER_ROOT warning, GIT_PATH notice, and Beta filter
+  await app.switchWorkspaceView('engine:flutter');
+  assert.equal(elements.get('flutter-download-filters').classList.contains('hidden'), false);
+  const flInstalledHtml = elements.get('installed-list').innerHTML;
+  assert.match(flInstalledHtml, /flutter\.bat/);
+  assert.match(flInstalledHtml, /&lt;script&gt;3\.11\.2&lt;\/script&gt;/);
+  assert.doesNotMatch(flInstalledHtml, /<script>3\.11\.2<\/script>/);
+
+  await app.switchEngineSubTab('tab-download', true);
+  assert.match(elements.get('remote-list').innerHTML, /Dart 3\.11\.2/);
+  app.appState.engineFilters.flutter.channel = 'all';
+  app.renderRemoteList();
+  assert.match(elements.get('remote-list').innerHTML, /3\.51\.0-0\.1\.pre/);
+
+  await app.switchEngineSubTab('tab-env', true);
+  const flEnvHtml = elements.get('env-vars-list').innerHTML;
+  assert.match(flEnvHtml, /FLUTTER_ROOT/);
+  assert.match(flEnvHtml, /External Override \(Read-only\)/);
+  assert.match(flEnvHtml, /GIT_PATH/);
+  assert.match(flEnvHtml, /Missing \(Required by Flutter\)/);
+  assert.match(elements.get('cli-cheat-sheet').innerHTML, /yawps flutter install 3\.50/);
+});
+
 
 
