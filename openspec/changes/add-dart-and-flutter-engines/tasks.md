@@ -28,7 +28,7 @@
 ## 6. CI, Documentation & Integration Verification
 
 - [x] 6.1 Update `.github/workflows/build-windows.yml` with non-destructive `yawps dart list` and `yawps flutter list` smoke checks, and document `ENGINES -> Dart` and `ENGINES -> Flutter` storage, CLI commands, `dart.bat` shadowing, `FLUTTER_ROOT`, `git` prerequisite, and `flutter upgrade` drift notes in `README.md` and `TODO.md`.
-- [ ] 6.2 Run full cross-platform and OpenSpec verification (`GOOS=windows GOARCH=amd64 go vet ./...`, `GOOS=windows GOARCH=amd64 go build ./...`, `go test -race ./...`, `node --check src/gui/renderer/bridge.js src/gui/renderer/app.js test/renderer.test.js`, `npm test`, and `openspec validate --all --strict`) and confirm all checks exit `0` with zero new `go.mod` or `package.json` dependencies.
+- [x] 6.2 Run full cross-platform and OpenSpec verification (`GOOS=windows GOARCH=amd64 go vet ./...`, `GOOS=windows GOARCH=amd64 go build ./...`, `go test -race ./...`, `node --check src/gui/renderer/bridge.js src/gui/renderer/app.js test/renderer.test.js`, `npm test`, and `openspec validate --all --strict`) and confirm all checks exit `0` with zero new `go.mod` or `package.json` dependencies.
 
 ## Workflow follow-up
 
