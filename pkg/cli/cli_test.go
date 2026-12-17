@@ -667,3 +667,37 @@ func TestCLIGoToolsSubcommands(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildEngineCurrentCmdBatchWrapping(t *testing.T) {
+	batPath := `C:\Users\dev\.yawps\engines\flutter\current\bin\flutter.bat`
+	cmd := buildEngineCurrentCmd("windows", batPath, []string{"--version"})
+	if !strings.EqualFold(filepath.Base(cmd.Path), "cmd.exe") {
+		t.Fatalf("expected cmd.exe wrapper for .bat on windows, got %q", cmd.Path)
+	}
+	wantArgs := []string{"cmd.exe", "/c", batPath, "--version"}
+	if len(cmd.Args) != len(wantArgs) {
+		t.Fatalf("unexpected args %#v", cmd.Args)
+	}
+	for i := range wantArgs {
+		if cmd.Args[i] != wantArgs[i] {
+			t.Fatalf("arg[%d] = %q, want %q", i, cmd.Args[i], wantArgs[i])
+		}
+	}
+
+	cmdPath := `C:\tools\sample.CMD`
+	cmd2 := buildEngineCurrentCmd("windows", cmdPath, []string{"-v"})
+	if !strings.EqualFold(filepath.Base(cmd2.Path), "cmd.exe") {
+		t.Fatalf("expected cmd.exe wrapper for .CMD on windows, got %q", cmd2.Path)
+	}
+
+	exePath := `C:\Users\dev\.yawps\engines\dart\current\bin\dart.exe`
+	cmd3 := buildEngineCurrentCmd("windows", exePath, []string{"--version"})
+	if cmd3.Path != exePath && filepath.Base(cmd3.Path) != exePath {
+		t.Fatalf("expected direct exe invocation for .exe, got %q", cmd3.Path)
+	}
+
+	linuxCmd := buildEngineCurrentCmd("linux", "/usr/local/bin/script.bat", []string{"--version"})
+	if linuxCmd.Path != "/usr/local/bin/script.bat" {
+		t.Fatalf("expected direct invocation on non-windows, got %q", linuxCmd.Path)
+	}
+}

@@ -4,7 +4,7 @@
 
 YAWPS is a portable, zero-UAC developer workstation manager for **Windows 10 and Windows 11 (x64)**. Re-architected around a multi-engine registry (`ENGINES` and `TOOLS`), YAWPS lets developers switch active runtimes, enable or disable engines on their workstation without deleting installed toolchains, tune configurations graphically, and operate entirely from a standalone GUI or CLI without Administrator rights.
 
-> **Milestone 1 (`0.2.0`)**: Migrates to a single **Go/Wails** runtime (`yawps.exe`), retiring the legacy Node.js/Electron backend while keeping full support for **PHP**, **Go**, and **Node.js** (`ENGINES`), plus **Composer** and **Node Package Managers** (`TOOLS`).
+> **Milestone 1 (`0.2.0`)**: Migrates to a single **Go/Wails** runtime (`yawps.exe`), retiring the legacy Node.js/Electron backend while keeping full support for **PHP**, **Go**, **Node.js**, **Dart**, and **Flutter** (`ENGINES`), plus **Composer** and **Node Package Managers** (`TOOLS`).
 
 ---
 
@@ -12,8 +12,8 @@ YAWPS is a portable, zero-UAC developer workstation manager for **Windows 10 and
 
 - **Workspace Multi-Engine Architecture**:
   - **Global `68px` Top Bar**: Displays workspace-wide health (`WorkspaceHealth`), Light/Dark theme toggle (persisted in `localStorage` with `prefers-color-scheme` fallback), and manual workspace refresh.
-  - **Split `250px` Sidebar (`ENGINES` / `TOOLS`)**: Dynamically lists configured engines (`PHP`, `Go`, `Node`) and tools (`Composer`, `Node Package Managers`) with live version/enable status badges.
-  - **Workstation Enable / Disable Switch**: Toggle an engine off (`yawps php disable`, `yawps go disable`, `yawps node disable`, or Engine Header switch) to unlink its `current` junction and clean managed User `PATH`/env vars while preserving all installed versions for instant re-enable.
+  - **Split `250px` Sidebar (`ENGINES` / `TOOLS`)**: Dynamically lists configured engines (`PHP`, `Go`, `Node`, `Dart`, `Flutter`) and tools (`Composer`, `Node Package Managers`) with live version/enable status badges.
+  - **Workstation Enable / Disable Switch**: Toggle an engine off (`yawps php disable`, `yawps go disable`, `yawps node disable`, `yawps dart disable`, `yawps flutter disable`, or Engine Header switch) to unlink its `current` junction and clean managed User `PATH`/env vars while preserving all installed versions for instant re-enable.
 - **PHP Engine (`ENGINES -> PHP`)**:
   - **Installed Versions**: Instant switching via NTFS directory junction (`engines\php\current`), branch patch update alerts, `php.ini` patch migration, and uninstall with optional cache cleanup.
   - **Download & Install**: Browse official `windows.php.net` releases filtered by **NTS / TS**, **x64 / x86**, and **branch**, verified with SHA-256 checksums and `.part` atomic staging.
@@ -30,6 +30,14 @@ YAWPS is a portable, zero-UAC developer workstation manager for **Windows 10 and
   - **Installed Versions**: Instant switching via NTFS directory junction (`engines\node\current`), same-major update detection, and clean uninstall with optional archive cache removal. Disabling Node cleanly unlinks its junction/PATH without deleting installed versions.
   - **Download & Install**: Fetch the official Node.js catalog from `nodejs.org/dist/index.json`, defaulting to **LTS**, with **Current**, **All**, pre-release opt-in, architecture (`x64`/`arm64`/`x86`), search, and result limits. Releases are SHA-256 verified, installed atomically from ZIP, and retain LTS codename, bundled npm version, Node ABI, release date, and security metadata.
   - **Environment & PATH**: Exposes `engines\node\current` as the root PATH entry, shows `node.exe` precedence, and displays optional read-only `NODE_OPTIONS` / `NPM_CONFIG_PREFIX` values when present.
+- **Dart Engine (`ENGINES -> Dart`)**:
+  - **Installed Versions**: Side-by-side Dart SDK management via NTFS directory junction (`engines\dart\current`), same-`major.minor` patch updates within the active channel, and clean uninstall with cache purge options.
+  - **Download & Install**: Discovers `stable` (default) and `beta` releases via the official Google Cloud Storage Dart archive (`storage.googleapis.com/dart-archive`), sorted newest-first by SemVer, plus explicit CLI `dev` snapshot installs (`yawps dart install dev`). Archives (`x64`, `arm64`, legacy `ia32`) are verified against `.sha256sum` files and extracted with `dart-sdk/` prefix stripping.
+  - **Environment, PUB_CACHE & Shadowing**: Wires `engines\dart\current\bin` into User `PATH` without writing Dart registry variables, displays read-only `PUB_CACHE`, and scans both `dart.exe` and `dart.bat` so Flutter's bundled `bin\dart.bat` shadowing is immediately flagged if ordered earlier on `PATH`.
+- **Flutter Engine (`ENGINES -> Flutter`)**:
+  - **Installed Versions**: Manages official Windows `x64` Flutter SDK bundles via NTFS directory junction (`engines\flutter\current`), same-`major.minor` hotfix updates, and uninstall/cache purge. Prefer `yawps flutter update` or the YAWPS UI rather than mutating a managed directory via in-place `flutter upgrade`.
+  - **Download & Install**: Parses `releases_windows.json` (`stable` default + `beta`, `x64`-only), displays bundled Dart SDK version and release date badges, downloads ~1 GB ZIPs atomically with an extended `60m` timeout, verifies inline SHA-256 digests, and extracts with `flutter/` prefix stripping.
+  - **Environment, FLUTTER_ROOT & Git Check**: Wires `engines\flutter\current\bin` into User `PATH` **without** modifying or writing `FLUTTER_ROOT`, surfaces read-only `FLUTTER_ROOT` external override warnings and `PUB_CACHE`, and reports non-blocking `git` availability on `PATH` (required by `flutter.bat`).
 - **Node Package Managers Tool (`TOOLS -> Node Package Managers`)**:
   - **Manager Matrix**: One pkgman view for **npm**, **pnpm**, **Yarn Classic**, and **Yarn Modern**, with availability/source/variant, Node dependency/ABI, manager selector, and per-manager Packages, Settings, and Environment & Cache panes.
   - **Manager Semantics**: npm uses its effective prefix, an **editable** user `.npmrc` for curated keys, and read-only global `etc/npmrc` plus raw user entries. pnpm distinguishes `PNPM_HOME` from the `pnpm bin -g` PATH entry, reads `<PNPM_HOME>\config\rc` read-only (values surfaced from `pnpm config list --json`), shares curated user `.npmrc` keys, and reports store/config/build-approval guidance. Yarn Classic exposes global packages/config/cache/PATH and `yarn global upgrade` guidance. Yarn Modern reads its user-level `~/.yarnrc.yml` read-only. Its capability remains project-local: project `.yarnrc.yml`, lockfiles, `package.json`, and `node_modules` are never read, edited, or managed; use `yarn dlx` guidance.
@@ -72,10 +80,18 @@ Directory layout (`v0.2.0`):
 │   │   ├── current\             # NTFS Directory Junction -> active Go version (PATH -> current\bin)
 │   │   ├── versions\            # Installed Go builds (e.g. go-1.24.2-amd64)
 │   │   └── downloads\           # Cached Go release ZIPs
-│   └── node\
-│       ├── current\             # NTFS Directory Junction -> active Node.js version (root PATH entry)
-│       ├── versions\            # Installed Node.js builds (e.g. node-v24.11.1-win-x64)
-│       └── downloads\           # Cached Node.js release ZIPs
+│   ├── node\
+│   │   ├── current\             # NTFS Directory Junction -> active Node.js version (root PATH entry)
+│   │   ├── versions\            # Installed Node.js builds (e.g. node-v24.11.1-win-x64)
+│   │   └── downloads\           # Cached Node.js release ZIPs
+│   ├── dart\
+│   │   ├── current\             # NTFS Directory Junction -> active Dart version (PATH -> current\bin)
+│   │   ├── versions\            # Installed Dart SDKs (e.g. dart-3.11.2-x64)
+│   │   └── downloads\           # Cached Dart SDK ZIPs
+│   └── flutter\
+│       ├── current\             # NTFS Directory Junction -> active Flutter version (PATH -> current\bin)
+│       ├── versions\            # Installed Flutter SDKs (e.g. flutter-3.50.0-stable)
+│       └── downloads\           # Cached Flutter SDK ZIPs
 └── tools\
     ├── composer\
     │   └── bin\                 # composer.phar, composer.bat, POSIX composer shim
@@ -102,7 +118,7 @@ On first startup, if legacy flat directories (`versions/`, `current`, `downloads
 
 Running `yawps.exe` with no arguments (or `yawps gui`) launches the Desktop GUI. Running from a terminal attaches console streams cleanly and propagates exit code `1` on errors.
 
-> **Breaking Change (`0.2.0`)**: Legacy bare PHP commands (`yawps list`, `yawps install`, `yawps use`, etc.) were removed in favor of explicit domain-scoped commands (`yawps php <cmd>`, `yawps go <cmd>`, `yawps node <cmd>`, `yawps npm|pnpm|yarn <cmd>`, `yawps corepack <cmd>`, and `yawps pkgman status`). Running a legacy verb prints guidance and exits with code `1`.
+> **Breaking Change (`0.2.0`)**: Legacy bare PHP commands (`yawps list`, `yawps install`, `yawps use`, etc.) were removed in favor of explicit domain-scoped commands (`yawps php <cmd>`, `yawps go <cmd>`, `yawps node <cmd>`, `yawps dart <cmd>`, `yawps flutter <cmd>`, `yawps npm|pnpm|yarn <cmd>`, `yawps corepack <cmd>`, and `yawps pkgman status`). Running a legacy verb prints guidance and exits with code `1`.
 
 ```text
 Workspace Commands:
@@ -150,6 +166,30 @@ Node.js Engine Commands:
   yawps node env [check|fix|remove]               Inspect or mutate Node.js User PATH & junction
   yawps node cache clean [version]                Clean cached Node.js zip archives
   yawps node uninstall <version> [--clean-cache] [--no-switch] [-y] Uninstall a Node.js version
+
+Dart Engine Commands:
+  yawps dart list, ls                             List installed Dart versions
+  yawps dart list-remote [--channel stable|beta|all] [--arch x64|arm64|ia32|x86] [--limit N] List official Dart releases
+  yawps dart install <version|latest|dev> [--channel stable|beta|dev|all] [--arch x64|arm64|ia32|x86] [--no-use] Install Dart SDK
+  yawps dart use <version>                        Switch active Dart version
+  yawps dart current                              Show active Dart version and run dart --version
+  yawps dart update [version]                     Check or install same-branch Dart updates
+  yawps dart enable | disable                     Enable or disable Dart PATH/junction
+  yawps dart env [check|fix|remove]               Inspect or mutate Dart User PATH & junction (surfaces dart.bat shadowing & PUB_CACHE)
+  yawps dart cache clean [version]                Clean cached Dart zip archives
+  yawps dart uninstall <version> [--clean-cache] [--no-switch] [-y] Uninstall a Dart version
+
+Flutter Engine Commands:
+  yawps flutter list, ls                          List installed Flutter versions
+  yawps flutter list-remote [--channel stable|beta|all] [--limit N] List official Flutter releases (x64)
+  yawps flutter install <version|latest|beta> [--channel stable|beta|all] [--no-use] Install Flutter SDK
+  yawps flutter use <version>                     Switch active Flutter version
+  yawps flutter current                           Show active Flutter version and run flutter --version
+  yawps flutter update [version]                  Check or install same-branch Flutter hotfix updates
+  yawps flutter enable | disable                  Enable or disable Flutter PATH/junction
+  yawps flutter env [check|fix|remove]            Inspect or mutate Flutter User PATH (surfaces FLUTTER_ROOT, PUB_CACHE, Git status)
+  yawps flutter cache clean [version]             Clean cached Flutter zip archives
+  yawps flutter uninstall <version> [--clean-cache] [--no-switch] [-y] Uninstall a Flutter version
 
 Node Package Manager Commands:
   yawps npm|pnpm|yarn status                     Show manager status and capability summary
@@ -214,8 +254,8 @@ wails build -clean -platform windows/amd64 -trimpath
 All unit tests run natively with zero third-party npm dependencies:
 
 ```bash
-# Node.js lifecycle, pkgman manager/Corepack, and CLI tests
-go test ./pkg/engines/nodejs ./pkg/tools/pkgman ./pkg/cli
+# Node.js, Dart, Flutter, pkgman, and CLI tests
+go test ./pkg/engines/nodejs ./pkg/engines/dart ./pkg/engines/flutter ./pkg/tools/pkgman ./pkg/cli
 
 # Full Go backend & CLI tests (race detector enabled)
 go test -race ./...

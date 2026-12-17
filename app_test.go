@@ -294,3 +294,65 @@ func TestAppPkgmanRPCs(t *testing.T) {
 		t.Fatal("expected unsupported manager RPC error")
 	}
 }
+
+func TestWorkspaceRegistersDartAndFlutterShadowingAndCleanup(t *testing.T) {
+	paths := platform.NewPaths(t.TempDir())
+	store := platform.NewMemoryEnvStore()
+	store.Vars["PUB_CACHE"] = `D:\Shared\PubCache`
+	store.Vars["FLUTTER_ROOT"] = `C:\legacy\flutter`
+	env := platform.NewEnvManager(store)
+	junctions := platform.NewDefaultJunctionOps()
+
+	ws := buildWorkspace(paths, env, junctions)
+	engines := ws.reg.Engines()
+	gotIDs := make([]string, 0, len(engines))
+	for _, e := range engines {
+		gotIDs = append(gotIDs, e.ID())
+	}
+	wantIDs := []string{"php", "go", "node", "dart", "flutter"}
+	if strings.Join(gotIDs, ",") != strings.Join(wantIDs, ",") {
+		t.Fatalf("unexpected engine order %v, want %v", gotIDs, wantIDs)
+	}
+
+	// Seed installed Dart and Flutter, and put Flutter ahead of Dart on effective PATH.
+	dartDir := filepath.Join(paths.EngineVersionsDir("dart"), "dart-3.11.2-x64")
+	_ = os.MkdirAll(filepath.Join(dartDir, "bin"), 0755)
+	_ = os.WriteFile(filepath.Join(dartDir, "bin", "dart.exe"), []byte("dart"), 0755)
+
+	flutterDir := filepath.Join(paths.EngineVersionsDir("flutter"), "flutter-3.50.0-stable")
+	_ = os.MkdirAll(filepath.Join(flutterDir, "bin"), 0755)
+	_ = os.WriteFile(filepath.Join(flutterDir, "bin", "flutter.bat"), []byte("flutter"), 0755)
+	_ = os.WriteFile(filepath.Join(flutterDir, "bin", "dart.bat"), []byte("dart.bat"), 0755)
+
+	if _, err := ws.dart.Switch("3.11.2"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ws.flutter.Switch("3.50.0"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Switch("3.50.0") prepended Flutter ahead of Dart; verify Dart detects shadowing and Health warns.
+	store.EffectivePathDirs = []string{ws.flutter.PathEntry(), ws.dart.PathEntry()}
+	state := ws.reg.GetWorkspaceState()
+	if state.Health.TotalEngines != 5 || state.Health.EnabledEngines != 5 || state.Health.ActiveEngines != 2 {
+		t.Fatalf("unexpected health counters: %+v", state.Health)
+	}
+	if state.Health.PathWarnings == 0 {
+		t.Fatalf("expected PathWarnings > 0 when flutter dart.bat precedes dart.exe: %+v", state.Health)
+	}
+
+	// FullCleanup(false) decouples junctions & PATH without mutating PUB_CACHE or FLUTTER_ROOT.
+	cleanupRes, err := ws.reg.FullCleanup(false)
+	if err != nil {
+		t.Fatalf("FullCleanup(false) failed: %v", err)
+	}
+	if !cleanupRes.PathRemoved || !cleanupRes.JunctionRemoved {
+		t.Fatalf("expected PATH and junctions removed, got %+v", cleanupRes)
+	}
+	if store.Vars["PUB_CACHE"] != `D:\Shared\PubCache` || store.Vars["FLUTTER_ROOT"] != `C:\legacy\flutter` {
+		t.Fatalf("FullCleanup must preserve external PUB_CACHE and FLUTTER_ROOT, got %+v", store.Vars)
+	}
+	if ws.dart.GetCurrent() != nil || ws.flutter.GetCurrent() != nil {
+		t.Fatal("expected dart and flutter junctions unlinked after FullCleanup")
+	}
+}
